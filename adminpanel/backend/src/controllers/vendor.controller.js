@@ -213,6 +213,10 @@ const getVendorById = async (req, res) => {
           ratings: {
             orderBy: { created_at: 'desc' },
             take: 50
+          },
+          requirementDispatches: {
+            orderBy: { createdAt: 'desc' },
+            take: 25
           }
         }
       });

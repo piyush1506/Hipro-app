@@ -44,22 +44,60 @@ export default function ProcurementRFQView({
   const [loadingQuotes, setLoadingQuotes] = useState(false);
   const [assigningId, setAssigningId] = useState(null);
 
+  const [availableLeads, setAvailableLeads] = useState([]);
+  const [currentLead, setCurrentLead] = useState(selectedLead || null);
+
   useEffect(() => {
     if (selectedLead?.id) {
-      fetchRequirements();
+      setCurrentLead(selectedLead);
+      fetchRequirements(selectedLead.id);
+    } else {
+      fetchProcurementLeads();
     }
   }, [selectedLead]);
 
-  const fetchRequirements = async () => {
+  const fetchProcurementLeads = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/v1/requirements/lead/${selectedLead.id}`);
+      const res = await fetch('/api/v1/leads');
+      const data = await res.json();
+      if (data.success && Array.isArray(data.leads) && data.leads.length > 0) {
+        setAvailableLeads(data.leads);
+        // Find lead with requirements or active procurement
+        const target = data.leads.find(l => ['REQUIREMENTS_CREATED', 'PROCUREMENT_IN_PROGRESS', 'QUOTATIONS_RECEIVED'].includes(l.status)) || data.leads[0];
+        setCurrentLead(target);
+        if (target) {
+          await fetchRequirements(target.id);
+        } else {
+          setLoading(false);
+        }
+      } else {
+        setLoading(false);
+      }
+    } catch (e) {
+      console.error('Fetch procurement leads error:', e);
+      setLoading(false);
+    }
+  };
+
+  const fetchRequirements = async (leadId) => {
+    const id = leadId || currentLead?.id || selectedLead?.id;
+    if (!id) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/v1/requirements/lead/${id}`);
       const data = await res.json();
       if (data.success) {
         setRequirementsData(data.analysis);
+      } else {
+        setRequirementsData(null);
       }
     } catch (err) {
       console.error('Fetch requirements error:', err);
+      setRequirementsData(null);
     } finally {
       setLoading(false);
     }
@@ -180,32 +218,55 @@ export default function ProcurementRFQView({
         <div>
           <div className="flex items-center gap-2">
             <h2 className="font-heading font-extrabold text-xl text-slate-900 tracking-tight">
-              Procurement & Vendor Quotation Desk
+              Vendor Quotes & Purchase Desk
             </h2>
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-cyan-50 text-cyan-700 border border-cyan-200">
               Role: {currentUserRole}
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Match material & labor requirements with categorized vendors, dispatch RFQs, and select best quality & budget quotes.
+            Send quote requests to suppliers and labor contractors, compare rates, and award work.
           </p>
         </div>
 
-        {selectedLead && (
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
+          {availableLeads.length > 0 && (
+            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+              <span className="text-[10px] text-slate-500 pl-1 uppercase">Project:</span>
+              <select
+                value={currentLead?.id || ''}
+                onChange={(e) => {
+                  const found = availableLeads.find(l => l.id === e.target.value);
+                  if (found) {
+                    setCurrentLead(found);
+                    fetchRequirements(found.id);
+                  }
+                }}
+                className="bg-white border-0 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 shadow-xs cursor-pointer focus:ring-1 focus:ring-cyan-500"
+              >
+                {availableLeads.map(l => (
+                  <option key={l.id} value={l.id}>
+                    {l.leadNumber} — {l.customerName} ({l.city})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {currentLead && !availableLeads.length && (
             <div className="text-right">
               <span className="font-mono font-bold text-xs text-primary-700 bg-primary-50 px-2 py-0.5 rounded border border-primary-200">
-                {selectedLead.leadNumber}
+                {currentLead.leadNumber}
               </span>
-              <p className="text-[11px] text-slate-500 font-semibold">{selectedLead.customerName} • {selectedLead.city}</p>
+              <p className="text-[11px] text-slate-500 font-semibold">{currentLead.customerName} • {currentLead.city}</p>
             </div>
-            {onBack && (
-              <button onClick={onBack} className="px-3 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200">
-                Back
-              </button>
-            )}
-          </div>
-        )}
+          )}
+          {onBack && (
+            <button onClick={onBack} className="px-3 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200">
+              Back
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Material / Labor Tabs */}
@@ -612,4 +673,3 @@ export default function ProcurementRFQView({
     </div>
   );
 }
-

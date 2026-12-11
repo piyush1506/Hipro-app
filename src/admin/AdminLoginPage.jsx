@@ -1,11 +1,19 @@
 import React, { useState } from 'react';
 import {
-  Briefcase, Lock, Mail, ArrowRight, Eye, EyeOff,
-  ShieldCheck, AlertCircle, CheckCircle2, ChevronDown, Store, UserPlus
+  Briefcase, Lock, Mail, ArrowRight,
+  Eye, EyeOff, ShieldCheck, AlertCircle, CheckCircle2,
+  ChevronDown, UserPlus, Store, Building2, HardHat
 } from 'lucide-react';
+import { clearLegacyRoleCache, clearStoredSession, getRoleDisplayName, getStaffPermissions, getStaffRoleName } from './authUtils.js';
 
-const API_BASE = (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
-  ? ''
+const API_BASE = (typeof window !== 'undefined' && (
+  window.location.hostname === 'localhost' || 
+  window.location.hostname === '127.0.0.1' ||
+  window.location.hostname.startsWith('192.168.') ||
+  window.location.hostname.startsWith('10.') ||
+  window.location.hostname.endsWith('.local')
+))
+  ? (import.meta.env.VITE_API_BASE_URL || '')
   : (import.meta.env.VITE_API_BASE_URL || 'https://app.hindustanprojects.in');
 
 export default function AdminLoginPage({ onLoginSuccess }) {
@@ -26,81 +34,84 @@ export default function AdminLoginPage({ onLoginSuccess }) {
     const password = adminPassword.trim();
 
     if (!email) {
-      setError('Please provide your registered operator email or phone.');
+      setError('Please enter your staff or admin email address.');
       return;
     }
     if (!password) {
-      setError('Please enter your security passcode or password.');
+      setError('Please enter your secure passcode / password.');
       return;
     }
 
     setLoading(true);
 
     try {
-      // 1. Authenticate with unified staff role endpoint
-      let res = await fetch(`${API_BASE}/api/v1/auth/staff/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-
-      // 2. Fallback to legacy admin if staff login 404s
-      if (res.status === 404) {
-        res = await fetch(`${API_BASE}/api/v1/auth/admin/login`, {
+      if (operatorCategory === 'Staff') {
+        const res = await fetch(`${API_BASE}/api/v1/auth/staff/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password }),
         });
-      }
+        const data = await res.json().catch(() => ({}));
 
-      // 3. Fallback to vendor login if this is a partner credential
-      if (res.status === 401 || res.status === 403) {
-        const vRes = await fetch(`${API_BASE}/api/v1/auth/vendor/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone: email, email, passcode: password, category: operatorCategory }),
-        });
-        const vData = await vRes.json();
-        if (vData.success && vData.token) {
-          localStorage.setItem('hipro_auth_token', vData.token);
-          localStorage.setItem('hipro_user_role', 'VENDOR');
-          localStorage.setItem('hipro_vendor', JSON.stringify(vData.vendor));
-          setSuccessMsg(`Welcome, ${vData.vendor?.businessName || vData.vendor?.name}! Opening console...`);
+        if (res.ok && data.success && data.token) {
+          const userRole = getStaffRoleName(data.staff) || 'ADMIN';
+          if (!userRole) {
+            setError('Your account has no active role assigned. Contact the Super Administrator.');
+            return;
+          }
+
+          const userRoleDisplay = getRoleDisplayName(data.staff) || userRole;
+          const permissions = getStaffPermissions(data.staff);
+
+          clearStoredSession();
+          localStorage.setItem('hipro_auth_token', data.token);
+          localStorage.setItem('hipro_user_role', userRole);
+          localStorage.setItem('hipro_user_role_display', userRoleDisplay);
+          localStorage.setItem('hipro_user', JSON.stringify(data.staff));
+          localStorage.setItem('hipro_permissions', JSON.stringify(permissions));
+          clearLegacyRoleCache();
+
+          setSuccessMsg(`Access verified for ${data.staff?.name || 'Staff User'} (${userRoleDisplay}). Opening console...`);
           setTimeout(() => {
-            if (onLoginSuccess) onLoginSuccess('VENDOR', vData);
-            else window.location.href = '/';
+            if (onLoginSuccess) {
+              onLoginSuccess(userRole, data);
+            } else if (typeof window !== 'undefined') {
+              window.location.reload();
+            }
           }, 450);
           return;
         }
+
+        setError(data.message || `Access Denied: Invalid staff credentials (HTTP ${res.status}).`);
+        return;
       }
 
-      const data = await res.json();
+      // Partner / Vendor Login
+      const vRes = await fetch(`${API_BASE}/api/v1/auth/vendor/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: email, email, passcode: password, category: operatorCategory }),
+      });
+      const vData = await vRes.json().catch(() => ({}));
+      if (vRes.ok && vData.success && vData.token) {
+        clearStoredSession();
+        localStorage.setItem('hipro_auth_token', vData.token);
+        localStorage.setItem('hipro_user_role', 'VENDOR');
+        localStorage.setItem('hipro_vendor', JSON.stringify(vData.vendor));
+        clearLegacyRoleCache();
 
-      if (data.success && data.token) {
-        const userRole = (data.staff?.role || data.user?.role || 'ADMIN').toUpperCase();
-        const userRoleDisplay = data.staff?.roleDisplayName || data.staff?.role || userRole;
-        const permissions = data.staff?.permissions || (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN' ? ['*'] : []);
-
-        localStorage.setItem('hipro_auth_token', data.token);
-        localStorage.setItem('hipro_user_role', userRole);
-        localStorage.setItem('hipro_user_role_display', userRoleDisplay);
-        localStorage.setItem('hipro_user', JSON.stringify(data.staff || data.user));
-        localStorage.setItem('hipro_permissions', JSON.stringify(permissions));
-
-        setSuccessMsg(`Access verified for ${data.staff?.name || 'Administrator'} (${userRoleDisplay}). Opening console...`);
+        setSuccessMsg(`Welcome, ${vData.vendor?.businessName || vData.vendor?.name || 'Partner'}! Opening console...`);
         setTimeout(() => {
-          if (onLoginSuccess) {
-            onLoginSuccess(userRole, data);
-          } else if (typeof window !== 'undefined') {
-            window.location.reload();
-          }
+          if (onLoginSuccess) onLoginSuccess('VENDOR', vData);
+          else window.location.href = '/';
         }, 450);
-      } else {
-        setError(data.message || 'Access Denied: Invalid credentials or role permissions.');
+        return;
       }
+
+      setError(vData.message || `Access Denied: Invalid credentials (HTTP ${vRes.status}).`);
     } catch (err) {
       console.error('Admin login network error:', err);
-      setError('Authentication server unreachable. Please verify backend is running on port 5000.');
+      setError(`Authentication server unreachable (${err.message || 'connection failed'}). Please verify backend is running on port 5000.`);
     } finally {
       setLoading(false);
     }
@@ -163,6 +174,7 @@ export default function AdminLoginPage({ onLoginSuccess }) {
             
             {/* City Skyline Outline Background */}
             <svg className="absolute top-2 left-6 w-[280px] h-[150px] text-slate-200/90 pointer-events-none" viewBox="0 0 240 130" fill="currentColor">
+              {/* Buildings with windows */}
               <rect x="18" y="55" width="22" height="75" rx="2" opacity="0.45" />
               <rect x="44" y="30" width="28" height="100" rx="2.5" opacity="0.65" />
               <rect x="76" y="45" width="24" height="85" rx="2" opacity="0.55" />
@@ -170,6 +182,7 @@ export default function AdminLoginPage({ onLoginSuccess }) {
               <rect x="144" y="38" width="26" height="92" rx="2" opacity="0.6" />
               <rect x="174" y="24" width="28" height="106" rx="2.5" opacity="0.7" />
               <rect x="206" y="58" width="22" height="72" rx="2" opacity="0.45" />
+              {/* Skylight & Windows */}
               <circle cx="58" cy="42" r="1.6" fill="#FFFFFF" opacity="0.85" />
               <circle cx="58" cy="54" r="1.6" fill="#FFFFFF" opacity="0.85" />
               <circle cx="122" cy="24" r="1.8" fill="#FFFFFF" opacity="0.9" />
@@ -193,20 +206,34 @@ export default function AdminLoginPage({ onLoginSuccess }) {
             {/* Clean Flat Vector Handshake */}
             <div className="relative z-10 w-[140px] h-[140px] flex items-center justify-center">
               <svg className="w-[130px] h-[130px] drop-shadow-[0_4px_12px_rgba(37,99,235,0.18)]" viewBox="0 0 100 100" fill="none">
+                {/* Left Sleeve (Dark Royal Blue) */}
                 <path d="M8 50 L26 34 L36 45 L18 61 Z" fill="#2563EB" />
+                {/* Left Cuff (Light Blue Rim) */}
                 <path d="M24 32 L29 28 L39 39 L34 43 Z" fill="#93C5FD" />
+
+                {/* Right Sleeve (Mid Blue) */}
                 <path d="M92 50 L74 34 L64 45 L82 61 Z" fill="#3B82F6" />
+                {/* Right Cuff (Light Blue Rim) */}
                 <path d="M76 32 L71 28 L61 39 L66 43 Z" fill="#93C5FD" />
+
+                {/* Left Hand Base & Palm */}
                 <path
                   d="M30 42 C32 40 37 40 40 43 L54 53 C57 55 57 59 54 62 C51 65 47 65 44 62 L30 51 C28 49 28 45 30 42 Z"
                   fill="#1D4ED8"
                 />
+
+                {/* Right Hand Clasp with 4 Interlocking Fingers */}
                 <path
                   d="M70 42 C68 40 63 40 60 43 L46 53 C43 55 43 59 46 62 C49 65 53 65 56 62 L70 51 C72 49 72 45 70 42 Z"
                   fill="#60A5FA"
                 />
+
+                {/* Left Thumb */}
                 <path d="M38 39 C41 36 46 38 47 42 L44 47 L37 42 Z" fill="#2563EB" />
+                {/* Right Thumb */}
                 <path d="M62 39 C59 36 54 38 53 42 L56 47 L63 42 Z" fill="#93C5FD" />
+
+                {/* Finger Ribs / White Highlights on Right Hand */}
                 <path d="M48 57 C50 59 53 60 55 58" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
                 <path d="M51 53 C53 55 56 56 58 54" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
                 <path d="M54 49 C56 51 59 52 61 50" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
@@ -237,10 +264,10 @@ export default function AdminLoginPage({ onLoginSuccess }) {
             {/* Title & Subtitle */}
             <div className="text-center mb-6">
               <h1 className="font-heading font-bold text-[23px] text-[#0F172A] tracking-tight">
-                Vendor & Operator Login
+                Operations & Admin Login
               </h1>
               <p className="text-[12.5px] text-slate-500 font-normal mt-1 leading-normal">
-                Sign in to manage your bookings, quotes and customer requests.
+                Sign in with your staff, engineer or administrator credentials.
               </p>
             </div>
 
@@ -262,34 +289,14 @@ export default function AdminLoginPage({ onLoginSuccess }) {
             {/* Form */}
             <form onSubmit={handleAdminSubmit} className="space-y-4">
               
-              {/* Field 1: Partner Category * */}
-              <div>
-                <label className="block text-[12px] font-semibold text-[#1F2937] mb-1.5">
-                  Partner Category *
-                </label>
-                <div className="relative">
-                  <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                    <Store className="w-4 h-4" strokeWidth={1.8} />
-                  </div>
-
-                  <select
-                    value={operatorCategory}
-                    onChange={(e) => {
-                      setOperatorCategory(e.target.value);
-                      setError(null);
-                    }}
-                    className="w-full h-11 pl-10 pr-9 bg-white border border-[#E2E8F0] rounded-xl text-[12.5px] font-normal text-[#1E293B] appearance-none focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all cursor-pointer hover:border-slate-300 truncate"
-                  >
-                    <option value="Adventure">Adventure & Tourism Operator (Bathe, Paragliding, ...</option>
-                    <option value="Staff">Operations & Staff Role (Telecaller, Civil Engineer, Purchase, ...</option>
-                    <option value="Services">Civil & Home Services Contractor (Civil, Waterproof, ...</option>
-                    <option value="Material">Material Supplier & Trader (Cement, Steel, Wood, ...</option>
-                    <option value="Labor">Labor Contractor & Manpower (Masons, Helpers, ...</option>
-                  </select>
-
-                  <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                    <ChevronDown className="w-4 h-4" />
-                  </div>
+              {/* Staff / Operations Console Indicator */}
+              <div className="bg-[#EBF3FE]/70 border border-[#BFDBFE] rounded-xl p-3 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-[#0B63F6] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <ShieldCheck className="w-5 h-5" strokeWidth={2} />
+                </div>
+                <div>
+                  <div className="text-[12.5px] font-semibold text-[#0F172A]">Hipro Internal Operations Desk</div>
+                  <div className="text-[11px] text-slate-500 font-normal">Super Admin, Engineers, Telecallers & Accounts</div>
                 </div>
               </div>
 

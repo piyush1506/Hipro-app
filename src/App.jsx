@@ -4,7 +4,7 @@ import {
   ArrowLeft, Star, Clock, ShieldCheck, Users, CheckCircle2,
   Lock, CreditCard, ChevronDown, Check, Building, Wrench, Compass,
   Layers, Hammer, Droplets, HardHat, FileText, Calculator, PhoneCall,
-  X, AlertCircle, LogOut, Info, Settings, Bookmark, Search, Maximize2,
+  X, AlertCircle, LogOut, Info, Settings, Bookmark, Search,
   UploadCloud, Sparkles, ArrowRight
 } from 'lucide-react';
 import AdminApp from './admin/AdminApp.jsx';
@@ -159,7 +159,7 @@ export default function App() {
         if (search.includes('redirect=')) {
           try { window.history.replaceState(null, '', ADMIN_ROUTE); } catch (e) {}
         }
-        return (token && role === 'ADMIN') ? 'admin' : 'admin_login';
+        return (token && role && role !== 'VENDOR') ? 'admin' : 'admin_login';
       }
       if (hash.includes('register') || path.includes('/register')) return 'register';
       return (token && role === 'VENDOR') ? 'vendor' : 'login';
@@ -179,7 +179,7 @@ export default function App() {
       if (hash === '#client') {
         setViewMode('client');
       } else if (isAdminRouteMatch(path, hash, search)) {
-        setViewMode((token && role === 'ADMIN') ? 'admin' : 'admin_login');
+        setViewMode((token && role && role !== 'VENDOR') ? 'admin' : 'admin_login');
       } else if (hash.includes('register') || path.includes('/register')) {
         setViewMode('register');
       } else {
@@ -196,7 +196,6 @@ export default function App() {
   }, []);
 
   const [currentScreen, setCurrentScreen] = useState('home');
-  const [fullscreenMode, setFullscreenMode] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
 
   // Dynamic Categories from Backend API
@@ -805,13 +804,13 @@ export default function App() {
   const navigateToTab = (tab) => {
     setActiveTab(tab);
     if (tab === 'home') setCurrentScreen('home');
-    if (tab === 'services') setCurrentScreen('home');
+    if (tab === 'services') setCurrentScreen('services');
     if (tab === 'bookings') setCurrentScreen('my_bookings');
     if (tab === 'projects') setCurrentScreen('projects');
     if (tab === 'profile') setCurrentScreen('profile');
   };
 
-  const showBottomNav = ['home', 'my_bookings', 'projects', 'profile'].includes(currentScreen);
+  const showBottomNav = ['home', 'services', 'my_bookings', 'projects', 'profile'].includes(currentScreen);
 
   if (viewMode === 'admin_login') {
     return <AdminLoginPage onLoginSuccess={() => setViewMode('admin')} />;
@@ -833,7 +832,13 @@ export default function App() {
   if (viewMode === 'login') {
     return (
       <LoginPage
-        onLoginSuccess={() => setViewMode('vendor')}
+        onLoginSuccess={(role) => {
+          if (role && role !== 'VENDOR') {
+            setViewMode('admin');
+          } else {
+            setViewMode('vendor');
+          }
+        }}
         onSwitchToRegister={() => {
           try { window.history.pushState(null, '', '/register'); } catch (e) {}
           setViewMode('register');
@@ -880,81 +885,26 @@ export default function App() {
   }
 
   return (
-    <div className="simulator-container">
-      {/* Top Demo Toolbar to jump to any screen */}
-      <div className="top-showcase-bar">
-        <div className="showcase-header">
-          <div className="brand-label">
-            <span className="gold-text">HP</span> HINDUSTAN PROJECTS <span style={{ opacity: 0.6, fontSize: '11px', fontWeight: '400' }}>(Dynamic Estimation Flow)</span>
+    <div className="app-shell">
+      {/* Clean App Header */}
+      <div className="app-header">
+        <div>
+          <div className="brand-title">
+            <span style={{ color: '#1D4ED8', marginRight: '6px' }}>HP</span> HINDUSTAN PROJECTS
           </div>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <button
-              onClick={() => {
-                loadAdminRequests();
-                setShowAdminDesk(true);
-              }}
-              style={{ background: '#F59E0B', color: '#071930', border: 'none', padding: '4px 10px', borderRadius: '6px', cursor: 'pointer', fontSize: '11px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '4px', boxShadow: '0 2px 8px rgba(245,158,11,0.4)' }}
-            >
-              <FileText size={12} /> 👨‍💼 Admin / Estimator Desk
-            </button>
-            <button
-              onClick={() => setFullscreenMode(!fullscreenMode)}
-              style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', padding: '4px 8px', borderRadius: '6px', cursor: 'pointer', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}
-            >
-              <Maximize2 size={12} /> {fullscreenMode ? 'Bezel' : 'Full'}
-            </button>
-          </div>
+          <div className="brand-subtitle">Construction • Repairs • Maintenance</div>
         </div>
-
-        {/* Screen Selector Pills */}
-        <div className="screen-pills-row">
-          {[
-            { id: 'home', label: '1. Home (Categories)' },
-            { id: 'subcategory_selection', label: '2. Subcategories' },
-            { id: 'subservice_patch_form', label: '3. Patch Details & Photos' },
-            { id: 'schedule_date_time', label: '4. Date & Time' },
-            { id: 'estimation_review', label: '5. Work Quotation' },
-            { id: 'payment', label: '6. Payment' },
-            { id: 'confirmation', label: '7. Work Started' },
-            { id: 'my_bookings', label: '8. Bookings' },
-            { id: 'projects', label: '9. Projects' },
-            { id: 'profile', label: '10. Profile' }
-          ].map((s) => (
-            <button
-              key={s.id}
-              className={`screen-pill-btn ${currentScreen === s.id ? 'active' : ''}`}
-              onClick={() => {
-                setCurrentScreen(s.id);
-                if (['home', 'my_bookings', 'projects', 'profile'].includes(s.id)) {
-                  setActiveTab(s.id === 'my_bookings' ? 'bookings' : s.id);
-                }
-              }}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
+        <button className="nav-icon-btn" onClick={() => setCurrentScreen('profile')}>
+          <User size={18} />
+        </button>
       </div>
 
-      {/* Native Mobile Phone Chassis */}
-      <div className={`native-phone-wrapper ${fullscreenMode ? 'full-view' : ''}`}>
-
-        {/* Status Bar with Dynamic Island */}
-        <div className="phone-status-bar">
-          <span>9:41</span>
-          <div className="dynamic-island" />
-          <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
-            <span>5G</span>
-            <span>100%</span>
-          </div>
-        </div>
-
-        {/* Scrollable Screen Content */}
-        <div className={`screen-scroll-viewport ${!showBottomNav ? 'no-bottom-nav' : ''}`}>
+      {/* Scrollable Screen Content */}
+      <div className="app-content">
 
           {/* ================= 1. HOME SCREEN: SHOWS CATEGORIES ================= */}
           {currentScreen === 'home' && (
-            <div className="fade-in-slide">
+            <div className="app-screen">
               {/* Location Bar */}
               <div style={{ padding: '12px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', borderBottom: '1px solid #F1F5F9' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -971,12 +921,6 @@ export default function App() {
                     <span style={{ position: 'absolute', top: '5px', right: '5px', width: '8px', height: '8px', borderRadius: '50%', background: '#EF4444' }} />
                   )}
                 </button>
-                <button
-                  onClick={() => setCurrentScreen('adventure_catalog'), setActiveEntAdventure(null)}
-                  style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#10B981', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', marginLeft: '8px' }}
-                >
-                  <Compass size={16} color="#fff" /> {entAdventures.length > 0 ? adventures.length : 0}
-                </button>
               </div>
 
               {/* Brand Header */}
@@ -989,107 +933,27 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Animated KPI Counters */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                gap: '12px',
-                padding: '12px 16px'
-              }}>
-                <div style={{
-                  background: '#fff',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.05)',
-                  textAlign: 'center',
-                  minHeight: '80px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'center'
-                }}>
-                  <div 
-                    style={{ 
-                      fontSize: '28px', 
-                      fontWeight: '700', 
-                      color: '#0B2545', 
-                      marginBottom: '4px',
-                      transition: 'all 0.3s ease'
-                    }} 
-                    id="kpi-requests"
-                  >{allBackendRequests.length}</div>
-                  <div style={{ fontSize: '10px', color: '#64748B' }}>Total Requests</div>
+              {/* How It Works - 3 Simple Steps */}
+              <div style={{ padding: '0 16px 12px 16px' }}>
+                <div style={{ fontSize: '13px', fontWeight: '800', color: '#0B2545', marginBottom: '10px', fontFamily: 'Outfit' }}>
+                  How It Works
                 </div>
-
-                <div style={{
-                  background: '#fff',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.05)',
-                  textAlign: 'center',
-                  minHeight: '80px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'center'
-                }}>
-                  <div 
-                    style={{ 
-                      fontSize: '28px', 
-                      fontWeight: '700', 
-                      color: '#10B981', 
-                      marginBottom: '4px',
-                      transition: 'all 0.3s ease'
-                    }} 
-                    id="kpi-quotes"
-                  >{allBackendRequests.filter(r => r.quotations?.[0]?.status === 'ACCEPTED').length}</div>
-                  <div style={{ fontSize: '10px', color: '#64748B' }}>Accepted Quotes</div>
-                </div>
-
-                <div style={{
-                  background: '#fff',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.05)',
-                  textAlign: 'center',
-                  minHeight: '80px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'center'
-                }}>
-                  <div 
-                    style={{ 
-                      fontSize: '28px', 
-                      fontWeight: '700', 
-                      color: '#3B82F6', 
-                      marginBottom: '4px',
-                      transition: 'all 0.3s ease'
-                    }} 
-                    id="kpi-bookings"
-                  >{allBackendRequests.filter(r => r.directBookings?.length > 0).length}</div>
-                  <div style={{ fontSize: '10px', color: '#64748B' }}>Direct Bookings</div>
-                </div>
-
-                <div style={{
-                  background: '#fff',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.05)',
-                  textAlign: 'center',
-                  minHeight: '80px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'center'
-                }}>
-                  <div 
-                    style={{ 
-                      fontSize: '28px', 
-                      fontWeight: '700', 
-                      color: '#8B5CF6', 
-                      marginBottom: '4px',
-                      transition: 'all 0.3s ease'
-                    }} 
-                    id="kpi-value"
-                  >0</div>
-                  <div style={{ fontSize: '10px', color: '#64748B' }}>Total Value (₹)</div>
+                <div className="steps-container">
+                  <div>
+                    <div className="step-badge">1</div>
+                    <div className="step-text">Choose a Service</div>
+                    <div className="step-subtext">Pick what needs repair at your home or office</div>
+                  </div>
+                  <div>
+                    <div className="step-badge">2</div>
+                    <div className="step-text">Upload Photos</div>
+                    <div className="step-subtext">Share photos of the damaged area for a free quote</div>
+                  </div>
+                  <div>
+                    <div className="step-badge">3</div>
+                    <div className="step-text">Approve &amp; Pay</div>
+                    <div className="step-subtext">Review the quotation, approve, and pay online</div>
+                  </div>
                 </div>
               </div>
 
@@ -1127,272 +991,88 @@ export default function App() {
                 </div>
               )}
 
-              {/* Hero Banner Card */}
-              <div style={{ padding: '0 16px', margin: '8px 0 16px 0' }}>
-                <div style={{ position: 'relative', height: '160px', borderRadius: '20px', overflow: 'hidden', boxShadow: 'var(--shadow-md)' }}>
-                  <img
-                    src="/images/hero_villa.jpg"
-                    alt="Luxury Home"
-                    onError={(e) => { e.target.src = '/images/construction_site.svg'; }}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  />
-                  <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to right, rgba(11,37,69,0.92) 0%, rgba(11,37,69,0.65) 60%, transparent 100%)', padding: '18px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                    <h2 style={{ fontSize: '16px', fontWeight: '800', color: '#fff', fontFamily: 'Outfit', lineHeight: '1.3', maxWidth: '190px' }}>
-                      Build Better With Expert Services
-                    </h2>
-                    <button
-                      onClick={() => handleCategoryClick(categoriesList[0])}
-                      style={{ marginTop: '10px', background: '#F59E0B', color: '#071930', border: 'none', padding: '8px 14px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', width: 'fit-content', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+              {/* Our Services Grid */}
+              <div style={{ padding: '0 16px 12px 16px' }}>
+                <div style={{ fontSize: '15px', fontWeight: '800', color: '#0B2545', marginBottom: '10px', fontFamily: 'Outfit' }}>
+                  Our Services
+                </div>
+                <div className="service-grid">
+                  {(categoriesList.length > 0 ? categoriesList : CATEGORIES).map((cat) => (
+                    <div
+                      key={cat.id}
+                      className="service-card"
+                      onClick={() => handleCategoryClick(cat)}
                     >
-                      Book an Appointment →
-                    </button>
-                  </div>
+                      <div className="card-icon" style={{ background: cat.bg, color: cat.color }}>
+                        <cat.icon size={20} />
+                      </div>
+                      <div className="card-title">{cat.title}</div>
+                      <div className="card-desc">{cat.subtitle}</div>
+                      <div className="card-tag" style={{ background: cat.color, color: '#fff' }}>{cat.shortTitle}</div>
+                    </div>
+                  ))}
                 </div>
               </div>
 
-              {/* ADVENTURE EXPERIENCES SECTION - Dynamic from Backend */}
-              {entAdventures.length > 0 && (
-                <>
-                <div style={{ padding: '0 16px 12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '15px', fontWeight: '800', color: '#0B2545', fontFamily: 'Outfit' }}>
-                    Adventures
-                  </span>
-                  <span style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>
-                    {entAdventures.length} Experiences
-                  </span>
-                </div>
-
-                {/* Filter chips for adventures */}
-                <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
-                  {entCities.map((city) => (
-                    <button
-                      key={city}
-                      style={{
-                        padding: '6px 12px',
-                        fontSize: '10px',
-                        fontWeight: '600',
-                        color: entFilterCity === city ? '#fff' : '#0B2545',
-                        background: entFilterCity === city ? '#0B2545' : '#E5E7EB',
-                        border: 'none',
-                        borderRadius: '20px',
-                        cursor: 'pointer',
-                        transition: 'background 0.2s'
-                      }}
-                      onClick={() => setEntFilterCity(city)}
-                    >
-                      {city}
-                    </button>
-                  ))}
-                  {entCategories.map((cat) => (
-                    <button
-                      key={cat}
-                      style={{
-                        padding: '6px 12px',
-                        fontSize: '10px',
-                        fontWeight: '600',
-                        color: entFilterCategory === cat ? '#fff' : '#64748B',
-                        background: entFilterCategory === cat ? '#0B2545' : '#F3F4F6',
-                        border: 'none',
-                        borderRadius: '20px',
-                        cursor: 'pointer',
-                        transition: 'background 0.2s'
-                      }}
-                      onClick={() => setEntFilterCategory(cat)}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-
-                {/* 4-Column Adventure Grid: Card with title, price, category */}
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(4, 1fr)',
-                  gap: '12px',
-                  padding: '0 16px 22px 16px'
-                }}>
-                  {filteredEntAdventures.map((adventure) => (
-                    <div
-                      key={adventure.id}
-                      onClick={() => { setCurrentScreen('adventure_detail'); setActiveEntAdventure(adventure); }}
-                      style={{
-                        background: '#fff',
-                        borderRadius: '12px',
-                        overflow: 'hidden',
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.05)',
-                        transition: 'transform 0.15s ease',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <img
-                        src={adventure.imageUrl || '/images/placeholder-adventure.jpg'}
-                        alt={adventure.title}
-                        style={{ width: '100%', height: '140px', objectFit: 'cover' }}
-                      />
-                      <div style={{ padding: '10px' }}>
-                        <div style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545', marginBottom: '4px' }}>
-                          {adventure.title}
-                        </div>
-                        <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '4px' }}>
-                          {adventure.city}
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <div>
-                            <div style={{ fontSize: '14px', fontWeight: '700', color: '#059669' }}>
-                              ₹{adventure.startingPrice?.toLocaleString('en-IN')}
-                            </div>
-                            <div style={{ fontSize: '10px', color: '#64748B' }}>
-                              {adventure.discountBadge || ''}
-                            </div>
-                          </div>
-                          <div style={{ fontSize: '10px', color: '#64748B' }}>
-                            {adventure.duration}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                </>
-              )}
-              {activeEntAdventure && (
-                <div className="fade-in-slide">
-                  <div className="subscreen-top-header">
-                    <button className="back-btn" onClick={() => setCurrentScreen('home')}>
-                      <ArrowLeft size={18} />
-                    </button>
-                    <div className="subscreen-title">{activeEntAdventure.title}</div>
-                    <div style={{ width: '24px' }} />
-                  </div>
-
-                  <div style={{ padding: '16px' }}>
-                    <img
-                      src={activeEntAdventure.imageUrl || '/images/placeholder-adventure.jpg'}
-                      alt={activeEntAdventure.title}
-                      style={{ width: '100%', height: '250px', objectFit: 'cover', borderRadius: '12px', marginBottom: '16px' }}
-                    />
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px', marginBottom: '16px' }}>
-                      <div>
-                        <div style={{ fontSize: '12px', color: '#64748B', marginBottom: '4px' }}>City</div>
-                        <div style={{ fontSize: '18px', fontWeight: '700', color: '#0B2545' }}>{activeEntAdventure.city}</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '12px', color: '#64748B', marginBottom: '4px' }}>Duration</div>
-                        <div style={{ fontSize: '18px', fontWeight: '700', color: '#059669' }}>{activeEntAdventure.duration}</div>
-                      </div>
-                    </div>
-
-                    <div style={{ background: '#F8FAFC', padding: '14px', borderRadius: '12px', marginBottom: '16px' }}>
-                      <div style={{ fontSize: '12px', color: '#64748B', marginBottom: '4px' }}>Tagline</div>
-                      <div style={{ fontSize: '15px', color: '#0B2545' }}>{activeEntAdventure.tagline}</div>
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
-                      <div>
-                        <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>Starting Price</div>
-                        <div style={{ fontSize: '18px', fontWeight: '700', color: '#059669' }}>{'₹' + (activeEntAdventure.startingPrice?.toLocaleString('en-IN') || '0')}</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>Discount</div>
-                        <div style={{ fontSize: '14px', color: '#059669' }}>{activeEntAdventure.discountBadge || 'N/A'}</div>
-                      </div>
-                    </div>
-
-                    <div style={{ marginBottom: '16px' }}>
-                      <div style={{ fontSize: '12px', color: '#64748B', marginBottom: '4px' }}>Inclusions</div>
-                      <div style={{ fontSize: '14px', color: '#0B2545' }}>
-                        {activeEntAdventure.inclusions?.map((inc, i) => (
-                          <div key={i} style={{ marginBottom: '4px' }}>
-                            • {inc}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div style={{ marginBottom: '16px' }}>
-                      <div style={{ fontSize: '12px', color: '#64748B', marginBottom: '4px' }}>Reporting Point</div>
-                      <div style={{ fontSize: '14px', color: '#0B2545', wordBreak: 'break-all' }}>{activeEntAdventure.reportingPoint}</div>
-                    </div>
-
-                    <div>
-                      <div style={{ fontSize: '12px', color: '#64748B', marginBottom: '4px' }}>Safety Guidelines</div>
-                      <div style={{ fontSize: '13px', color: '#DC2626' }}>
-        {activeEntAdventure.safetyGuidelines?.map((guid, i) => (
-          <div key={i} style={{ marginBottom: '4px' }}>
-            ✅ {guid}
-          </div>
-        ))}
-      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '12px' }}>
-                      <button
-                        onClick={() => setCurrentScreen('home')}
-                        style={{
-                          flex: 1,
-                          background: '#F3F4F6',
-                          color: '#0B2545',
-                          border: 'none',
-                          padding: '10px',
-                          borderRadius: '8px',
-                          fontSize: '12px',
-                          fontWeight: '600',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        Back to Catalog
-                      </button>
-                      <button
-                        onClick={() => window.open(activeEntAdventure.imageUrl || '/images/placeholder-adventure.jpg', '_blank')}
-                        style={{
-                          flex: 1,
-                          background: '#10B981',
-                          color: '#fff',
-                          border: 'none',
-                          padding: '10px',
-                          borderRadius: '8px',
-                          fontSize: '12px',
-                          fontWeight: '600',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        Book Now
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-              {activeEntAdventure === null && entAdventures.length > 0 && (
-                <div style={{ padding: '16px', textAlign: 'center', color: '#64748B' }}>
-                  Tap an adventure card to view details
-                </div>
-              )}
-
-              {/* Featured Project Showcase Card */}
+              {/* Quick Action */}
               <div style={{ padding: '0 16px 20px 16px' }}>
-                <div
-                  onClick={() => setCurrentScreen('projects')}
-                  style={{
-                    background: '#F8FAFC',
-                    border: '1px solid #E2E8F0',
-                    borderRadius: '16px',
-                    padding: '14px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    cursor: 'pointer'
-                  }}
+                <button
+                  className="btn-clean-primary"
+                  onClick={() => handleCategoryClick(categoriesList.length > 0 ? categoriesList[0] : CATEGORIES[0])}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: '#FEF3C7', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Building size={22} />
+                  <Wrench size={16} /> Get a Free Quote →
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ================= SERVICES SCREEN: CLEAR SERVICE CATALOG ================= */}
+          {currentScreen === 'services' && (
+            <div className="app-screen">
+              <div className="sub-header">
+                <button className="back-btn" onClick={() => setCurrentScreen('home')}>
+                  <ArrowLeft size={18} />
+                </button>
+                <div className="sub-title">All Services</div>
+                <div style={{ width: '24px' }} />
+              </div>
+
+              <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ fontSize: '13px', fontWeight: '800', color: '#0B2545', marginBottom: '8px', fontFamily: 'Outfit' }}>
+                  Choose what you need
+                </div>
+                <p style={{ fontSize: '12px', color: '#64748B', marginBottom: '16px', lineHeight: '1.4' }}>
+                  Select a service to describe your issue, upload photos of the damaged area, and get a free quotation.
+                </p>
+
+                <div className="service-grid">
+                  {(categoriesList.length > 0 ? categoriesList : CATEGORIES).map((cat) => (
+                    <div
+                      key={cat.id}
+                      className="service-card"
+                      onClick={() => handleCategoryClick(cat)}
+                    >
+                      <div className="card-icon" style={{ background: cat.bg, color: cat.color }}>
+                        <cat.icon size={20} />
+                      </div>
+                      <div className="card-title">{cat.title}</div>
+                      <div className="card-desc">{cat.subtitle}</div>
+                      <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748B', marginTop: '6px' }}>
+                        {cat.subcategories.length} sub-services
+                      </div>
                     </div>
-                    <div>
-                      <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>Explore Recent Projects</div>
-                      <div style={{ fontSize: '11px', color: '#64748B' }}>Verified civil & architectural work</div>
-                    </div>
+                  ))}
+                </div>
+
+                <div style={{ background: '#F1F5F9', borderRadius: '12px', padding: '14px', marginTop: '8px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#0B2545', marginBottom: '6px' }}>
+                    What happens next?
                   </div>
-                  <ChevronRight size={16} color="#94A3B8" />
+                  <div style={{ fontSize: '11.5px', color: '#64748B', lineHeight: '1.5' }}>
+                    • We review your photos and issue details<br />
+                    • You receive an itemized quotation (materials, labor, GST)<br />
+                    • Approve and pay online — work begins after payment
+                  </div>
                 </div>
               </div>
             </div>
@@ -1400,7 +1080,7 @@ export default function App() {
 
           {/* ================= 2. SUBCATEGORY PAGE (USER SELECTS CHECKBOXES & CLICKS NEXT) ================= */}
           {currentScreen === 'subcategory_selection' && (
-            <div className="fade-in-slide">
+            <div className="app-screen">
               <div className="subscreen-top-header">
                 <button className="back-btn" onClick={() => setCurrentScreen('home')}>
                   <ArrowLeft size={18} />
@@ -1486,7 +1166,7 @@ export default function App() {
 
           {/* ================= 3. SUB-FORM FOR EACH SUB-SERVICE INDIVIDUALLY (PATCH WORK & IMAGES) ================= */}
           {currentScreen === 'subservice_patch_form' && (
-            <div className="fade-in-slide">
+            <div className="app-screen">
               <div className="subscreen-top-header">
                 <button className="back-btn" onClick={handlePrevSubservice}>
                   <ArrowLeft size={18} />
@@ -1627,7 +1307,7 @@ export default function App() {
 
           {/* ================= 4. DATE & TIME SELECTION SCREEN ================= */}
           {currentScreen === 'schedule_date_time' && (
-            <div className="fade-in-slide">
+            <div className="app-screen">
               <div className="subscreen-top-header">
                 <button className="back-btn" onClick={() => setCurrentScreen('subservice_patch_form')}>
                   <ArrowLeft size={18} />
@@ -1741,7 +1421,7 @@ export default function App() {
 
           {/* ================= 4.5. REQUEST SUBMITTED — UNDER REVIEW BY ESTIMATOR ================= */}
           {currentScreen === 'request_submitted' && (
-            <div className="fade-in-slide" style={{ padding: '24px 16px', textAlign: 'center' }}>
+            <div className="app-screen" style={{ padding: '24px 16px', textAlign: 'center' }}>
               <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#FEF3C7', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
                 <Clock size={36} />
               </div>
@@ -1804,7 +1484,7 @@ export default function App() {
 
           {/* ================= 5. ESTIMATION / QUOTATION REVIEW (USER APPROVES THEN WE START WORKING) ================= */}
           {currentScreen === 'estimation_review' && (
-            <div className="fade-in-slide">
+            <div className="app-screen">
               <div className="subscreen-top-header">
                 <button className="back-btn" onClick={() => setCurrentScreen('request_submitted')}>
                   <ArrowLeft size={18} />
@@ -1899,7 +1579,7 @@ export default function App() {
 
           {/* ================= 6. PAYMENT SCREEN ================= */}
           {currentScreen === 'payment' && (
-            <div className="fade-in-slide">
+            <div className="app-screen">
               <div className="subscreen-top-header">
                 <button className="back-btn" onClick={() => setCurrentScreen('estimation_review')}>
                   <ArrowLeft size={18} />
@@ -1967,7 +1647,7 @@ export default function App() {
 
           {/* ================= 7. CONFIRMATION & WORK STARTED ================= */}
           {currentScreen === 'confirmation' && (
-            <div className="fade-in-slide" style={{ padding: '24px 20px', textAlign: 'center', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            <div className="app-screen" style={{ padding: '24px 20px', textAlign: 'center', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
               <div style={{ width: '70px', height: '70px', borderRadius: '50%', background: '#ECFDF5', color: '#10B981', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
                 <CheckCircle2 size={42} />
               </div>
@@ -2015,7 +1695,7 @@ export default function App() {
 
           {/* ================= 8. REQUESTS & QUOTATIONS ================= */}
           {currentScreen === 'my_bookings' && (
-            <div className="fade-in-slide">
+            <div className="app-screen">
               <div className="subscreen-top-header">
                 <button className="back-btn" onClick={() => setCurrentScreen('home')}>
                   <ArrowLeft size={18} />
@@ -2465,7 +2145,7 @@ export default function App() {
 
           {/* ================= 9. PROJECTS ================= */}
           {currentScreen === 'projects' && (
-            <div className="fade-in-slide">
+            <div className="app-screen">
               <div className="subscreen-top-header">
                 <button className="back-btn" onClick={() => setCurrentScreen('home')}>
                   <ArrowLeft size={18} />
@@ -2515,7 +2195,7 @@ export default function App() {
 
           {/* ================= 10. PROFILE ================= */}
           {currentScreen === 'profile' && (
-            <div className="fade-in-slide">
+            <div className="app-screen">
               <div className="subscreen-top-header">
                 <button className="back-btn" onClick={() => setCurrentScreen('home')}>
                   <ArrowLeft size={18} />
@@ -2575,9 +2255,9 @@ export default function App() {
 
         {/* 5-Tab Bottom Navigation Bar */}
         {showBottomNav && (
-          <div className="phone-bottom-nav">
+          <div className="app-bottom-nav">
             <button
-              className={`nav-tab-btn ${activeTab === 'home' ? 'active' : ''}`}
+              className={`nav-tab ${activeTab === 'home' ? 'active' : ''}`}
               onClick={() => navigateToTab('home')}
             >
               <Home size={19} className="nav-icon" />
@@ -2585,7 +2265,7 @@ export default function App() {
             </button>
 
             <button
-              className={`nav-tab-btn ${activeTab === 'services' ? 'active' : ''}`}
+              className={`nav-tab ${activeTab === 'services' ? 'active' : ''}`}
               onClick={() => navigateToTab('services')}
             >
               <Grid size={19} className="nav-icon" />
@@ -2593,15 +2273,15 @@ export default function App() {
             </button>
 
             <button
-              className={`nav-tab-btn ${activeTab === 'bookings' ? 'active' : ''}`}
+              className={`nav-tab ${activeTab === 'bookings' ? 'active' : ''}`}
               onClick={() => navigateToTab('bookings')}
             >
               <Calendar size={19} className="nav-icon" />
-              <span>Requests</span>
+              <span>My Bookings</span>
             </button>
 
             <button
-              className={`nav-tab-btn ${activeTab === 'projects' ? 'active' : ''}`}
+              className={`nav-tab ${activeTab === 'projects' ? 'active' : ''}`}
               onClick={() => navigateToTab('projects')}
             >
               <Briefcase size={19} className="nav-icon" />
@@ -2609,7 +2289,7 @@ export default function App() {
             </button>
 
             <button
-              className={`nav-tab-btn ${activeTab === 'profile' ? 'active' : ''}`}
+              className={`nav-tab ${activeTab === 'profile' ? 'active' : ''}`}
               onClick={() => navigateToTab('profile')}
             >
               <User size={19} className="nav-icon" />
@@ -2617,8 +2297,6 @@ export default function App() {
             </button>
           </div>
         )}
-
-      </div>
 
   {/* ================= 💬 EXPERT CHAT BOTTOM SHEET / MODAL ================= */}
       {activeChat && (

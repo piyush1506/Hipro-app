@@ -130,8 +130,8 @@ app.use(cors({
   },
   credentials: true
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Serve static uploaded files with strict security guards and anti-XSS headers
 app.use('/uploads', (req, res, next) => {
@@ -166,6 +166,8 @@ app.use('/api/v1/entertainment', require('./routes/ent'));
 app.use('/api/v1/direct-bookings', require('./routes/directBookings'));
 app.use('/api/v1/vendors', require('./routes/vendors'));
 app.use('/api/v1/vendor-quotes', require('./routes/vendors'));
+app.use('/api/v1/empanelment', require('./routes/empanelment'));
+app.use('/api/empanelment', require('./routes/empanelment'));
 app.use('/api/v1/payments', require('./routes/payments'));
 app.use('/api/v1/partners', require('./routes/services'));
 app.use('/api/v1/activity', require('./routes/activity'));

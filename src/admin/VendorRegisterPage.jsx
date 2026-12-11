@@ -1,1246 +1,1531 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Briefcase, Building2, Landmark, User,
-  Mail, Phone, Lock, Eye, EyeOff, MapPin, Home,
-  Search, Info, UserPlus, ChevronDown, Rocket,
-  ShieldCheck, Headphones, AlertCircle, CheckCircle2,
-  Check, Receipt, Wrench, Package, Sparkles, Plus, X,
-  Compass, CheckSquare, Square
+  Phone,
+  ShieldCheck,
+  User,
+  Briefcase,
+  Upload,
+  FileCheck2,
+  CheckCircle2,
+  ArrowRight,
+  ArrowLeft,
+  AlertCircle,
+  Copy,
+  Check,
+  Edit3,
+  Trash2,
+  Users,
+  Clock,
+  Layers,
+  CreditCard,
+  MapPin,
+  Lock,
+  Languages,
+  Search,
+  RefreshCw,
 } from 'lucide-react';
 
-const API_BASE = (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
-  ? ''
+const LOCAL_API_BASE = (typeof window !== 'undefined' && (
+  window.location.hostname === 'localhost' ||
+  window.location.hostname === '127.0.0.1' ||
+  window.location.hostname.startsWith('192.168.') ||
+  window.location.hostname.startsWith('10.') ||
+  window.location.hostname.startsWith('172.') ||
+  window.location.hostname.endsWith('.local')
+))
+  ? (import.meta.env.VITE_API_BASE_URL || '')
   : (import.meta.env.VITE_API_BASE_URL || 'https://app.hindustanprojects.in');
 
-const ADVENTURE_ACTIVITIES = [
-  { id: 'paragliding', title: 'Paragliding & Aero Sports' },
-  { id: 'camping_trekking', title: 'Camping & Trekking' },
-  { id: 'desert_safari', title: 'Desert Safari & Dune Bashing' },
-  { id: 'river_rafting', title: 'River Rafting & Water Sports' },
-  { id: 'zipline_climbing', title: 'Zipline & Rock Climbing' },
-  { id: 'hot_air_balloon', title: 'Hot Air Ballooning' },
-  { id: 'wildlife_safari', title: 'Wildlife & Jungle Safari' },
-  { id: 'atv_quad', title: 'ATV Quad Biking' }
+const HIPRO_WEB_API_BASE = (
+  import.meta.env.VITE_HIPRO_WEB_API_URL || 'https://hindustanprojects.in'
+).replace(/\/+$/, '');
+
+async function safeParseJsonResponse(res) {
+  const text = await res.text();
+  try {
+    return { isJson: true, data: JSON.parse(text), text };
+  } catch {
+    return { isJson: false, data: null, text };
+  }
+}
+
+async function empanelmentRequest(path, options = {}) {
+  const bases = [HIPRO_WEB_API_BASE];
+  if (LOCAL_API_BASE !== HIPRO_WEB_API_BASE) {
+    bases.push(LOCAL_API_BASE);
+  }
+
+  let lastNonJsonStatus = null;
+  let lastError = null;
+
+  for (const base of bases) {
+    try {
+      const res = await fetch(`${base}/api/empanelment${path}`, options);
+      const parsed = await safeParseJsonResponse(res);
+      if (parsed.isJson) {
+        return { res, json: parsed.data };
+      }
+      lastNonJsonStatus = res.status;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  if (lastNonJsonStatus !== null) {
+    throw new Error(`Empanelment API returned a non-JSON response (HTTP ${lastNonJsonStatus}).`);
+  }
+  throw lastError || new Error('Unable to reach Hindustan Projects empanelment API.');
+}
+
+const EXPERIENCE_OPTIONS = [
+  { value: 'Less than 1 Year', en: 'Less than 1 Year', hi: '1 साल से कम' },
+  { value: '1–3 Years', en: '1–3 Years', hi: '1–3 साल' },
+  { value: '3–5 Years', en: '3–5 Years', hi: '3–5 साल' },
+  { value: '5–10 Years', en: '5–10 Years', hi: '5–10 साल' },
+  { value: '10+ Years', en: '10+ Years', hi: '10+ साल' },
 ];
 
-export default function VendorRegisterPage({ initialCategory = 'Services', onRegisterSuccess, onSwitchToLogin }) {
-  // ─── Step 1: Root Partner Category (Services OR Adventure) ───
-  const [partnerCategory, setPartnerCategory] = useState(() => {
-    if (initialCategory === 'Adventure') return 'Adventure';
-    return 'Services';
-  });
+const TEAM_SIZE_OPTIONS = [
+  { value: '1-5', en: '1–5 Workers', hi: '1–5 कारीगर/वर्कर' },
+  { value: '6-15', en: '6–15 Workers', hi: '6–15 कारीगर/वर्कर' },
+  { value: '16-50', en: '16–50 Workers', hi: '16–50 कारीगर/वर्कर' },
+  { value: '50+', en: '50+ Workers', hi: '50+ कारीगर/वर्कर' },
+];
 
-  // ─── Step 2: Under Services -> Type (Labor, Material, or Both) ───
-  const [vendorType, setVendorType] = useState('LABOR');
+const PROJECT_SCALE_OPTIONS = [
+  { value: 'Day to Day', en: 'Day to Day', hi: 'रोज़मर्रा के छोटे काम (Day to Day)' },
+  { value: 'Small', en: 'Small', hi: 'छोटे प्रोजेक्ट (Small)' },
+  { value: 'Medium', en: 'Medium', hi: 'मध्यम प्रोजेक्ट (Medium)' },
+  { value: 'Large', en: 'Large', hi: 'बड़े प्रोजेक्ट (Large)' },
+];
 
-  // Dynamic Catalog from Backend
-  const [dbServices, setDbServices] = useState([]);
-  const [catalogLoading, setCatalogLoading] = useState(true);
-  const [materialCatalog, setMaterialCatalog] = useState([]);
+const VENDOR_TYPE_OPTIONS = [
+  { value: 'INDIVIDUAL_WORKER', en: 'Individual / Only Worker', hi: 'मैं अकेला वर्कर / कारीगर हूँ' },
+  { value: 'RUN_SMALL_TEAM', en: 'Contractor with Team', hi: 'मैं टीम के साथ काम करता हूँ (ठेकेदार)' },
+  { value: 'OWN_BUSINESS', en: 'I Own a Business / Firm', hi: 'मेरा खुद का बिजनेस / फर्म है' },
+];
 
-  // Selected Service & Sub-services
-  const [selectedServiceId, setSelectedServiceId] = useState('');
-  const [selectedSubServices, setSelectedSubServices] = useState([]);
-  const [customTradeInput, setCustomTradeInput] = useState('');
-  const [additionalSkills, setAdditionalSkills] = useState([]);
+const INDIAN_STATES = [
+  'Rajasthan', 'Delhi', 'Gujarat', 'Haryana', 'Madhya Pradesh',
+  'Maharashtra', 'Punjab', 'Uttar Pradesh', 'Uttarakhand', 'Other',
+];
 
-  // Material Selection
-  const [selectedMaterials, setSelectedMaterials] = useState([]);
-  const [customMaterialInput, setCustomMaterialInput] = useState('');
+const COPY = {
+  en: {
+    badge: 'Vendor Registration',
+    title: 'Partner with Hindustan Projects',
+    tabs: ['Mobile OTP', 'Contact', 'Work Details', 'Documents', 'Preview'],
+    t1Tag: 'Tab 1 • Mobile Verification',
+    t1Title: 'Verify Your Mobile Number',
+    t1Sub: 'Enter your 10-digit mobile number to receive a 4-digit OTP.',
+    mobileLabel: 'Mobile Number',
+    sendOtp: 'Send OTP',
+    resendOtp: 'Resend OTP',
+    sending: 'Sending...',
+    enterOtp: 'Enter OTP',
+    verifyOtp: 'Verify with OTP',
+    verifying: 'Verifying...',
+    verifiedMsg: 'verified!',
+    change: 'Change',
+    nextContact: 'Next: Contact Details',
+    t2Tag: 'Tab 2 • Vendor Contact Details',
+    t2Title: 'Your Name & Address',
+    t2Sub: 'Select your vendor type and enter your address details.',
+    vendorType: 'Vendor Type / Business Profile',
+    fullName: 'Full Name',
+    firmName: 'Business / Firm Name',
+    optional: '(Optional)',
+    email: 'Email',
+    address: 'Full Address',
+    pin: 'PIN Code',
+    district: 'District / City',
+    state: 'State',
+    nextWork: 'Next: Work Details',
+    t3Tag: 'Tab 3 • Work Details',
+    t3Title: 'Work Category, Experience & Capacity',
+    catLabel: 'What work do you do? (Category)',
+    catPlaceholder: '-- Select Work Category --',
+    otherCat: 'Other (Type your work)',
+    customWorkLabel: 'Type Your Work / Trade',
+    customWorkPh: 'e.g. Painting, Tiles, Welding, Borewell, Waterproofing',
+    expLabel: 'Experience (How long?)',
+    expPh: '-- Select Experience --',
+    teamLabel: 'Team Size',
+    teamPh: '-- Select Team Size --',
+    scaleLabel: 'Projects / Services You Handle',
+    nextDocs: 'Next: Upload Documents',
+    t4Tag: 'Tab 4 • Upload Documents',
+    t4Title: 'Aadhaar Card & PAN Card',
+    t4Sub: 'Upload clear photos or PDFs of your Aadhaar Card (Front & Back) and PAN Card.',
+    aadharFront: 'Aadhaar Front',
+    aadharBack: 'Aadhaar Back',
+    uploadFront: 'Upload Front',
+    uploadBack: 'Upload Back',
+    noPanLabel: "I don't have a PAN Card right now",
+    panNumber: 'PAN Number',
+    panPhoto: 'PAN Card Photo / PDF',
+    uploadPan: 'Tap to Upload PAN Card',
+    uploadLaterLabel: 'I will upload documents later',
+    uploadLaterSub: 'You can submit registration now and upload your Aadhaar & PAN anytime from the Vendor Portal.',
+    uploadLaterBadge: 'Upload Later',
+    uploadLaterBanner: 'Documents can be uploaded anytime from your Vendor Portal dashboard. Click Next to continue.',
+    nextPreview: 'Next: Preview Form',
+    t5Tag: 'Step 5 • Preview & User Consent',
+    t5Title: 'Review Your Details Before Submitting',
+    t5Sub: 'Verify all information below. Click Edit on any section to make changes.',
+    edit: 'Edit',
+    consentPrefix: 'User Consent & Declaration:',
+    consentText:
+      'I confirm that all personal, work, and document details submitted above are true and authentic. I authorize Hindustan Projects to verify my credentials for vendor empanelment.',
+    submitBtn: 'Submit Registration',
+    submitting: 'Submitting...',
+    back: 'Back',
+    successBadge: 'Registration Submitted',
+    thankYou: 'Thank You,',
+    successMsg:
+      'Your vendor registration has been received. Your account is active — open your dashboard or save your Tracking ID below.',
+    trackingLabel: 'Application Tracking ID',
+    goDashboard: 'Go to Vendor Dashboard',
+    trackStatus: 'Track Status',
+  },
+  hi: {
+    badge: 'वेंडर रजिस्ट्रेशन',
+    title: 'हिन्दुस्तान प्रोजेक्ट्स से जुड़ें',
+    tabs: ['मोबाइल OTP', 'संपर्क', 'काम की जानकारी', 'दस्तावेज़', 'प्रीव्यू'],
+    t1Tag: 'स्टेप 1 • मोबाइल सत्यापन',
+    t1Title: 'अपना मोबाइल नंबर सत्यापित करें',
+    t1Sub: '4-अंकों का OTP प्राप्त करने के लिए अपना 10-अंकों का मोबाइल नंबर दर्ज करें।',
+    mobileLabel: 'मोबाइल नंबर',
+    sendOtp: 'OTP भेजें',
+    resendOtp: 'OTP दोबारा भेजें',
+    sending: 'भेजा जा रहा है...',
+    enterOtp: 'OTP दर्ज करें',
+    verifyOtp: 'OTP सत्यापित करें',
+    verifying: 'जाँच हो रही है...',
+    verifiedMsg: 'सत्यापित हो गया!',
+    change: 'बदलें',
+    nextContact: 'आगे: संपर्क जानकारी',
+    t2Tag: 'स्टेप 2 • संपर्क एवं पता',
+    t2Title: 'आपका नाम और पता',
+    t2Sub: 'अपनी श्रेणी चुनें और पूरा पता भरें।',
+    vendorType: 'आप किस तरह काम करते हैं?',
+    fullName: 'पूरा नाम',
+    firmName: 'बिजनेस / फर्म का नाम',
+    optional: '(वैकल्पिक)',
+    email: 'ईमेल',
+    address: 'पूरा पता',
+    pin: 'पिन कोड',
+    district: 'जिला / शहर',
+    state: 'राज्य',
+    nextWork: 'आगे: काम की जानकारी',
+    t3Tag: 'स्टेप 3 • काम की जानकारी',
+    t3Title: 'काम की श्रेणी, अनुभव और टीम',
+    catLabel: 'आप क्या काम करते हैं? (श्रेणी)',
+    catPlaceholder: '-- अपने काम की श्रेणी चुनें --',
+    otherCat: 'अन्य (अपना काम खुद लिखें)',
+    customWorkLabel: 'अपना काम लिखें',
+    customWorkPh: 'जैसे: पेंटिंग, टाइल्स, वेल्डिंग, बोरवेल, वाटरप्रूफिंग',
+    expLabel: 'कितने समय से काम कर रहे हैं?',
+    expPh: '-- अनुभव चुनें --',
+    teamLabel: 'टीम साइज (कितने लोग हैं)',
+    teamPh: '-- टीम साइज चुनें --',
+    scaleLabel: 'आप किस तरह के प्रोजेक्ट संभाल सकते हैं?',
+    nextDocs: 'आगे: दस्तावेज़ अपलोड करें',
+    t4Tag: 'स्टेप 4 • दस्तावेज़ अपलोड',
+    t4Title: 'आधार कार्ड और पैन कार्ड',
+    t4Sub: 'अपने आधार कार्ड (आगे और पीछे) और पैन कार्ड की साफ फोटो या PDF अपलोड करें।',
+    aadharFront: 'आधार (आगे)',
+    aadharBack: 'आधार (पीछे)',
+    uploadFront: 'आगे की फोटो',
+    uploadBack: 'पीछे की फोटो',
+    noPanLabel: 'मेरे पास अभी पैन कार्ड नहीं है',
+    panNumber: 'पैन नंबर',
+    panPhoto: 'पैन कार्ड फोटो / PDF',
+    uploadPan: 'पैन कार्ड अपलोड करें',
+    uploadLaterLabel: 'दस्तावेज़ बाद में अपलोड करेंगे',
+    uploadLaterSub: 'आप अभी रजिस्ट्रेशन जमा कर सकते हैं और लॉगिन के बाद वेंडर पोर्टल से आधार/पैन अपलोड कर सकते हैं।',
+    uploadLaterBadge: 'बाद में अपलोड करेंगे',
+    uploadLaterBanner: "आप लॉगिन के बाद वेंडर पोर्टल से कभी भी दस्तावेज़ अपलोड कर सकते हैं। आगे बढ़ने के लिए 'आगे: फॉर्म प्रीव्यू देखें' दबाएं।",
+    nextPreview: 'आगे: फॉर्म प्रीव्यू देखें',
+    t5Tag: 'स्टेप 5 • प्रीव्यू और सहमति',
+    t5Title: 'सबमिट करने से पहले जानकारी जांचें',
+    t5Sub: 'नीचे दी गई जानकारी जांच लें। किसी भी हिस्से को बदलने के लिए Edit दबाएं।',
+    edit: 'बदलें',
+    consentPrefix: 'सहमति एवं घोषणा:',
+    consentText:
+      'मैं पुष्टि करता हूँ कि ऊपर दी गई सभी जानकारी और दस्तावेज़ बिल्कुल सही हैं। मैं हिन्दुस्तान प्रोजेक्ट्स को सत्यापन की अनुमति देता हूँ।',
+    submitBtn: 'रजिस्ट्रेशन सबमिट करें',
+    submitting: 'सबमिट हो रहा है...',
+    back: 'पीछे',
+    successBadge: 'रजिस्ट्रेशन सफल',
+    thankYou: 'धन्यवाद,',
+    successMsg:
+      'आपका रजिस्ट्रेशन प्राप्त हो गया है। आपका अकाउंट सक्रिय है — नीचे से डैशबोर्ड खोलें या ट्रैकिंग ID सेव करें।',
+    trackingLabel: 'एप्लीकेशन ट्रैकिंग ID',
+    goDashboard: 'वेंडर डैशबोर्ड खोलें',
+    trackStatus: 'स्टेटस देखें',
+  },
+};
 
-  // Adventure Activities
-  const [selectedAdventures, setSelectedAdventures] = useState(['Paragliding & Aero Sports']);
-  const [customAdventureInput, setCustomAdventureInput] = useState('');
-  const [additionalAdventures, setAdditionalAdventures] = useState([]);
+const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
+const PHONE_REGEX = /^[6-9]\d{9}$/;
+const PIN_REGEX = /^\d{6}$/;
 
-  const [experience, setExperience] = useState('3-5 Years');
+async function compressFileToDataUrl(file) {
+  if (file.type === 'application/pdf') {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Failed to read PDF file.'));
+      reader.readAsDataURL(file);
+    });
+  }
 
-  // ─── Step 3: Identity & Business Details ───
-  const [hasBusiness, setHasBusiness] = useState(false);
-  const [fullName, setFullName] = useState('');
-  const [businessName, setBusinessName] = useState('');
-  const [gstinNumber, setGstinNumber] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-
-  // ─── Step 4: Address Details (PIN Auto-Fetch) ───
-  const [pincode, setPincode] = useState('');
-  const [addressLine1, setAddressLine1] = useState('');
-  const [addressLine2, setAddressLine2] = useState('');
-  const [district, setDistrict] = useState('');
-  const [city, setCity] = useState('');
-  const [addressState, setAddressState] = useState('');
-  const [resolvedLocation, setResolvedLocation] = useState(null);
-  const [fetchingPin, setFetchingPin] = useState(false);
-
-  // ─── Step 5: Security Credentials (LAST STEP) ───
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  // Form State
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [successMsg, setSuccessMsg] = useState(null);
-
-  // ═══════════════════════════════════════════════
-  // PIN Code Auto-Resolver
-  // ═══════════════════════════════════════════════
-  const resolvePincode = async (code) => {
-    const cleanPin = code.trim().replace(/\D/g, '');
-    if (cleanPin.length !== 6) return;
-    setFetchingPin(true);
-    try {
-      const res = await fetch(`https://api.postalpincode.in/pincode/${cleanPin}`);
-      const data = await res.json();
-      if (data && data[0] && data[0].Status === 'Success' && data[0].PostOffice?.length > 0) {
-        const po = data[0].PostOffice[0];
-        const distName = po.District || '';
-        const cityName = (po.Block && po.Block !== 'NA') ? po.Block : (po.District || po.Name || '');
-        const stateName = po.State || '';
-        setDistrict(distName);
-        setCity(cityName);
-        setAddressState(stateName);
-        setResolvedLocation(`${distName || cityName}, ${stateName}`);
-        setError(null);
-      } else {
-        setResolvedLocation(null);
-      }
-    } catch (err) {
-      console.warn('PIN fetch error:', err);
-    } finally {
-      setFetchingPin(false);
-    }
-  };
-
-  const handlePincodeChange = (e) => {
-    const val = e.target.value.replace(/\D/g, '').slice(0, 6);
-    setPincode(val);
-    if (val.length === 6) {
-      resolvePincode(val);
-    } else {
-      setResolvedLocation(null);
-    }
-  };
-
-  // ═══════════════════════════════════════════════
-  // Dynamic Catalog Fetch
-  // ═══════════════════════════════════════════════
-  useEffect(() => {
-    let isCancelled = false;
-    const fetchCatalog = async () => {
-      try {
-        setCatalogLoading(true);
-        let res = await fetch(`${API_BASE}/api/v1/vendors/catalog`);
-        if (!res.ok) {
-          res = await fetch(`${API_BASE}/api/v1/services`);
-        }
-        const data = await res.json();
-        if (data.success && !isCancelled) {
-          const servicesList = data.services || [];
-          setDbServices(servicesList);
-          if (data.materialCategories) {
-            setMaterialCatalog(data.materialCategories);
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1280;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
           } else {
-            setMaterialCatalog([
-              'Cement & Aggregate', 'TMT Steel & Iron Rods', 'Plywood, Timber & Laminates',
-              'Pipes & Plumbing Hardware', 'Electrical Hardware & Wires', 'Paints, Putty & Chemicals',
-              'Tiles & Sanitaryware', 'Bricks & AAC Blocks', 'Glass & Aluminum'
-            ]);
-          }
-          if (servicesList.length > 0) {
-            const first = servicesList[0];
-            setSelectedServiceId(first.id);
-            if (first.subServices && first.subServices.length > 0) {
-              setSelectedSubServices([first.subServices[0].titleEn || first.subServices[0].name]);
-            }
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
           }
         }
-      } catch (err) {
-        console.warn('Failed to fetch dynamic catalog:', err);
-      } finally {
-        if (!isCancelled) setCatalogLoading(false);
-      }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(ev.target?.result || ''));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.78));
+      };
+      img.onerror = () => reject(new Error('Invalid image file.'));
+      img.src = String(ev.target?.result || '');
     };
-    fetchCatalog();
-    return () => { isCancelled = true; };
+    reader.onerror = () => reject(new Error('Failed to read image file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Empanelment Registration & Application Tracking Portal matching Hipro-Web (/empanelment/apply & /empanelment/track).
+ */
+export default function VendorRegisterPage({
+  initialCategory = '',
+  onRegisterSuccess,
+  onSwitchToLogin,
+}) {
+  const [portalView, setPortalView] = useState('apply'); // 'apply' | 'track'
+  const [lang, setLang] = useState('en');
+  const [step, setStep] = useState(1);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [successData, setSuccessData] = useState(null);
+  const [copiedId, setCopiedId] = useState(false);
+
+  const t = COPY[lang];
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState('');
+
+  // Track Application state (from Hipro-Web /empanelment/track)
+  const [trackQuery, setTrackQuery] = useState('');
+  const [trackLoading, setTrackLoading] = useState(false);
+  const [trackError, setTrackError] = useState('');
+  const [trackResult, setTrackResult] = useState(null);
+
+  // Tab 1: Mobile & OTP
+  const [phone, setPhone] = useState('');
+  const [otpInput, setOtpInput] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpVerified, setOtpVerified] = useState(false);
+  const [otpToken, setOtpToken] = useState('');
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
+  const [demoOtpHint, setDemoOtpHint] = useState('');
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  // Tab 2: Contact Details
+  const [entityType, setEntityType] = useState('INDIVIDUAL_WORKER');
+  const [contactName, setContactName] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [email, setEmail] = useState('');
+  const [address, setAddress] = useState('');
+  const [pincode, setPincode] = useState('');
+  const [district, setDistrict] = useState('');
+  const [stateName, setStateName] = useState('Rajasthan');
+
+  // Tab 3: Work Details
+  const [category, setCategory] = useState('');
+  const [subcategoryId, setSubcategoryId] = useState('');
+  const [customWorkType, setCustomWorkType] = useState('');
+  const [experienceYears, setExperienceYears] = useState('');
+  const [teamSize, setTeamSize] = useState('');
+  const [projectScale, setProjectScale] = useState([]);
+
+  // Tab 4: Upload Documents
+  const [uploadLater, setUploadLater] = useState(false);
+  const [aadharFrontUrl, setAadharFrontUrl] = useState('');
+  const [aadharBackUrl, setAadharBackUrl] = useState('');
+  const [hasPan, setHasPan] = useState(true);
+  const [pan, setPan] = useState('');
+  const [panCardUrl, setPanCardUrl] = useState('');
+  const [uploadingField, setUploadingField] = useState(null);
+
+  // Tab 5: Consent
+  const [termsAgreed, setTermsAgreed] = useState(false);
+
+  const loadCategories = useCallback(async () => {
+    setCategoriesLoading(true);
+    setCategoriesError('');
+    try {
+      const { res, json } = await empanelmentRequest('/categories', { cache: 'no-store' });
+      if (!res.ok || !json.success || !Array.isArray(json.categories)) {
+        throw new Error(json?.error || 'Could not load categories.');
+      }
+      setCategories(
+        json.categories.map((c) => ({
+          id: c.id || c.slug || c.name,
+          slug: c.slug || c.id || c.name,
+          name: c.name,
+          hi: c.nameHindi || c.name,
+          subcategories: Array.isArray(c.subcategories) ? c.subcategories : [],
+        }))
+      );
+    } catch (err) {
+      setCategories([]);
+      setCategoriesError(err.message || 'Failed to load categories.');
+    } finally {
+      setCategoriesLoading(false);
+    }
   }, []);
 
-  const currentService = dbServices.find((s) => s.id === selectedServiceId) || dbServices[0];
-
-  const handleServiceChange = (serviceId) => {
-    setSelectedServiceId(serviceId);
-    const matchedService = dbServices.find((s) => s.id === serviceId);
-    if (matchedService && matchedService.subServices && matchedService.subServices.length > 0) {
-      setSelectedSubServices([matchedService.subServices[0].titleEn || matchedService.subServices[0].name]);
-    } else {
-      setSelectedSubServices([]);
-    }
-  };
-
-  const toggleSubService = (subTitle) => {
-    setSelectedSubServices((prev) => {
-      if (prev.includes(subTitle)) {
-        if (prev.length === 1 && additionalSkills.length === 0) return prev;
-        return prev.filter((s) => s !== subTitle);
-      } else {
-        return [...prev, subTitle];
-      }
-    });
-  };
-
-  const handleSelectAllSubServices = () => {
-    if (!currentService || !currentService.subServices) return;
-    const allTitles = currentService.subServices.map((s) => s.titleEn || s.name);
-    if (selectedSubServices.length === allTitles.length) {
-      setSelectedSubServices(allTitles.length > 0 ? [allTitles[0]] : []);
-    } else {
-      setSelectedSubServices(allTitles);
-    }
-  };
-
-  const handleAddCustomSkill = (e) => {
-    if (e) e.preventDefault();
-    const clean = customTradeInput.trim();
-    if (clean && !additionalSkills.includes(clean)) {
-      setAdditionalSkills((prev) => [...prev, clean]);
-      setCustomTradeInput('');
-    }
-  };
-
-  const handleRemoveCustomSkill = (skill) => {
-    setAdditionalSkills((prev) => prev.filter((s) => s !== skill));
-  };
-
-  const toggleMaterial = (mat) => {
-    setSelectedMaterials((prev) => {
-      if (prev.includes(mat)) return prev.filter((m) => m !== mat);
-      return [...prev, mat];
-    });
-  };
-
-  const handleAddCustomMaterial = (e) => {
-    if (e) e.preventDefault();
-    const clean = customMaterialInput.trim();
-    if (clean && !materialCatalog.includes(clean)) {
-      setMaterialCatalog((prev) => [...prev, clean]);
-      setSelectedMaterials((prev) => [...prev, clean]);
-      setCustomMaterialInput('');
-    }
-  };
-
-  const toggleAdventure = (title) => {
-    setSelectedAdventures((prev) => {
-      if (prev.includes(title)) {
-        if (prev.length === 1 && additionalAdventures.length === 0) return prev;
-        return prev.filter((t) => t !== title);
-      } else {
-        return [...prev, title];
-      }
-    });
-  };
-
-  const handleAddCustomAdventure = (e) => {
-    if (e) e.preventDefault();
-    const clean = customAdventureInput.trim();
-    if (clean && !selectedAdventures.includes(clean) && !additionalAdventures.includes(clean)) {
-      setAdditionalAdventures((prev) => [...prev, clean]);
-      setSelectedAdventures((prev) => [...prev, clean]);
-      setCustomAdventureInput('');
-    }
-  };
-
-  const handleRemoveCustomAdventure = (title) => {
-    setAdditionalAdventures((prev) => prev.filter((t) => t !== title));
-    setSelectedAdventures((prev) => prev.filter((t) => t !== title));
-  };
-
-  // ═══════════════════════════════════════════════
-  // Form Submission
-  // ═══════════════════════════════════════════════
-  const handleRegisterSubmit = async (e) => {
-    if (e) e.preventDefault();
-    setError(null);
-
-    const resolvedName = fullName.trim() || (hasBusiness ? businessName.trim() : '');
-    if (!resolvedName) {
-      setError(hasBusiness ? 'Please enter contact person or enterprise name.' : 'Please enter your full legal name.');
-      return;
-    }
-    if (hasBusiness && !businessName.trim()) {
-      setError('Please enter your registered business name.');
-      return;
-    }
-    if (!phone.trim()) {
-      setError('Please enter your mobile phone number.');
-      return;
-    }
-    const cleanPhone = phone.trim().replace(/\D/g, '');
-    if (cleanPhone.length < 10) {
-      setError('Please enter a valid 10-digit mobile number.');
-      return;
-    }
-    if (!pincode.trim() || pincode.trim().length !== 6) {
-      setError('Please enter a valid 6-digit postal PIN code.');
-      return;
-    }
-    if (!addressLine1.trim()) {
-      setError('Please enter your address in Address Line 1.');
-      return;
-    }
-    if (!password.trim()) {
-      setError('Please create a secure password.');
-      return;
-    }
-    if (password.length < 4) {
-      setError('Password must be at least 4 characters long.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.');
-      return;
-    }
-
-    const isAdventure = partnerCategory === 'Adventure';
-    const isMaterialOnly = partnerCategory === 'Services' && vendorType === 'MATERIAL';
-
-    if (isMaterialOnly && selectedMaterials.length === 0) {
-      setError('Please select at least one material category you supply.');
-      return;
-    }
-
-    const allAdventureActivities = [...selectedAdventures, ...additionalAdventures];
-    if (isAdventure && allAdventureActivities.length === 0) {
-      setError('Please select at least one adventure activity.');
-      return;
-    }
-
-    const allLaborTrades = [...selectedSubServices, ...additionalSkills];
-    if (!isAdventure && !isMaterialOnly && (vendorType === 'LABOR' || vendorType === 'BOTH') && allLaborTrades.length === 0) {
-      setError('Please select at least one service trade or work section.');
-      return;
-    }
-
-    setLoading(true);
-
+  useEffect(() => {
     try {
-      let resolvedCategory = isAdventure ? 'Adventure' : 'Services';
-      let resolvedServiceName = 'Civil & Home Services';
-      let resolvedSpecialization = '';
+      const saved = localStorage.getItem('hipro_vendor_lang');
+      if (saved === 'hi' || saved === 'en') setLang(saved);
+    } catch (_) {}
 
-      if (isAdventure) {
-        resolvedServiceName = 'Adventure & Tourism';
-        resolvedSpecialization = allAdventureActivities.slice(0, 3).join(', ') || 'Adventure Operator';
-      } else if (isMaterialOnly) {
-        resolvedServiceName = 'Building Material Supply';
-        resolvedSpecialization = selectedMaterials.slice(0, 3).join(', ') || 'Material Trader';
-      } else {
-        const activeServiceObj = dbServices.find((s) => s.id === selectedServiceId);
-        resolvedServiceName = activeServiceObj?.name || 'General Construction Services';
-        resolvedSpecialization = (vendorType === 'BOTH')
-          ? `${resolvedServiceName} & Material Supply`
-          : (allLaborTrades.slice(0, 3).join(', ') || resolvedServiceName);
+    loadCategories();
+  }, [loadCategories]);
+
+  useEffect(() => {
+    const param = (typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('category') ||
+        new URLSearchParams(window.location.search).get('cat')
+      : '') || initialCategory;
+    if (!param || categories.length === 0) return;
+    const cleanParam = String(param).trim().toLowerCase();
+    const matched = categories.find((c) => {
+      const cName = c.name.toLowerCase();
+      const cId = String(c.id || '').toLowerCase();
+      const cSlug = String(c.slug || '').toLowerCase();
+      return (
+        cName === cleanParam ||
+        cId === cleanParam ||
+        cSlug === cleanParam ||
+        cleanParam.includes(cSlug) ||
+        cleanParam.includes(cId) ||
+        cName.includes(cleanParam)
+      );
+    });
+    if (matched) setCategory(matched.name);
+  }, [initialCategory, categories]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  const toggleLanguage = (nextLang) => {
+    setLang(nextLang);
+    try {
+      localStorage.setItem('hipro_vendor_lang', nextLang);
+    } catch (_) {}
+  };
+
+  const handleTrack = useCallback(async (overrideId) => {
+    const q = (overrideId || trackQuery).trim();
+    if (!q) {
+      setTrackError('Please enter your Tracking ID or registered Phone Number.');
+      return;
+    }
+    setTrackLoading(true);
+    setTrackError('');
+    try {
+      const { res, json } = await empanelmentRequest(`/track/${encodeURIComponent(q)}`, {
+        cache: 'no-store',
+      });
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'No empanelment application found for this reference.');
       }
+      setTrackResult(json.application);
+    } catch (err) {
+      setTrackError(err.message || 'Could not track application.');
+      setTrackResult(null);
+    } finally {
+      setTrackLoading(false);
+    }
+  }, [trackQuery]);
 
-      const payload = {
-        name: resolvedName,
-        businessName: hasBusiness ? businessName.trim() : resolvedName,
-        phone: cleanPhone,
-        email: email.trim() || undefined,
-        category: resolvedCategory,
-        vendorType: isAdventure ? 'LABOR' : (isMaterialOnly ? 'MATERIAL' : vendorType),
-        serviceId: isAdventure ? undefined : (selectedServiceId || undefined),
-        serviceName: resolvedServiceName,
-        laborCategories: isAdventure ? allAdventureActivities : ((vendorType === 'LABOR' || vendorType === 'BOTH') ? allLaborTrades : []),
-        materialCategories: isMaterialOnly || vendorType === 'BOTH' ? selectedMaterials : [],
-        specialization: resolvedSpecialization,
-        experience,
-        gstinNumber: hasBusiness && gstinNumber.trim() ? gstinNumber.trim().toUpperCase() : undefined,
-        state: addressState || 'Rajasthan',
-        city: city.trim() || district.trim() || 'Bhilwara',
-        passcode: password.trim(),
-        password: password.trim(),
-        pincode: pincode.trim(),
-        addressLine1: addressLine1.trim(),
-        addressLine2: addressLine2.trim(),
-        hasBusiness
-      };
+  const handleSendOtp = async () => {
+    setError('');
+    setAlreadyRegistered(false);
+    const cleanPhone = phone.replace(/\D/g, '');
+    if (!PHONE_REGEX.test(cleanPhone)) {
+      setError(
+        lang === 'hi'
+          ? 'कृपया 10-अंकों का सही मोबाइल नंबर दर्ज करें।'
+          : 'Please enter a valid 10-digit Indian mobile number.'
+      );
+      return;
+    }
 
-      const res = await fetch(`${API_BASE}/api/v1/auth/vendor/register`, {
+    setSendingOtp(true);
+    try {
+      try {
+        const { res: checkRes, json: checkJson } = await empanelmentRequest(
+          `/check-phone?phone=${encodeURIComponent(cleanPhone)}`,
+          { cache: 'no-store' }
+        );
+        if (checkRes.ok && checkJson?.alreadyRegistered) {
+          setPhone(cleanPhone);
+          setAlreadyRegistered(true);
+          setSendingOtp(false);
+          return;
+        }
+      } catch (_) {}
+
+      const { res, json } = await empanelmentRequest('/otp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ phone: cleanPhone }),
+      });
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Failed to send OTP.');
+      }
+      setPhone(cleanPhone);
+      setOtpSent(true);
+      setOtpVerified(false);
+      setOtpToken('');
+      setResendCooldown(json.cooldownSeconds || 30);
+      setDemoOtpHint(json.demoOtp || '');
+    } catch (err) {
+      setError(err.message || 'Could not send OTP.');
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    setError('');
+    if (!/^\d{4,6}$/.test(otpInput.trim())) {
+      setError(lang === 'hi' ? 'कृपया सही OTP दर्ज करें।' : 'Please enter the 4–6 digit OTP.');
+      return;
+    }
+
+    setVerifyingOtp(true);
+    try {
+      const { res, json } = await empanelmentRequest('/otp/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, otp: otpInput.trim() }),
+      });
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Invalid OTP.');
+      }
+      setOtpVerified(true);
+      setOtpToken(json.otpToken || '');
+      setDemoOtpHint('');
+      setStep(2);
+    } catch (err) {
+      setError(err.message || 'OTP verification failed.');
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
+
+  const handleFileUpload = async (e, field) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) {
+      setError(lang === 'hi' ? 'फ़ाइल 8 MB से कम होनी चाहिए।' : 'File size must be under 8 MB.');
+      return;
+    }
+    setError('');
+    setUploadingField(field);
+    try {
+      const dataUrl = await compressFileToDataUrl(file);
+      if (field === 'aadharFront') setAadharFrontUrl(dataUrl);
+      if (field === 'aadharBack') setAadharBackUrl(dataUrl);
+      if (field === 'panCard') setPanCardUrl(dataUrl);
+    } catch (err) {
+      setError(err.message || 'Failed to process document.');
+    } finally {
+      setUploadingField(null);
+    }
+  };
+
+  const toggleProjectScale = (val) => {
+    setProjectScale((prev) =>
+      prev.includes(val) ? prev.filter((item) => item !== val) : [...prev, val]
+    );
+  };
+
+  const validateAndNext = (currentStep) => {
+    setError('');
+    if (currentStep === 1) {
+      if (!otpVerified) {
+        setError(
+          lang === 'hi'
+            ? 'कृपया पहले OTP से मोबाइल नंबर सत्यापित करें।'
+            : 'Please verify your mobile number with OTP first.'
+        );
+        return;
+      }
+      setStep(2);
+      return;
+    }
+    if (currentStep === 2) {
+      if (!contactName.trim()) {
+        setError(lang === 'hi' ? 'कृपया अपना पूरा नाम लिखें।' : 'Please enter your full name.');
+        return;
+      }
+      if (entityType === 'OWN_BUSINESS' && !companyName.trim()) {
+        setError(lang === 'hi' ? 'कृपया अपने बिजनेस/फर्म का नाम लिखें।' : 'Please enter your Business / Firm name.');
+        return;
+      }
+      if (!address.trim()) {
+        setError(lang === 'hi' ? 'कृपया अपना पूरा पता लिखें।' : 'Please enter your complete address.');
+        return;
+      }
+      if (!PIN_REGEX.test(pincode.trim())) {
+        setError(lang === 'hi' ? 'कृपया 6-अंकों का सही पिन कोड डालें।' : 'Please enter a valid 6-digit PIN code.');
+        return;
+      }
+      if (!district.trim()) {
+        setError(lang === 'hi' ? 'कृपया अपना जिला / शहर लिखें।' : 'Please enter your District / City.');
+        return;
+      }
+      if (!stateName.trim()) {
+        setError(lang === 'hi' ? 'कृपया अपना राज्य चुनें।' : 'Please select your State.');
+        return;
+      }
+      setStep(3);
+      return;
+    }
+    if (currentStep === 3) {
+      if (!category) {
+        setError(
+          lang === 'hi'
+            ? 'कृपया अपने काम की श्रेणी चुनें।'
+            : 'Please select what work/service you do (Category).'
+        );
+        return;
+      }
+      if (category === '__OTHER__' && !customWorkType.trim()) {
+        setError(lang === 'hi' ? 'कृपया अपना काम लिखें।' : 'Please type/describe the work you do.');
+        return;
+      }
+      if (!experienceYears) {
+        setError(lang === 'hi' ? 'कृपया अपना अनुभव चुनें।' : 'Please select your experience.');
+        return;
+      }
+      if (!teamSize) {
+        setError(lang === 'hi' ? 'कृपया अपनी टीम साइज चुनें।' : 'Please select your team size.');
+        return;
+      }
+      if (projectScale.length === 0) {
+        setError(
+          lang === 'hi'
+            ? 'कृपया कम से कम एक प्रोजेक्ट प्रकार चुनें।'
+            : 'Please select at least one project/service type you can handle.'
+        );
+        return;
+      }
+      setStep(4);
+      return;
+    }
+    if (currentStep === 4) {
+      if (!uploadLater) {
+        if (!aadharFrontUrl || !aadharBackUrl) {
+          setError(
+            lang === 'hi'
+              ? 'कृपया आधार कार्ड की आगे और पीछे दोनों फोटो अपलोड करें (या बाद में अपलोड करें चुनें)।'
+              : "Please upload both Front and Back sides of your Aadhaar Card (or check 'I will upload documents later')."
+          );
+          return;
+        }
+        if (hasPan) {
+          const cleanPan = pan.trim().toUpperCase();
+          if (!PAN_REGEX.test(cleanPan)) {
+            setError(
+              lang === 'hi'
+                ? 'कृपया सही 10-अक्षरों का पैन नंबर डालें।'
+                : 'Please enter a valid 10-character PAN number (e.g. ABCDE1234F).'
+            );
+            return;
+          }
+          if (!panCardUrl) {
+            setError(
+              lang === 'hi'
+                ? 'कृपया पैन कार्ड अपलोड करें।'
+                : "Please upload your PAN Card photo or PDF, or check 'I don't have a PAN Card'."
+            );
+            return;
+          }
+        }
+      } else if (hasPan && pan.trim().length > 0 && !PAN_REGEX.test(pan.trim().toUpperCase())) {
+        setError(
+          lang === 'hi'
+            ? 'कृपया सही 10-अक्षरों का पैन फॉर्मेट दर्ज करें।'
+            : 'Please enter a valid 10-character PAN format.'
+        );
+        return;
+      }
+      setStep(5);
+    }
+  };
+
+  const handleSubmit = async () => {
+    setError('');
+    if (!termsAgreed) {
+      setError(
+        lang === 'hi'
+          ? 'कृपया सबमिट करने से पहले सहमति बॉक्स पर टिक करें।'
+          : 'Please accept the user consent & declaration before submitting.'
+      );
+      return;
+    }
+
+    const isCustomCategory = category === '__OTHER__';
+    setSubmitting(true);
+    try {
+      const { res, json } = await empanelmentRequest('/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone,
+          otpToken,
+          entityType,
+          contactName: contactName.trim(),
+          companyName:
+            entityType === 'INDIVIDUAL_WORKER'
+              ? contactName.trim()
+              : companyName.trim() || contactName.trim(),
+          email: email.trim() || undefined,
+          address: address.trim(),
+          pincode: pincode.trim(),
+          district: district.trim(),
+          city: district.trim(),
+          state: stateName.trim(),
+          category: isCustomCategory ? undefined : category,
+          subcategoryIds: !isCustomCategory && subcategoryId ? [subcategoryId] : undefined,
+          primaryRole: isCustomCategory ? customWorkType.trim() : category,
+          skillsDetails: isCustomCategory ? customWorkType.trim() : '',
+          experienceYears,
+          teamSize,
+          projectScale,
+          aadharFrontUrl: aadharFrontUrl || undefined,
+          aadharBackUrl: aadharBackUrl || undefined,
+          hasPan: uploadLater && !pan.trim() ? false : hasPan,
+          pan: (uploadLater && !pan.trim()) || !hasPan ? 'NOT_PROVIDED' : pan.trim().toUpperCase(),
+          panCardUrl: hasPan && panCardUrl ? panCardUrl : undefined,
+          uploadLater,
+          termsAgreed: true,
+        }),
       });
 
-      const data = await res.json();
-
-      if (data.success && data.token) {
-        localStorage.setItem('hipro_auth_token', data.token);
-        if (data.vendor) {
-          localStorage.setItem('hipro_vendor', JSON.stringify(data.vendor));
-        }
-        setSuccessMsg('Registration successful! Opening partner dashboard...');
-        setTimeout(() => {
-          if (onRegisterSuccess) {
-            onRegisterSuccess('VENDOR', data);
-          } else if (onSwitchToLogin) {
-            onSwitchToLogin();
-          } else if (typeof window !== 'undefined') {
-            window.location.href = '/';
-          }
-        }, 600);
-      } else {
-        setError(data.message || 'Registration failed. Please check the entered details.');
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Failed to submit registration.');
       }
+
+      // Best-effort sync to app backend so admin panel sees the newly registered vendor immediately
+      const createdTrackingId = json.trackingId || json.application?.trackingId;
+      if (createdTrackingId && LOCAL_API_BASE !== HIPRO_WEB_API_BASE) {
+        fetch(`${LOCAL_API_BASE}/api/empanelment/import-tracking`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ trackingId: createdTrackingId, apiUrl: HIPRO_WEB_API_BASE }),
+        }).catch(() => {});
+      }
+
+      try {
+        if (json.token) {
+          localStorage.setItem('vendor_token', json.token);
+          localStorage.setItem('hipro_vendor_token', json.token);
+          localStorage.setItem('hipro_auth_token', json.token);
+        }
+        localStorage.setItem('hipro_user_role', 'VENDOR');
+        if (json.vendor) {
+          localStorage.setItem('hipro_vendor', JSON.stringify(json.vendor));
+        }
+      } catch (_) {}
+
+      setSuccessData({
+        ...(json.application || { trackingId: json.trackingId }),
+        rawPayload: json,
+      });
     } catch (err) {
-      console.error('Registration error:', err);
-      setError('Server unreachable. Please verify backend is running on port 5000.');
+      setError(err.message || 'Submission failed. Please try again.');
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
-  const handleGoToLogin = () => {
-    if (onSwitchToLogin) {
-      onSwitchToLogin();
-    } else if (typeof window !== 'undefined') {
-      window.location.hash = '';
-      window.location.href = '/';
-    }
+  const handleCopyTrackingId = () => {
+    if (!successData?.trackingId) return;
+    navigator.clipboard?.writeText(successData.trackingId);
+    setCopiedId(true);
+    setTimeout(() => setCopiedId(false), 2000);
   };
+
+  const tabs = [
+    { num: 1, label: t.tabs[0], icon: Phone },
+    { num: 2, label: t.tabs[1], icon: User },
+    { num: 3, label: t.tabs[2], icon: Briefcase },
+    { num: 4, label: t.tabs[3], icon: Upload },
+    { num: 5, label: t.tabs[4], icon: FileCheck2 },
+  ];
+
+  // Empanelment Navbar matching Hipro-Web's EmpanelmentNavbar
+  const navbar = (
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="flex flex-col shrink-0">
+          <div className="text-base sm:text-xl font-black tracking-tight text-slate-950 flex items-center">
+            HINDUSTAN&nbsp;<span className="text-[#dc2626]">PROJECTS</span>
+          </div>
+          <span className="text-[9px] sm:text-[10px] font-medium tracking-wide text-slate-500 uppercase">
+            Engineering · Construction · Infrastructure
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => { setPortalView('apply'); setSuccessData(null); }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              portalView === 'apply' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            Apply / Register
+          </button>
+          <button
+            type="button"
+            onClick={() => setPortalView('track')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              portalView === 'track' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            Track Status
+          </button>
+          {onSwitchToLogin && (
+            <button
+              type="button"
+              onClick={onSwitchToLogin}
+              className="px-3 py-1.5 rounded-lg bg-red-50 text-[#dc2626] border border-red-200 hover:bg-red-100 text-xs font-bold"
+            >
+              Vendor Login
+            </button>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+
+  if (portalView === 'track') {
+    return (
+      <div className="min-h-screen bg-[#F8FAFD]">
+        {navbar}
+        <div className="max-w-2xl mx-auto px-4 py-8 space-y-5">
+          <div className="text-center space-y-1">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 text-[#dc2626] border border-red-200 text-[10px] font-mono font-bold uppercase tracking-wider">
+              <ShieldCheck className="w-3 h-3" /><span>Application Tracking</span>
+            </span>
+            <h1 className="text-xl sm:text-2xl font-black text-slate-950">Track Empanelment Status</h1>
+            <p className="text-xs text-slate-500">Enter your HP-EMP Tracking ID or registered 10-digit mobile number.</p>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row gap-2.5">
+            <input
+              type="text"
+              value={trackQuery}
+              onChange={(e) => setTrackQuery(e.target.value)}
+              placeholder="e.g. HP-EMP-849201 or 9829012345"
+              className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
+            />
+            <button
+              type="button"
+              disabled={trackLoading}
+              onClick={() => handleTrack()}
+              className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              {trackLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+              <span>{trackLoading ? 'Checking...' : 'Check Status'}</span>
+            </button>
+          </div>
+
+          {trackError && (
+            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-2 text-xs font-medium">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" /><span>{trackError}</span>
+            </div>
+          )}
+
+          {trackResult && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tracking ID</div>
+                  <div className="text-lg font-mono font-black text-slate-950">{trackResult.trackingId}</div>
+                </div>
+                <span className={`px-3 py-1 rounded-full text-xs font-bold border ${trackResult.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                  {trackResult.status}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div><span className="text-slate-400">Company / Firm:</span> <span className="font-bold text-slate-900 block">{trackResult.companyName}</span></div>
+                <div><span className="text-slate-400">Applicant:</span> <span className="font-bold text-slate-900 block">{trackResult.contactName}</span></div>
+                <div><span className="text-slate-400">Category:</span> <span className="font-bold text-slate-900 block">{trackResult.category || 'General'}</span></div>
+                <div><span className="text-slate-400">Tier &amp; Location:</span> <span className="font-bold text-slate-900 block">{trackResult.tier || 'PROVISIONAL'} • {[trackResult.city, trackResult.state].filter(Boolean).join(', ')}</span></div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (successData) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFD]">
+        {navbar}
+        <div className="max-w-2xl mx-auto px-4 py-10">
+          <div className="bg-white rounded-3xl border border-emerald-200 p-6 sm:p-10 text-center space-y-6 shadow-sm">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-9 h-9" />
+            </div>
+
+            <div className="space-y-2">
+              <span className="inline-block px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold uppercase tracking-wider">
+                {t.successBadge}
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">
+                {t.thankYou} {contactName}!
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+                {t.successMsg}
+              </p>
+            </div>
+
+            <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3 max-w-md mx-auto">
+              <div className="text-left">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{t.trackingLabel}</div>
+                <div className="text-lg sm:text-xl font-mono font-black text-slate-950">{successData.trackingId}</div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyTrackingId}
+                className="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center justify-center gap-1.5"
+              >
+                {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedId ? 'Copied' : 'Copy ID'}</span>
+              </button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => onRegisterSuccess?.('VENDOR', successData.rawPayload)}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white font-bold text-xs flex items-center justify-center gap-2"
+              >
+                <span>{t.goDashboard}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTrackQuery(successData.trackingId || '');
+                  setPortalView('track');
+                  handleTrack(successData.trackingId);
+                }}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
+              >
+                {t.trackStatus}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFD] text-slate-800 flex flex-col justify-between font-sans antialiased relative overflow-hidden select-none">
+    <div className="min-h-screen bg-[#F8FAFD]">
+      {navbar}
+      <div className="max-w-2xl mx-auto px-3 sm:px-6 py-5 sm:py-9 space-y-4">
+        <div className="flex flex-col items-center text-center space-y-2">
+          <div className="w-full flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 text-[#dc2626] border border-red-200 text-[10px] font-mono font-bold uppercase tracking-wider">
+              <ShieldCheck className="w-3 h-3" />
+              <span>{t.badge}</span>
+            </span>
 
-      {/* Ambient background blur */}
-      <div className="absolute -top-32 -right-32 w-[440px] h-[440px] rounded-full bg-[#EBF3FE]/70 blur-3xl pointer-events-none"></div>
-      <div className="absolute -bottom-32 -left-32 w-[400px] h-[400px] rounded-full bg-[#EEF5FF]/80 blur-3xl pointer-events-none"></div>
-
-      {/* ═══════════════ Top Navigation Bar ═══════════════ */}
-      <header className="relative z-10 w-full px-5 sm:px-10 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#0B63F6] flex items-center justify-center font-bold text-white text-[16px] shadow-sm tracking-tight">
-            H
-          </div>
-          <div>
-            <div className="flex items-center leading-none">
-              <span className="font-heading font-bold text-[17px] text-[#0F172A] tracking-tight">Hipro</span>
-              <span className="text-slate-300 font-light text-sm mx-2">|</span>
-              <span className="text-[12.5px] font-semibold text-[#1E293B]">Partner Onboarding</span>
+            <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-200/70 border border-slate-300/70 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => toggleLanguage('en')}
+                className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all ${
+                  lang === 'en' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                }`}
+              >
+                <Languages className="w-3 h-3" />
+                <span>English</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleLanguage('hi')}
+                className={`px-2.5 py-1 rounded-lg transition-all ${
+                  lang === 'hi' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                }`}
+              >
+                <span>हिन्दी</span>
+              </button>
             </div>
-            <p className="text-[10px] text-slate-400 font-normal mt-0.5 tracking-tight">
-              Service & Adventure Operator Gateway
-            </p>
+          </div>
+
+          <h1 className="text-lg sm:text-2xl font-black text-slate-950 tracking-tight">{t.title}</h1>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-2 sm:p-3 overflow-x-auto">
+          <div className="grid grid-cols-5 gap-1 sm:gap-2 min-w-[320px]">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = step === tab.num;
+              const isDone = step > tab.num;
+              const canClick = tab.num <= step || (tab.num === 2 && otpVerified);
+              return (
+                <button
+                  key={tab.num}
+                  type="button"
+                  disabled={!canClick}
+                  onClick={() => canClick && setStep(tab.num)}
+                  className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 px-1 sm:px-2.5 rounded-xl text-[10px] sm:text-xs font-bold transition-all ${
+                    isActive
+                      ? 'bg-slate-900 text-white'
+                      : isDone
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : 'text-slate-400 bg-slate-50/70'
+                  } disabled:cursor-not-allowed`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate max-w-full">{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleGoToLogin}
-          className="hidden md:inline-flex items-center px-3.5 py-1 rounded-full bg-[#EBF3FE] hover:bg-blue-100/80 text-[#0B63F6] font-medium text-[11.5px] border border-blue-100 transition-colors cursor-pointer"
-        >
-          Partner Portal
-        </button>
-
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
-          <svg className="w-3.5 h-3.5 text-[#10B981]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-            <path d="m9 12 2 2 4-4" />
-          </svg>
-          <span className="text-slate-700">Secure & Trusted</span>
-        </div>
-      </header>
-
-      {/* ═══════════════ Main Content ═══════════════ */}
-      <main className="relative z-10 flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-2 sm:py-4 flex flex-col lg:flex-row items-start justify-center gap-6 lg:gap-10">
-
-        {/* ─── Left Column: Illustration & Value Pillars ─── */}
-        <div className="hidden lg:flex flex-col items-start text-left max-w-[280px] pt-2 sticky top-4">
-          <div className="relative w-full h-[140px] flex items-center justify-center mb-3">
-            <svg className="absolute top-1 left-2 w-[240px] h-[100px] text-slate-200/90 pointer-events-none" viewBox="0 0 240 120" fill="currentColor">
-              <rect x="18" y="45" width="22" height="75" rx="2" opacity="0.45" />
-              <rect x="44" y="25" width="26" height="95" rx="2.5" opacity="0.65" />
-              <rect x="74" y="38" width="22" height="82" rx="2" opacity="0.55" />
-              <rect x="100" y="10" width="32" height="110" rx="3" opacity="0.8" />
-              <rect x="136" y="32" width="24" height="88" rx="2" opacity="0.6" />
-              <rect x="164" y="20" width="26" height="100" rx="2.5" opacity="0.7" />
-            </svg>
-            <div className="relative z-10 w-[90px] h-[90px] flex items-center justify-center">
-              <svg className="w-[85px] h-[85px] drop-shadow-[0_4px_10px_rgba(37,99,235,0.18)]" viewBox="0 0 100 100" fill="none">
-                <path d="M8 50 L26 34 L36 45 L18 61 Z" fill="#2563EB" />
-                <path d="M24 32 L29 28 L39 39 L34 43 Z" fill="#93C5FD" />
-                <path d="M92 50 L74 34 L64 45 L82 61 Z" fill="#3B82F6" />
-                <path d="M76 32 L71 28 L61 39 L66 43 Z" fill="#93C5FD" />
-                <path d="M30 42 C32 40 37 40 40 43 L54 53 C57 55 57 59 54 62 C51 65 47 65 44 62 L30 51 C28 49 28 45 30 42 Z" fill="#1D4ED8" />
-                <path d="M70 42 C68 40 63 40 60 43 L46 53 C43 55 43 59 46 62 C49 65 53 65 56 62 L70 51 C72 49 72 45 70 42 Z" fill="#60A5FA" />
-              </svg>
-            </div>
+        {error && (
+          <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-2.5 text-xs font-medium">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{error}</span>
           </div>
+        )}
 
-          <div className="mb-5">
-            <h1 className="font-heading font-bold text-[23px] text-[#0F172A] tracking-tight leading-tight">
-              Grow Together<br />with Hipro
-            </h1>
-            <p className="text-[12.5px] text-slate-500 font-normal mt-1 leading-snug">
-              Partner with us for better business growth.
-            </p>
-          </div>
-
-          <div className="space-y-3.5 w-full">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-[#EBF3FE] flex items-center justify-center shrink-0">
-                <Rocket className="w-4 h-4 text-[#0B63F6]" strokeWidth={2} />
-              </div>
-              <div>
-                <h3 className="font-semibold text-[12.5px] text-[#0F172A] leading-none">
-                  Expand Your Business
-                </h3>
-                <p className="text-[11px] text-slate-500 font-normal mt-0.5">
-                  Get more live project leads
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-[#EBF3FE] flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-4 h-4 text-[#0B63F6]" strokeWidth={2} />
-              </div>
-              <div>
-                <h3 className="font-semibold text-[12.5px] text-[#0F172A] leading-none">
-                  Trusted Platform
-                </h3>
-                <p className="text-[11px] text-slate-500 font-normal mt-0.5">
-                  Safe & guaranteed payouts
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-[#EBF3FE] flex items-center justify-center shrink-0">
-                <Headphones className="w-4 h-4 text-[#0B63F6]" strokeWidth={2} />
-              </div>
-              <div>
-                <h3 className="font-semibold text-[12.5px] text-[#0F172A] leading-none">
-                  Dedicated Support
-                </h3>
-                <p className="text-[11px] text-slate-500 font-normal mt-0.5">
-                  Assistance on every stage
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ─── Right Column: Form Card ─── */}
-        <div className="w-full max-w-[530px]">
-          <div className="bg-white rounded-2xl px-5 sm:px-7 py-5 sm:py-6 shadow-[0_10px_35px_rgba(15,23,42,0.05)] border border-slate-100">
-
-            {/* Header info */}
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-[#EBF3FE] flex items-center justify-center shrink-0">
-                <Briefcase className="w-5 h-5 text-[#0B63F6]" strokeWidth={2} />
-              </div>
-              <div>
-                <h2 className="font-heading font-bold text-[19px] sm:text-[20px] text-[#0F172A] tracking-tight leading-tight">
-                  Register as a Hipro Partner
-                </h2>
-                <p className="text-[11.5px] text-slate-500 font-normal mt-0.5">
-                  Fill in details below to register your skilled services with Hipro.
-                </p>
-              </div>
-            </div>
-
-            {/* Alerts */}
-            {error && (
-              <div className="mb-3 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-600 text-[11.5px] flex items-center gap-2 animate-in fade-in">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-red-500" />
-                <span>{error}</span>
-              </div>
-            )}
-            {successMsg && (
-              <div className="mb-3 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11.5px] flex items-center gap-2 animate-in fade-in">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
-                <span>{successMsg}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleRegisterSubmit} className="space-y-3">
-
-              {/* ═══════════════════════════════════════════════════════ */}
-              {/* STEP 1: CATEGORY SELECTION (Services vs Adventure)     */}
-              {/* ═══════════════════════════════════════════════════════ */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="block text-[11.5px] font-semibold text-[#1F2937]">
-                    Partner Category / Domain *
-                  </label>
-                  <span className="text-[10px] text-slate-400">Step 1 of 5</span>
-                </div>
-
-                <div className="relative">
-                  <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                    {partnerCategory === 'Adventure' ? (
-                      <Compass className="w-4 h-4 text-[#0B63F6]" strokeWidth={1.8} />
-                    ) : (
-                      <Wrench className="w-4 h-4 text-[#0B63F6]" strokeWidth={1.8} />
-                    )}
-                  </div>
-                  <select
-                    value={partnerCategory}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setPartnerCategory(val);
-                      if (val === 'Adventure') {
-                        setVendorType('LABOR');
-                      }
-                    }}
-                    className="w-full h-11 pl-10 pr-8 bg-white border border-[#E2E8F0] rounded-xl text-[13px] font-semibold text-[#1E293B] appearance-none focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all cursor-pointer hover:border-slate-300"
-                  >
-                    <option value="Services">Maintenance & Services (Electrician, Plumber, Waterproofing, Civil & Materials)</option>
-                    <option value="Adventure">Adventure & Tourism (Paragliding, Trekking, Camping, Desert Safari & Sports)</option>
-                  </select>
-                  <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                    <ChevronDown className="w-4 h-4" />
-                  </div>
-                </div>
+        <div className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-7 space-y-4">
+          {step === 1 && (
+            <div className="space-y-4">
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#dc2626]">{t.t1Tag}</div>
+                <h2 className="text-base sm:text-xl font-black text-slate-950">{t.t1Title}</h2>
+                <p className="text-xs text-slate-500">{t.t1Sub}</p>
               </div>
 
-              {/* ═══════════════════════════════════════════════════════ */}
-              {/* STEP 2: WORK / SERVICE SPECIFICATIONS                  */}
-              {/* ═══════════════════════════════════════════════════════ */}
-              <div className="space-y-2 pt-2 border-t border-slate-100">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-[#0F172A] font-semibold text-[12.5px]">
-                    <Wrench className="w-3.5 h-3.5 text-[#0B63F6]" strokeWidth={2} />
-                    <span>
-                      {partnerCategory === 'Services' ? 'Service Type & Work Selection' : 'Adventure Operations'}
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-slate-400">Step 2 of 5</span>
-                </div>
-
-                {/* ──── IF SERVICES: Type Selector (Labor vs Material vs Both) ──── */}
-                {partnerCategory === 'Services' && (
-                  <div className="space-y-2">
-                    <div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setVendorType('LABOR')}
-                          className={`h-9 px-2 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${
-                            vendorType === 'LABOR'
-                              ? 'bg-[#0B63F6] text-white border-[#0B63F6] shadow-xs'
-                              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-                          }`}
-                        >
-                          <Wrench className="w-3 h-3" />
-                          <span>Labour / Work</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setVendorType('MATERIAL')}
-                          className={`h-9 px-2 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${
-                            vendorType === 'MATERIAL'
-                              ? 'bg-[#0B63F6] text-white border-[#0B63F6] shadow-xs'
-                              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-                          }`}
-                        >
-                          <Package className="w-3 h-3" />
-                          <span>Material Supply</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setVendorType('BOTH')}
-                          className={`h-9 px-2 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${
-                            vendorType === 'BOTH'
-                              ? 'bg-[#0B63F6] text-white border-[#0B63F6] shadow-xs'
-                              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-                          }`}
-                        >
-                          <Building2 className="w-3 h-3" />
-                          <span>Both (Turnkey)</span>
-                        </button>
-                      </div>
+              <div className="space-y-3.5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-700">{t.mobileLabel} <span className="text-rose-600">*</span></label>
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <div className="flex items-center flex-1 rounded-xl border border-slate-300 bg-slate-50/60 focus-within:border-slate-900 focus-within:bg-white overflow-hidden">
+                      <span className="px-3 py-3 text-xs font-bold text-slate-500 border-r border-slate-200 bg-slate-100/70">+91</span>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        value={phone}
+                        disabled={otpVerified}
+                        onChange={(e) => {
+                          setPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
+                          setOtpSent(false);
+                          setOtpInput('');
+                        }}
+                        placeholder="e.g. 9829012345"
+                        className="w-full px-3.5 py-3 text-sm font-semibold text-slate-900 bg-transparent focus:outline-none disabled:opacity-60"
+                      />
                     </div>
-
-                    {/* DYNAMIC SERVICE DROPDOWN & SUB-SERVICES */}
-                    {(vendorType === 'LABOR' || vendorType === 'BOTH') && (
-                      <div className="space-y-2 pt-0.5 animate-in fade-in duration-200">
-                        {/* Service Category Dropdown */}
-                        <div>
-                          <div className="flex items-center justify-between mb-1">
-                            <label className="block text-[11px] font-semibold text-[#1F2937]">
-                              Service Category *
-                            </label>
-                            {catalogLoading ? (
-                              <span className="text-[10px] text-[#0B63F6] font-medium animate-pulse">Loading catalog...</span>
-                            ) : (
-                              <span className="text-[10px] text-slate-400">{dbServices.length} categories</span>
-                            )}
-                          </div>
-                          <div className="relative">
-                            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                              <Landmark className="w-4 h-4" strokeWidth={1.8} />
-                            </div>
-                            <select
-                              value={selectedServiceId}
-                              onChange={(e) => handleServiceChange(e.target.value)}
-                              className="w-full h-11 pl-10 pr-8 bg-white border border-[#E2E8F0] rounded-xl text-[13px] font-medium text-[#1E293B] appearance-none focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all cursor-pointer hover:border-slate-300 truncate"
-                            >
-                              {dbServices.map((srv) => (
-                                <option key={srv.id} value={srv.id}>
-                                  {srv.name} ({srv.subServices?.length || 0} work sections)
-                                </option>
-                              ))}
-                            </select>
-                            <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                              <ChevronDown className="w-4 h-4" />
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Streamlined Sub-Services Grid (Compact & Sleek) */}
-                        {currentService && currentService.subServices && currentService.subServices.length > 0 && (
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between">
-                              <label className="block text-[11px] font-semibold text-[#1F2937]">
-                                Sub-Services in <span className="text-[#0B63F6] font-bold">"{currentService.name}"</span>:
-                              </label>
-                              <button
-                                type="button"
-                                onClick={handleSelectAllSubServices}
-                                className="text-[10.5px] text-[#0B63F6] hover:text-[#0954D8] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
-                              >
-                                {selectedSubServices.length === currentService.subServices.length ? (
-                                  <>
-                                    <Square className="w-3 h-3" />
-                                    <span>Reset</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <CheckSquare className="w-3 h-3" />
-                                    <span>Select All ({currentService.subServices.length})</span>
-                                  </>
-                                )}
-                              </button>
-                            </div>
-
-                            {/* Compact Grid */}
-                            <div className="grid grid-cols-2 gap-1.5 max-h-[150px] overflow-y-auto pr-0.5">
-                              {currentService.subServices.map((sub) => {
-                                const title = sub.titleEn || sub.name;
-                                const isSelected = selectedSubServices.includes(title);
-                                return (
-                                  <div
-                                    key={sub.id}
-                                    onClick={() => toggleSubService(title)}
-                                    title={sub.desc || title}
-                                    className={`px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer select-none flex items-center justify-between gap-1.5 ${
-                                      isSelected
-                                        ? 'bg-blue-50/90 border-[#0B63F6] text-[#0B63F6] shadow-2xs font-semibold'
-                                        : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
-                                    }`}
-                                  >
-                                    <span className="text-[11px] leading-tight truncate flex-1">
-                                      {title}
-                                    </span>
-                                    <div className={`w-3.5 h-3.5 rounded border shrink-0 flex items-center justify-center ${
-                                      isSelected ? 'bg-[#0B63F6] border-[#0B63F6] text-white' : 'border-slate-300 bg-white'
-                                    }`}>
-                                      {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* "Other" Custom Trade Input */}
-                        <div className="space-y-1 pt-0.5">
-                          <div className="flex items-center gap-1.5">
-                            <input
-                              type="text"
-                              value={customTradeInput}
-                              onChange={(e) => setCustomTradeInput(e.target.value)}
-                              onKeyDown={(e) => { if (e.key === 'Enter') handleAddCustomSkill(e); }}
-                              placeholder="Other specialized skill (e.g. Core Cutting, Epoxy Grouting)"
-                              className="flex-1 h-9.5 px-3 bg-white border border-[#E2E8F0] rounded-xl text-[12px] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6]"
-                            />
-                            <button
-                              type="button"
-                              onClick={handleAddCustomSkill}
-                              className="h-9.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11.5px] font-semibold rounded-xl flex items-center gap-1 transition-colors cursor-pointer shrink-0"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>Add</span>
-                            </button>
-                          </div>
-                          {additionalSkills.length > 0 && (
-                            <div className="flex flex-wrap gap-1 pt-0.5">
-                              {additionalSkills.map((sk) => (
-                                <span key={sk} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-100/80 text-[#0B63F6] text-[10.5px] font-medium">
-                                  <span>{sk}</span>
-                                  <button type="button" onClick={() => handleRemoveCustomSkill(sk)} className="hover:text-red-600 cursor-pointer">
-                                    <X className="w-2.5 h-2.5" />
-                                  </button>
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
+                    {!otpVerified && (
+                      <button
+                        type="button"
+                        onClick={handleSendOtp}
+                        disabled={sendingOtp || resendCooldown > 0}
+                        className="px-5 py-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shrink-0 disabled:opacity-50"
+                      >
+                        {sendingOtp ? t.sending : resendCooldown > 0 ? `${resendCooldown}s` : otpSent ? t.resendOtp : t.sendOtp}
+                      </button>
                     )}
+                  </div>
+                </div>
 
-                    {/* MATERIAL SUPPLY CATEGORIES */}
-                    {(vendorType === 'MATERIAL' || vendorType === 'BOTH') && (
-                      <div className="space-y-1.5 pt-0.5 animate-in fade-in duration-200">
-                        <div className="flex items-center justify-between">
-                          <label className="block text-[11px] font-semibold text-[#1F2937]">
-                            Material Categories:
-                          </label>
-                          <span className="text-[10px] text-slate-400">{selectedMaterials.length} selected</span>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 max-h-[100px] overflow-y-auto">
-                          {materialCatalog.map((cat) => {
-                            const isSelected = selectedMaterials.includes(cat);
-                            return (
-                              <button
-                                key={cat}
-                                type="button"
-                                onClick={() => toggleMaterial(cat)}
-                                className={`px-2.5 py-1 rounded-lg text-[10.5px] font-medium border transition-all cursor-pointer flex items-center gap-1 ${
-                                  isSelected
-                                    ? 'bg-[#0B63F6] text-white border-[#0B63F6]'
-                                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-                                }`}
-                              >
-                                <span>{cat}</span>
-                                {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <div className="flex items-center gap-1.5 pt-0.5">
-                          <input
-                            type="text"
-                            value={customMaterialInput}
-                            onChange={(e) => setCustomMaterialInput(e.target.value)}
-                            onKeyDown={(e) => { if (e.key === 'Enter') handleAddCustomMaterial(e); }}
-                            placeholder="Add other material..."
-                            className="flex-1 h-9.5 px-3 bg-white border border-[#E2E8F0] rounded-xl text-[12px] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6]"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleAddCustomMaterial}
-                            className="h-9.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11.5px] font-semibold rounded-xl flex items-center gap-1 transition-colors cursor-pointer shrink-0"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Add</span>
-                          </button>
-                        </div>
-                      </div>
+                {alreadyRegistered && (
+                  <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
+                    <div className="text-xs font-bold text-amber-900">
+                      {lang === 'hi'
+                        ? `मोबाइल नंबर +91 ${phone} पहले से रजिस्टर्ड है! कृपया अपने वेंडर पोर्टल में लॉगिन करें।`
+                        : `Mobile number +91 ${phone} is already registered! Please log in to your Vendor Portal.`}
+                    </div>
+                    {onSwitchToLogin && (
+                      <button
+                        type="button"
+                        onClick={onSwitchToLogin}
+                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold"
+                      >
+                        <span>{lang === 'hi' ? 'लॉगिन पेज पर जाएं' : 'Go to Vendor Login'}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
                     )}
                   </div>
                 )}
 
-                {/* ──── IF ADVENTURE: Compact Grid ──── */}
-                {partnerCategory === 'Adventure' && (
-                  <div className="space-y-2 animate-in fade-in duration-200">
-                    <div className="flex items-center justify-between">
-                      <label className="block text-[11px] font-semibold text-[#1F2937]">
-                        Adventure Activities *
-                      </label>
-                      <span className="text-[10px] text-slate-400">{selectedAdventures.length} selected</span>
+                {otpSent && !otpVerified && (
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <label className="text-xs font-bold text-slate-800">{t.enterOtp} <span className="text-rose-600">*</span></label>
+                      {demoOtpHint && (
+                        <span className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-mono font-bold">
+                          OTP: {demoOtpHint}
+                        </span>
+                      )}
                     </div>
-
-                    <div className="grid grid-cols-2 gap-1.5 max-h-[150px] overflow-y-auto pr-0.5">
-                      {ADVENTURE_ACTIVITIES.map((act) => {
-                        const isSelected = selectedAdventures.includes(act.title);
-                        return (
-                          <div
-                            key={act.id}
-                            onClick={() => toggleAdventure(act.title)}
-                            className={`px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer select-none flex items-center justify-between gap-1.5 ${
-                              isSelected
-                                ? 'bg-blue-50/90 border-[#0B63F6] text-[#0B63F6] font-semibold'
-                                : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
-                            }`}
-                          >
-                            <span className="text-[11px] truncate flex-1">{act.title}</span>
-                            <div className={`w-3.5 h-3.5 rounded border shrink-0 flex items-center justify-center ${
-                              isSelected ? 'bg-[#0B63F6] border-[#0B63F6] text-white' : 'border-slate-300 bg-white'
-                            }`}>
-                              {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 pt-0.5">
+                    <div className="flex flex-col sm:flex-row gap-2.5">
                       <input
                         type="text"
-                        value={customAdventureInput}
-                        onChange={(e) => setCustomAdventureInput(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') handleAddCustomAdventure(e); }}
-                        placeholder="Other adventure (e.g. Scuba, Bungee)"
-                        className="flex-1 h-9.5 px-3 bg-white border border-[#E2E8F0] rounded-xl text-[12px] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6]"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={otpInput}
+                        onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="4-digit OTP"
+                        className="flex-1 px-4 py-3 rounded-xl border border-slate-300 bg-white text-center font-mono text-base font-black tracking-[0.35em] text-slate-900 focus:outline-none focus:border-slate-900"
                       />
                       <button
                         type="button"
-                        onClick={handleAddCustomAdventure}
-                        className="h-9.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11.5px] font-semibold rounded-xl flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                        onClick={handleVerifyOtp}
+                        disabled={verifyingOtp || otpInput.length < 4}
+                        className="px-6 py-3 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white text-xs font-bold disabled:opacity-50"
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add</span>
+                        {verifyingOtp ? t.verifying : t.verifyOtp}
                       </button>
                     </div>
                   </div>
                 )}
 
-                {/* Experience Level */}
-                <div>
-                  <div className="relative">
-                    <select
-                      value={experience}
-                      onChange={(e) => setExperience(e.target.value)}
-                      className="w-full h-11 px-3.5 bg-white border border-[#E2E8F0] rounded-xl text-[12.5px] font-normal text-[#1E293B] appearance-none focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all cursor-pointer hover:border-slate-300"
-                    >
-                      <option value="1-3 Years">Experience: 1 to 3 Years</option>
-                      <option value="3-5 Years">Experience: 3 to 5 Years (Standard)</option>
-                      <option value="5-10 Years">Experience: 5 to 10 Years (Experienced)</option>
-                      <option value="10+ Years">Experience: 10+ Years (Master Contractor)</option>
-                    </select>
-                    <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                      <ChevronDown className="w-4 h-4" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* ═══════════════════════════════════════════════════════ */}
-              {/* STEP 3: PERSONAL / BUSINESS DETAILS                    */}
-              {/* ═══════════════════════════════════════════════════════ */}
-              <div className="space-y-2 pt-2 border-t border-slate-100">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-[#0F172A] font-semibold text-[12.5px]">
-                    <User className="w-3.5 h-3.5 text-[#0B63F6]" strokeWidth={2} />
-                    <span>Identity & Business Info</span>
-                  </div>
-                  <span className="text-[10px] text-slate-400">Step 3 of 5</span>
-                </div>
-
-                {/* "I own a business" Toggle Checkbox */}
-                <div
-                  onClick={() => setHasBusiness(!hasBusiness)}
-                  className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2.5 select-none ${
-                    hasBusiness
-                      ? 'bg-[#EBF3FE]/70 border-[#0B63F6]/40 shadow-xs'
-                      : 'bg-slate-50 border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0 ${
-                      hasBusiness
-                        ? 'bg-[#0B63F6] border-[#0B63F6] text-white shadow-xs'
-                        : 'bg-white border-slate-300'
-                    }`}>
-                      {hasBusiness && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                    </div>
-                    <div>
-                      <div className="text-[12px] font-semibold text-[#0F172A] flex items-center gap-1.5 leading-none">
-                        <Building2 className={`w-3.5 h-3.5 ${hasBusiness ? 'text-[#0B63F6]' : 'text-slate-400'}`} />
-                        <span>I own a business / registered enterprise</span>
-                      </div>
-                    </div>
-                  </div>
-                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0 ${
-                    hasBusiness ? 'bg-[#0B63F6] text-white' : 'bg-slate-200 text-slate-600'
-                  }`}>
-                    {hasBusiness ? 'Business' : 'Individual'}
-                  </span>
-                </div>
-
-                {/* Full Legal Name */}
-                <div>
-                  <div className="relative">
-                    <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                      <User className="w-4 h-4" strokeWidth={1.8} />
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder={hasBusiness ? 'Authorized Contact Person Name *' : 'Full Legal Name *'}
-                      className="w-full h-11 pl-10 pr-3.5 bg-white border border-[#E2E8F0] rounded-xl text-[13px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
-                    />
-                  </div>
-                </div>
-
-                {/* Conditional: Business Name & GSTIN */}
-                {hasBusiness && (
-                  <div className="space-y-2 pt-0.5 animate-in fade-in duration-200">
-                    <div className="relative">
-                      <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                        <Building2 className="w-4 h-4" strokeWidth={1.8} />
-                      </div>
-                      <input
-                        type="text"
-                        required={hasBusiness}
-                        value={businessName}
-                        onChange={(e) => setBusinessName(e.target.value)}
-                        placeholder="Business / Enterprise Name *"
-                        className="w-full h-11 pl-10 pr-3.5 bg-white border border-[#E2E8F0] rounded-xl text-[13px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
-                      />
-                    </div>
-
-                    <div className="relative">
-                      <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                        <Receipt className="w-4 h-4" strokeWidth={1.8} />
-                      </div>
-                      <input
-                        type="text"
-                        maxLength={15}
-                        value={gstinNumber}
-                        onChange={(e) => setGstinNumber(e.target.value.toUpperCase())}
-                        placeholder="GST Number / GSTIN (Optional)"
-                        className="w-full h-11 pl-10 pr-3.5 bg-white border border-[#E2E8F0] rounded-xl text-[13px] font-mono text-[#1E293B] placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300 uppercase"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {/* Email & Mobile Number Side by Side */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="relative">
-                    <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                      <Mail className="w-4 h-4" strokeWidth={1.8} />
-                    </div>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="Email (Optional)"
-                      className="w-full h-11 pl-10 pr-3 bg-white border border-[#E2E8F0] rounded-xl text-[13px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
-                    />
-                  </div>
-
-                  <div className="relative">
-                    <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                      <Phone className="w-4 h-4" strokeWidth={1.8} />
-                    </div>
-                    <input
-                      type="tel"
-                      required
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="Mobile Number *"
-                      className="w-full h-11 pl-10 pr-3 bg-white border border-[#E2E8F0] rounded-xl text-[13px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* ═══════════════════════════════════════════════════════ */}
-              {/* STEP 4: ADDRESS DETAILS (PIN Auto-Fetch)                */}
-              {/* ═══════════════════════════════════════════════════════ */}
-              <div className="space-y-2 pt-2 border-t border-slate-100">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-[#0F172A] font-semibold text-[12.5px]">
-                    <MapPin className="w-3.5 h-3.5 text-[#0B63F6]" strokeWidth={2} />
-                    <span>Address Details</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {fetchingPin && (
-                      <span className="text-[10px] text-[#0B63F6] font-medium animate-pulse">
-                        Auto-fetching...
-                      </span>
-                    )}
-                    <span className="text-[10px] text-slate-400">Step 4 of 5</span>
-                  </div>
-                </div>
-
-                {/* PIN Code Field */}
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <div className="relative flex-1">
-                      <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                        <MapPin className="w-4 h-4" strokeWidth={1.8} />
-                      </div>
-                      <input
-                        type="text"
-                        maxLength={6}
-                        required
-                        value={pincode}
-                        onChange={handlePincodeChange}
-                        placeholder="Enter 6 digit PIN code *"
-                        className="w-full h-11 pl-10 pr-3.5 bg-white border border-[#E2E8F0] rounded-xl text-[13px] font-medium text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
-                      />
+                {otpVerified && (
+                  <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 text-emerald-800 text-xs font-bold">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                      <span>+91 {phone} {t.verifiedMsg}</span>
                     </div>
                     <button
                       type="button"
-                      onClick={() => { if (pincode.length === 6) resolvePincode(pincode); }}
-                      disabled={pincode.length !== 6 || fetchingPin}
-                      className="h-11 px-4 bg-[#0B63F6] hover:bg-[#0954D8] text-white text-[12px] font-semibold rounded-xl flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                      onClick={() => { setOtpVerified(false); setOtpSent(false); setOtpInput(''); setOtpToken(''); }}
+                      className="text-[11px] font-bold text-emerald-700 underline"
                     >
-                      <Search className="w-3.5 h-3.5" />
-                      <span>Fetch</span>
+                      {t.change}
                     </button>
                   </div>
+                )}
+              </div>
 
-                  {resolvedLocation && (
-                    <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg animate-in fade-in">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      <span>Auto-detected: <strong>{resolvedLocation}</strong></span>
-                    </div>
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => validateAndNext(1)}
+                  disabled={!otpVerified}
+                  className="w-full sm:w-auto px-6 py-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-40"
+                >
+                  <span>{t.nextContact}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="space-y-4">
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#dc2626]">{t.t2Tag}</div>
+                <h2 className="text-base sm:text-xl font-black text-slate-950">{t.t2Title}</h2>
+                <p className="text-xs text-slate-500">{t.t2Sub}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1 col-span-2">
+                  <label className="block text-xs font-bold text-slate-700">{t.vendorType} <span className="text-rose-600">*</span></label>
+                  <select value={entityType} onChange={(e) => setEntityType(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-900 bg-white focus:outline-none focus:border-slate-900">
+                    {VENDOR_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{lang === 'hi' ? opt.hi : opt.en}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1 col-span-2">
+                  <label className="block text-xs font-bold text-slate-700">{t.fullName} <span className="text-rose-600">*</span></label>
+                  <input type="text" value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="e.g. Ramesh Kumar Sharma" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
+                </div>
+
+                {entityType !== 'INDIVIDUAL_WORKER' && (
+                  <div className="space-y-1 col-span-2 sm:col-span-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      {t.firmName} {entityType === 'OWN_BUSINESS' ? <span className="text-rose-600">*</span> : <span className="text-slate-400 font-normal">{t.optional}</span>}
+                    </label>
+                    <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="e.g. Sharma Civil Works" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
+                  </div>
+                )}
+
+                <div className={`space-y-1 col-span-2 ${entityType !== 'INDIVIDUAL_WORKER' ? 'sm:col-span-1' : ''}`}>
+                  <label className="block text-xs font-bold text-slate-700">{t.email} <span className="text-slate-400 font-normal">{t.optional}</span></label>
+                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="e.g. ramesh@company.com" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
+                </div>
+
+                <div className="space-y-1 col-span-2">
+                  <label className="block text-xs font-bold text-slate-700">{t.address} <span className="text-rose-600">*</span></label>
+                  <input type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder={lang === 'hi' ? 'मकान/प्लॉट नं., गली, मोहल्ला / गांव' : 'House / Plot No, Street, Area / Village'} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-slate-700">{t.pin} <span className="text-rose-600">*</span></label>
+                  <input type="text" inputMode="numeric" maxLength={6} value={pincode} onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="311001" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-slate-700">{t.district} <span className="text-rose-600">*</span></label>
+                  <input type="text" value={district} onChange={(e) => setDistrict(e.target.value)} placeholder={lang === 'hi' ? 'जैसे: भीलवाड़ा' : 'e.g. Bhilwara'} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
+                </div>
+
+                <div className="space-y-1 col-span-2">
+                  <label className="block text-xs font-bold text-slate-700">{t.state} <span className="text-rose-600">*</span></label>
+                  <select value={stateName} onChange={(e) => setStateName(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-900 bg-white focus:outline-none focus:border-slate-900">
+                    {INDIAN_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-2.5">
+                <button type="button" onClick={() => setStep(1)} className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-2"><ArrowLeft className="w-4 h-4" /><span>{t.back}</span></button>
+                <button type="button" onClick={() => validateAndNext(2)} className="px-6 py-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center justify-center gap-2"><span>{t.nextWork}</span><ArrowRight className="w-4 h-4" /></button>
+              </div>
+            </div>
+          )}
+
+          {step === 3 && (
+            <div className="space-y-4">
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#dc2626]">{t.t3Tag}</div>
+                <h2 className="text-base sm:text-xl font-black text-slate-950">{t.t3Title}</h2>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1 sm:col-span-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-bold text-slate-700">{t.catLabel} <span className="text-rose-600">*</span></label>
+                    {categoriesError && (
+                      <button
+                        type="button"
+                        onClick={loadCategories}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#dc2626] hover:underline"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>{lang === 'hi' ? 'पुनः प्रयास करें' : 'Retry'}</span>
+                      </button>
+                    )}
+                  </div>
+                  <select
+                    value={category}
+                    disabled={categoriesLoading}
+                    onChange={(e) => { setCategory(e.target.value); setSubcategoryId(''); }}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-900 bg-white focus:outline-none focus:border-slate-900 disabled:bg-slate-100"
+                  >
+                    <option value="">
+                      {categoriesLoading
+                        ? (lang === 'hi' ? 'श्रेणियाँ लोड हो रही हैं...' : 'Loading categories...')
+                        : t.catPlaceholder}
+                    </option>
+                    {categories.map((cat) => <option key={cat.id} value={cat.name}>{lang === 'hi' ? cat.hi || cat.name : cat.name}</option>)}
+                    <option value="__OTHER__">{t.otherCat}</option>
+                  </select>
+                  {categoriesError && (
+                    <p className="text-[11px] text-rose-600 font-medium">{categoriesError}</p>
                   )}
                 </div>
 
-                {/* Address Lines */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="relative">
-                    <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                      <Home className="w-4 h-4" strokeWidth={1.8} />
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      value={addressLine1}
-                      onChange={(e) => setAddressLine1(e.target.value)}
-                      placeholder="Address Line 1 *"
-                      className="w-full h-11 pl-10 pr-3 bg-white border border-[#E2E8F0] rounded-xl text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
-                    />
-                  </div>
+                {(() => {
+                  const activeCat = categories.find((c) => c.name === category);
+                  const subs = activeCat?.subcategories || [];
+                  if (category !== '__OTHER__' && subs.length > 0) {
+                    return (
+                      <div className="space-y-1 sm:col-span-2">
+                        <label className="block text-xs font-bold text-slate-700">{lang === 'hi' ? 'विशिष्ट कार्य चुनें (वैकल्पिक)' : 'Specialization (Optional)'}</label>
+                        <select value={subcategoryId} onChange={(e) => setSubcategoryId(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-900 bg-white focus:outline-none focus:border-slate-900">
+                          <option value="">{lang === 'hi' ? '-- सभी / सामान्य --' : '-- All / General --'}</option>
+                          {subs.map((sub) => <option key={sub.id} value={sub.id}>{lang === 'hi' ? sub.nameHindi || sub.name : sub.name}</option>)}
+                        </select>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
 
-                  <div className="relative">
-                    <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                      <Home className="w-4 h-4" strokeWidth={1.8} />
-                    </div>
-                    <input
-                      type="text"
-                      value={addressLine2}
-                      onChange={(e) => setAddressLine2(e.target.value)}
-                      placeholder="Address Line 2 (Optional)"
-                      className="w-full h-11 pl-10 pr-3 bg-white border border-[#E2E8F0] rounded-xl text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
-                    />
+                {category === '__OTHER__' && (
+                  <div className="space-y-1 sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700">{t.customWorkLabel} <span className="text-rose-600">*</span></label>
+                    <input type="text" value={customWorkType} onChange={(e) => setCustomWorkType(e.target.value)} placeholder={t.customWorkPh} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700"><Clock className="w-3.5 h-3.5 text-slate-400" /><span>{t.expLabel} <span className="text-rose-600">*</span></span></label>
+                  <select value={experienceYears} onChange={(e) => setExperienceYears(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-900 bg-white focus:outline-none focus:border-slate-900">
+                    <option value="">{t.expPh}</option>
+                    {EXPERIENCE_OPTIONS.map((exp) => <option key={exp.value} value={exp.value}>{lang === 'hi' ? exp.hi : exp.en}</option>)}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700"><Users className="w-3.5 h-3.5 text-slate-400" /><span>{t.teamLabel} <span className="text-rose-600">*</span></span></label>
+                  <select value={teamSize} onChange={(e) => setTeamSize(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-900 bg-white focus:outline-none focus:border-slate-900">
+                    <option value="">{t.teamPh}</option>
+                    {TEAM_SIZE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{lang === 'hi' ? opt.hi : opt.en}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700"><Layers className="w-3.5 h-3.5 text-slate-400" /><span>{t.scaleLabel} <span className="text-rose-600">*</span></span></label>
+                <div className="grid grid-cols-2 gap-2">
+                  {PROJECT_SCALE_OPTIONS.map((sc) => {
+                    const selected = projectScale.includes(sc.value);
+                    return (
+                      <button key={sc.value} type="button" onClick={() => toggleProjectScale(sc.value)} className={`p-2.5 sm:p-3 rounded-xl border text-left transition-all ${selected ? 'bg-red-50/80 border-[#dc2626] ring-1 ring-[#dc2626]' : 'bg-slate-50/70 border-slate-200 hover:border-slate-400'}`}>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-black text-slate-900">{lang === 'hi' ? sc.hi : sc.en}</span>
+                          <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${selected ? 'bg-[#dc2626] border-[#dc2626] text-white' : 'border-slate-300 bg-white'}`}>{selected && <Check className="w-3 h-3" />}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-2.5">
+                <button type="button" onClick={() => setStep(2)} className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-2"><ArrowLeft className="w-4 h-4" /><span>{t.back}</span></button>
+                <button type="button" onClick={() => validateAndNext(3)} className="px-6 py-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center justify-center gap-2"><span>{t.nextDocs}</span><ArrowRight className="w-4 h-4" /></button>
+              </div>
+            </div>
+          )}
+
+          {step === 4 && (
+            <div className="space-y-4">
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#dc2626]">{t.t4Tag}</div>
+                <h2 className="text-base sm:text-xl font-black text-slate-950">{t.t4Title}</h2>
+                <p className="text-xs text-slate-500">{t.t4Sub}</p>
+              </div>
+
+              <div onClick={() => setUploadLater(!uploadLater)} className={`p-3.5 sm:p-4 rounded-2xl border cursor-pointer transition-all ${uploadLater ? 'bg-amber-50/90 border-amber-300 ring-2 ring-amber-400' : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'}`}>
+                <div className="flex items-start gap-3">
+                  <input type="checkbox" checked={uploadLater} onChange={(e) => setUploadLater(e.target.checked)} onClick={(e) => e.stopPropagation()} className="mt-0.5 w-4 h-4 accent-[#dc2626] rounded shrink-0 cursor-pointer" />
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2"><span className="text-xs sm:text-sm font-bold text-slate-900">{t.uploadLaterLabel}</span><span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">{t.uploadLaterBadge}</span></div>
+                    <p className="text-[11px] sm:text-xs text-slate-600">{t.uploadLaterSub}</p>
                   </div>
                 </div>
               </div>
 
-              {/* ═══════════════════════════════════════════════════════ */}
-              {/* STEP 5: SECURITY INFORMATION (Password - Final Step)    */}
-              {/* ═══════════════════════════════════════════════════════ */}
-              <div className="space-y-2 pt-2 border-t border-slate-100">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-[#0F172A] font-semibold text-[12.5px]">
-                    <Lock className="w-3.5 h-3.5 text-[#0B63F6]" strokeWidth={2} />
-                    <span>Security Credentials</span>
-                  </div>
-                  <span className="text-[10px] text-slate-400">Step 5 of 5</span>
-                </div>
+              {uploadLater && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium flex items-center gap-2"><Clock className="w-4 h-4 text-amber-700 shrink-0" /><span>{t.uploadLaterBanner}</span></div>
+              )}
 
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="relative">
-                    <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                      <Lock className="w-4 h-4" strokeWidth={1.8} />
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+                {[
+                  ['aadharFront', t.aadharFront, t.uploadFront, aadharFrontUrl, setAadharFrontUrl],
+                  ['aadharBack', t.aadharBack, t.uploadBack, aadharBackUrl, setAadharBackUrl],
+                ].map(([fieldKey, label, uploadTxt, val, setter]) => (
+                  <div key={fieldKey} className="p-2.5 sm:p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[11px] sm:text-xs font-bold text-slate-800 truncate">{label} {!uploadLater && <span className="text-rose-600">*</span>}</span>
+                      {val && <button type="button" onClick={() => setter('')} className="text-rose-600 hover:text-rose-700 text-[10px] font-bold flex items-center gap-0.5 shrink-0"><Trash2 className="w-3 h-3" /></button>}
                     </div>
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Password *"
-                      className="w-full h-11 pl-10 pr-9 bg-white border border-[#E2E8F0] rounded-xl text-[13px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                    >
-                      {showPassword ? <Eye className="w-4 h-4" strokeWidth={1.8} /> : <EyeOff className="w-4 h-4" strokeWidth={1.8} />}
-                    </button>
+                    {val ? (
+                      val.startsWith('data:application/pdf') ? (
+                        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /><span>PDF Ready</span></div>
+                      ) : (
+                        <img src={val} alt={label} className="w-full h-24 sm:h-32 object-cover rounded-xl border border-slate-200" />
+                      )
+                    ) : (
+                      <label className="flex flex-col items-center justify-center h-24 sm:h-32 rounded-xl border-2 border-dashed border-slate-300 hover:border-slate-500 bg-white cursor-pointer p-2 text-center">
+                        <Upload className="w-5 h-5 text-slate-400 mb-1" />
+                        <span className="text-[11px] font-bold text-slate-700">{uploadingField === fieldKey ? '...' : uploadTxt}</span>
+                        <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => handleFileUpload(e, fieldKey)} />
+                      </label>
+                    )}
                   </div>
-
-                  <div className="relative">
-                    <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                      <Lock className="w-4 h-4" strokeWidth={1.8} />
-                    </div>
-                    <input
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      required
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Confirm Password *"
-                      className="w-full h-11 pl-10 pr-9 bg-white border border-[#E2E8F0] rounded-xl text-[13px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                    >
-                      {showConfirmPassword ? <Eye className="w-4 h-4" strokeWidth={1.8} /> : <EyeOff className="w-4 h-4" strokeWidth={1.8} />}
-                    </button>
-                  </div>
-                </div>
+                ))}
               </div>
 
-              {/* ═══════════════ Register Button ═══════════════ */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full h-11 mt-1 rounded-xl font-semibold text-[13.5px] text-white bg-[#DC2626] hover:bg-[#B91C1C] active:bg-[#991B1B] flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer shadow-sm shadow-red-500/20"
-              >
-                {loading ? (
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                ) : (
+              <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3.5">
+                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                  <input type="checkbox" checked={!hasPan} onChange={(e) => setHasPan(!e.target.checked)} className="w-4 h-4 accent-[#dc2626] rounded" />
+                  <span className="text-xs font-bold text-slate-700">{t.noPanLabel}</span>
+                </label>
+
+                {hasPan && (
                   <>
-                    <UserPlus className="w-4 h-4" strokeWidth={2.2} />
-                    <span>Register Now →</span>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700"><CreditCard className="w-3.5 h-3.5 text-slate-400" /><span>{t.panNumber} {!uploadLater && <span className="text-rose-600">*</span>}</span></label>
+                        {pan.length > 0 && <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${PAN_REGEX.test(pan.trim().toUpperCase()) ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}`}>{PAN_REGEX.test(pan.trim().toUpperCase()) ? 'Valid ✓' : 'ABCDE1234F'}</span>}
+                      </div>
+                      <input type="text" maxLength={10} value={pan} onChange={(e) => setPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="e.g. ABCDE1234F" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-mono text-xs sm:text-sm font-bold uppercase text-slate-900 focus:outline-none focus:border-slate-900" />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-800">{t.panPhoto} {!uploadLater && <span className="text-rose-600">*</span>}</span>
+                        {panCardUrl && <button type="button" onClick={() => setPanCardUrl('')} className="text-rose-600 hover:text-rose-700 text-[11px] font-bold flex items-center gap-1"><Trash2 className="w-3.5 h-3.5" /></button>}
+                      </div>
+                      {panCardUrl ? (
+                        panCardUrl.startsWith('data:application/pdf') ? (
+                          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600" /><span>PAN Card PDF Uploaded</span></div>
+                        ) : (
+                          <img src={panCardUrl} alt="PAN Card" className="w-full max-w-sm h-28 object-cover rounded-xl border border-slate-200" />
+                        )
+                      ) : (
+                        <label className="flex flex-col items-center justify-center h-24 rounded-xl border-2 border-dashed border-slate-300 hover:border-slate-500 bg-white cursor-pointer p-3 text-center">
+                          <Upload className="w-5 h-5 text-slate-400 mb-1" />
+                          <span className="text-xs font-bold text-slate-700">{uploadingField === 'panCard' ? '...' : t.uploadPan}</span>
+                          <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => handleFileUpload(e, 'panCard')} />
+                        </label>
+                      )}
+                    </div>
                   </>
                 )}
-              </button>
-
-              {/* OR Divider */}
-              <div className="relative my-2 flex items-center justify-center before:content-[''] before:flex-1 before:border-t before:border-slate-100 after:content-[''] after:flex-1 after:border-t after:border-slate-100">
-                <span className="px-2 text-[10px] font-medium text-slate-400 uppercase tracking-wider">
-                  OR
-                </span>
               </div>
 
-              {/* Bottom Login Link */}
-              <div className="text-center">
-                <button
-                  type="button"
-                  onClick={handleGoToLogin}
-                  className="text-[12px] text-[#0B63F6] hover:text-[#0954D8] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
-                >
-                  <User className="w-3 h-3" strokeWidth={2} />
-                  <span>Already have an account? Login here →</span>
+              <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-2.5">
+                <button type="button" onClick={() => setStep(3)} className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-2"><ArrowLeft className="w-4 h-4" /><span>{t.back}</span></button>
+                <button type="button" onClick={() => validateAndNext(4)} className="px-6 py-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center justify-center gap-2"><span>{t.nextPreview}</span><ArrowRight className="w-4 h-4" /></button>
+              </div>
+            </div>
+          )}
+
+          {step === 5 && (
+            <div className="space-y-4">
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#dc2626]">{t.t5Tag}</div>
+                <h2 className="text-base sm:text-xl font-black text-slate-950">{t.t5Title}</h2>
+                <p className="text-xs text-slate-500">{t.t5Sub}</p>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{t.mobileLabel}</div>
+                    <div className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2 mt-0.5">
+                      <span>+91 {phone}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">OTP ✓</span>
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => setStep(1)} className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1"><Edit3 className="w-3.5 h-3.5" /><span>{t.edit}</span></button>
+                </div>
+
+                <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{t.tabs[1]}</div>
+                    <button type="button" onClick={() => setStep(2)} className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1"><Edit3 className="w-3.5 h-3.5" /><span>{t.edit}</span></button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                    <div><span className="text-slate-400">{t.fullName}:</span> <span className="font-bold text-slate-900">{contactName}</span></div>
+                    {entityType !== 'INDIVIDUAL_WORKER' && companyName && (
+                      <div><span className="text-slate-400">{t.firmName}:</span> <span className="font-bold text-slate-900">{companyName}</span></div>
+                    )}
+                    <div className="sm:col-span-2 flex items-start gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
+                      <span className="font-semibold text-slate-800">{address}, {district}, {stateName} — {pincode}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{t.tabs[2]}</div>
+                    <button type="button" onClick={() => setStep(3)} className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1"><Edit3 className="w-3.5 h-3.5" /><span>{t.edit}</span></button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                    <div><span className="text-slate-400">Work:</span> <span className="font-bold text-slate-900">{category === '__OTHER__' ? customWorkType : category}</span></div>
+                    <div><span className="text-slate-400">Exp:</span> <span className="font-bold text-slate-900">{experienceYears}</span></div>
+                    <div><span className="text-slate-400">Team:</span> <span className="font-bold text-slate-900">{teamSize}</span></div>
+                    <div><span className="text-slate-400">Scale:</span> <span className="font-bold text-slate-900">{projectScale.join(', ')}</span></div>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{t.tabs[3]} (PAN: {hasPan && pan.trim() ? pan.trim() : 'Not Provided'})</div>
+                    <button type="button" onClick={() => setStep(4)} className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1"><Edit3 className="w-3.5 h-3.5" /><span>{t.edit}</span></button>
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+                    {uploadLater && !aadharFrontUrl && !aadharBackUrl ? (
+                      <span className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 flex items-center gap-1"><Clock className="w-3.5 h-3.5" /><span>{t.uploadLaterBadge}</span></span>
+                    ) : (
+                      <>
+                        <span className={`px-2.5 py-1 rounded-lg ${aadharFrontUrl ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{t.aadharFront} {aadharFrontUrl ? '✓' : 'Pending'}</span>
+                        <span className={`px-2.5 py-1 rounded-lg ${aadharBackUrl ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{t.aadharBack} {aadharBackUrl ? '✓' : 'Pending'}</span>
+                      </>
+                    )}
+                    <span className={`px-2.5 py-1 rounded-lg ${!hasPan ? 'bg-slate-100 text-slate-700' : panCardUrl ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                      {!hasPan ? 'PAN Skipped' : panCardUrl ? 'PAN Card ✓' : 'PAN Pending'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <label className="p-3.5 rounded-2xl border border-slate-200 bg-amber-50/60 flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" checked={termsAgreed} onChange={(e) => setTermsAgreed(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#dc2626] rounded shrink-0" />
+                <span className="text-xs text-slate-700 leading-relaxed"><strong>{t.consentPrefix}</strong> {t.consentText}</span>
+              </label>
+
+              <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-2.5">
+                <button type="button" onClick={() => setStep(4)} className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-2"><ArrowLeft className="w-4 h-4" /><span>{t.back}</span></button>
+                <button type="button" onClick={handleSubmit} disabled={submitting || !termsAgreed} className="px-7 py-3 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50">
+                  <Lock className="w-3.5 h-3.5" /><span>{submitting ? t.submitting : t.submitBtn}</span>
                 </button>
               </div>
-
-            </form>
-          </div>
+            </div>
+          )}
         </div>
-
-      </main>
-
-      {/* Footer */}
-      <footer className="relative z-10 w-full text-center py-2.5 text-[11px] text-slate-500 flex items-center justify-center gap-2">
-        <div className="flex items-center gap-1 text-slate-600">
-          <svg className="w-3 h-3 text-[#10B981]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-            <path d="m9 12 2 2 4-4" />
-          </svg>
-          <span>TLS 1.3 / Secure Connection</span>
-        </div>
-        <span className="text-slate-300 font-light">|</span>
-        <span className="text-slate-500">Hipro Partner Portal</span>
-      </footer>
-
+      </div>
     </div>
   );
 }

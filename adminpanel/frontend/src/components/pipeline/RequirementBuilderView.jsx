@@ -13,8 +13,21 @@ import {
   CheckCircle,
   FileText,
   Clock,
-  ArrowLeft
+  ArrowLeft,
+  ChevronDown,
+  Building2,
+  ArrowRight
 } from 'lucide-react';
+
+const API_BASE = (typeof window !== 'undefined' && (
+  window.location.hostname === 'localhost' || 
+  window.location.hostname === '127.0.0.1' ||
+  window.location.hostname.startsWith('192.168.') ||
+  window.location.hostname.startsWith('10.') ||
+  window.location.hostname.endsWith('.local')
+))
+  ? (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:5000')
+  : (import.meta.env.VITE_API_BASE_URL || 'https://app.hindustanprojects.in');
 
 const MATERIAL_CATEGORIES = [
   'Carpentry Products & Wood',
@@ -62,6 +75,8 @@ export default function RequirementBuilderView({
   onBack,
   onRequirementCreated
 }) {
+  const [availableLeads, setAvailableLeads] = useState([]);
+  const [currentLead, setCurrentLead] = useState(selectedLead || null);
   const [siteNotes, setSiteNotes] = useState('');
   const [estimatedDuration, setEstimatedDuration] = useState('2-3 Weeks');
   const [inspectionDate, setInspectionDate] = useState(new Date().toISOString().split('T')[0]);
@@ -69,13 +84,22 @@ export default function RequirementBuilderView({
   // Materials rows
   const [materials, setMaterials] = useState([
     {
-      materialName: '',
+      materialName: 'Teak Wood & Waterproof Plywood 18mm',
+      materialCategory: 'Carpentry Products & Wood',
+      specification: 'Grade A Teak Wood & BWP Marine Ply',
+      quantity: 25,
+      unit: 'Sq Ft',
+      estimatedRate: 140,
+      notes: 'For master bedroom & living room wardrobes'
+    },
+    {
+      materialName: 'OPC 53 Grade Cement',
       materialCategory: 'Cement & Concrete',
-      specification: '',
-      quantity: 50,
+      specification: 'ISI Marked UltraTech / Ambuja',
+      quantity: 40,
       unit: 'Bags',
       estimatedRate: 380,
-      notes: ''
+      notes: 'Civil plastering & flooring base'
     }
   ]);
 
@@ -88,7 +112,7 @@ export default function RequirementBuilderView({
       durationDays: 7,
       skillLevel: 'Skilled',
       estimatedRate: 900,
-      description: ''
+      description: 'Plaster repair, tile fixing and masonry'
     },
     {
       laborType: 'Helper / Beldar',
@@ -97,13 +121,99 @@ export default function RequirementBuilderView({
       durationDays: 7,
       skillLevel: 'Unskilled',
       estimatedRate: 500,
-      description: ''
+      description: 'Material shifting, curing and surface cleanup'
+    },
+    {
+      laborType: 'Carpenter (Badhai)',
+      laborCategory: 'Carpentry',
+      numberOfWorkers: 2,
+      durationDays: 5,
+      skillLevel: 'Skilled',
+      estimatedRate: 1000,
+      description: 'Wood frame alignment and wardrobe shutter assembly'
     }
   ]);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  // Fetch leads if none preselected or to populate the selector
+  useEffect(() => {
+    fetchLeads();
+  }, []);
+
+  useEffect(() => {
+    if (selectedLead) {
+      setCurrentLead(selectedLead);
+      fetchExistingRequirements(selectedLead.id);
+    }
+  }, [selectedLead]);
+
+  const fetchLeads = async () => {
+    try {
+      const token = localStorage.getItem('hipro_auth_token') || '';
+      const res = await fetch(`${API_BASE}/api/v1/leads`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.leads)) {
+        setAvailableLeads(data.leads);
+        if (!selectedLead && data.leads.length > 0) {
+          const target = data.leads.find(l => ['VERIFIED', 'SITE_VISIT_SCHEDULED', 'NEW', 'SUBMITTED'].includes(l.status)) || data.leads[0];
+          setCurrentLead(target);
+          if (target) fetchExistingRequirements(target.id);
+        }
+      }
+    } catch (e) {
+      console.error('Fetch leads error:', e);
+    }
+  };
+
+  const fetchExistingRequirements = async (leadId) => {
+    if (!leadId) return;
+    try {
+      const token = localStorage.getItem('hipro_auth_token') || '';
+      const res = await fetch(`${API_BASE}/api/v1/requirements/lead/${leadId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      const data = await res.json();
+      if (data.success && data.analysis) {
+        const a = data.analysis;
+        if (a.siteNotes) setSiteNotes(a.siteNotes);
+        if (a.estimatedDuration) setEstimatedDuration(a.estimatedDuration);
+        if (a.inspectionDate) setInspectionDate(new Date(a.inspectionDate).toISOString().split('T')[0]);
+        if (Array.isArray(a.materialRequirements) && a.materialRequirements.length > 0) {
+          setMaterials(a.materialRequirements.map(m => ({
+            materialName: m.materialName || '',
+            materialCategory: m.materialCategory || 'General Materials',
+            specification: m.specification || '',
+            quantity: m.quantity || 1,
+            unit: m.unit || 'Pieces',
+            estimatedRate: m.estimatedRate || 0,
+            notes: m.notes || ''
+          })));
+        }
+        if (Array.isArray(a.laborRequirements) && a.laborRequirements.length > 0) {
+          setLabors(a.laborRequirements.map(l => ({
+            laborType: l.laborType || 'Mason (Mistri)',
+            laborCategory: l.laborCategory || 'Civil',
+            numberOfWorkers: l.numberOfWorkers || 1,
+            durationDays: l.durationDays || 1,
+            skillLevel: l.skillLevel || 'Skilled',
+            estimatedRate: l.estimatedRate || 0,
+            description: l.description || ''
+          })));
+        }
+      }
+    } catch (e) {
+      console.error('Fetch existing requirements error:', e);
+    }
+  };
 
   // Auto calculate total budget
   const materialTotal = materials.reduce((sum, m) => sum + ((parseFloat(m.quantity) || 0) * (parseFloat(m.estimatedRate) || 0)), 0);
@@ -164,13 +274,14 @@ export default function RequirementBuilderView({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedLead) {
-      setErrorMsg('Please select a lead first');
+    const lead = currentLead || selectedLead;
+    if (!lead || !lead.id) {
+      setErrorMsg('Please select a project / lead to create requirements for.');
       return;
     }
 
     if (materials.length === 0 && labors.length === 0) {
-      setErrorMsg('Please add at least one material or labor requirement');
+      setErrorMsg('Please add at least one material or labor requirement.');
       return;
     }
 
@@ -179,11 +290,15 @@ export default function RequirementBuilderView({
     setSuccessMsg('');
 
     try {
-      const res = await fetch('/api/v1/requirements', {
+      const token = localStorage.getItem('hipro_auth_token') || '';
+      const res = await fetch(`${API_BASE}/api/v1/requirements`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
         body: JSON.stringify({
-          leadId: selectedLead.id,
+          leadId: lead.id,
           siteNotes,
           inspectionDate,
           estimatedBudget: grandTotal,
@@ -195,9 +310,9 @@ export default function RequirementBuilderView({
 
       const data = await res.json();
       if (data.success) {
-        setSuccessMsg('Requirement analysis successfully created and routed to Purchase Person!');
+        setSuccessMsg('Requisition successfully submitted! Routed to Purchase Person for vendor RFQ creation.');
         setTimeout(() => {
-          if (onRequirementCreated) onRequirementCreated(data.analysis);
+          if (onRequirementCreated) onRequirementCreated(data.analysis || lead);
         }, 1200);
       } else {
         setErrorMsg(data.message || 'Failed to submit requirements');
@@ -211,41 +326,96 @@ export default function RequirementBuilderView({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Navigation */}
-      <div className="flex items-center justify-between border-b border-slate-200/80 pb-4">
+    <div className="space-y-5">
+      {/* Top Header */}
+      <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
         <div className="flex items-center gap-3">
           {onBack && (
             <button
               onClick={onBack}
-              className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-all border border-slate-200"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-all border border-slate-200"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
           <div>
             <div className="flex items-center gap-2">
-              <HardHat className="w-5 h-5 text-primary-600" />
-              <h2 className="font-heading font-extrabold text-xl text-slate-900 tracking-tight">
-                Civil Engineer Requirement Analysis & Scope Split
+              <HardHat className="w-5 h-5 text-emerald-600" />
+              <h2 className="font-heading font-bold text-lg text-slate-900">
+                Site Materials & Labor List
               </h2>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Split site inspection into Material Procurement (routed to Purchase Person) and Labor Contractors.
+            <p className="text-xs text-slate-500">
+              Enter required materials and labor for this project.
             </p>
           </div>
         </div>
 
-        {selectedLead && (
+        {(currentLead || selectedLead) && (
           <div className="text-right">
-            <span className="font-mono font-bold text-sm text-primary-700 bg-primary-50 px-2.5 py-1 rounded-lg border border-primary-200">
-              {selectedLead.leadNumber}
+            <span className="font-mono font-bold text-xs text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+              {(currentLead || selectedLead).leadNumber || (currentLead || selectedLead).requestNumber}
             </span>
-            <p className="text-xs text-slate-600 font-semibold mt-1">
-              {selectedLead.customerName} • {selectedLead.city}
+            <p className="text-[11px] text-slate-600 font-medium mt-0.5">
+              {(currentLead || selectedLead).customerName || (currentLead || selectedLead).user?.name} • {(currentLead || selectedLead).city}
             </p>
           </div>
         )}
+      </div>
+
+      {/* Project / Lead Selection Card */}
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-emerald-700" />
+            <span className="font-heading font-bold text-sm text-slate-800">
+              Select Site Inspection Project / Lead
+            </span>
+          </div>
+          {currentLead && (
+            <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 self-start sm:self-auto">
+              {currentLead.leadNumber || currentLead.requestNumber || 'LEAD-SEL'}
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+          <div className="md:col-span-2">
+            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+              Choose Project from Pipeline *
+            </label>
+            <div className="relative">
+              <select
+                value={currentLead?.id || ''}
+                onChange={(e) => {
+                  const leadId = e.target.value;
+                  const found = availableLeads.find(l => l.id === leadId);
+                  setCurrentLead(found || null);
+                  if (leadId) fetchExistingRequirements(leadId);
+                }}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+              >
+                <option value="">-- Choose active lead or site inspection --</option>
+                {availableLeads.map(l => (
+                  <option key={l.id} value={l.id}>
+                    {l.leadNumber || l.requestNumber} — {l.customerName || l.user?.name || 'Client'} ({l.serviceCategory || l.servicecode || 'Service'} • {l.city || 'City'}) [{l.status}]
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {currentLead ? (
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-0.5">
+              <div className="font-bold text-slate-900 truncate">{currentLead.customerName || currentLead.user?.name}</div>
+              <div className="text-[11px] text-slate-500 truncate">{currentLead.address || currentLead.addressline || currentLead.city || 'Site Address'}</div>
+            </div>
+          ) : (
+            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium">
+              Please select a project to proceed
+            </div>
+          )}
+        </div>
       </div>
 
       {errorMsg && (
@@ -310,30 +480,27 @@ export default function RequirementBuilderView({
           </div>
         </div>
 
-        {/* Section 1: Material Requirements (Routes to Purchase Person) */}
-        <div className="bg-white p-5 rounded-2xl border border-cyan-200/80 shadow-2xs space-y-4">
+        {/* Section 1: Materials */}
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold text-sm">
-                <Package className="w-4 h-4" />
+              <span className="w-7 h-7 rounded-lg bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold text-xs">
+                <Package className="w-3.5 h-3.5" />
               </span>
               <div>
                 <h3 className="font-heading font-bold text-sm text-slate-900">
-                  1. Material Requirements & Specifications
+                  1. Materials Needed (सामग्री)
                 </h3>
-                <p className="text-[11px] text-slate-500">
-                  Forwarded to Purchase Person to match with material suppliers and request quotations.
-                </p>
               </div>
             </div>
 
             <button
               type="button"
               onClick={addMaterialRow}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-cyan-700 bg-cyan-50 hover:bg-cyan-100 rounded-xl border border-cyan-200 transition-all"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-cyan-700 bg-cyan-50 hover:bg-cyan-100 rounded-lg border border-cyan-200 transition-all"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Material</span>
+              <span>+ Add Material</span>
             </button>
           </div>
 
@@ -438,30 +605,27 @@ export default function RequirementBuilderView({
           </div>
         </div>
 
-        {/* Section 2: Labor Requirements (Routes to Labor Contractors) */}
-        <div className="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-2xs space-y-4">
+        {/* Section 2: Labor */}
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-sm">
-                <Users className="w-4 h-4" />
+              <span className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xs">
+                <Users className="w-3.5 h-3.5" />
               </span>
               <div>
                 <h3 className="font-heading font-bold text-sm text-slate-900">
-                  2. Labor & Skilled Trade Requirements
+                  2. Labor Needed (कारीगर / मजदूर)
                 </h3>
-                <p className="text-[11px] text-slate-500">
-                  Dispatched to labor vendors (Masons, Helpers, Carpenters, Electricians, Plumbers).
-                </p>
               </div>
             </div>
 
             <button
               type="button"
               onClick={addLaborRow}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-xl border border-amber-200 transition-all"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg border border-amber-200 transition-all"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Labor Trade</span>
+              <span>+ Add Labor</span>
             </button>
           </div>
 

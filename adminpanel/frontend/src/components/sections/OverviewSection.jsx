@@ -1,0 +1,824 @@
+import React, { useState, useEffect } from 'react';
+import {
+  ClipboardList, Zap, FileCheck2, Users, CreditCard, MapPin, Plus, PlusCircle,
+  RefreshCw, MessageCircle, Search, X, Phone, Camera, Eye, ArrowRight,
+  HardHat, UserPlus, Printer, Video, Layers, ExternalLink
+} from 'lucide-react';
+import {
+  TelecallerDashboard,
+  CivilEngineerDashboard,
+  PurchasePersonDashboard
+} from '../dashboards/RoleSpecificDashboards.jsx';
+
+const formatInr = (amount) => `₹${Number(amount || 0).toLocaleString('en-IN')}`;
+const isVideoMedia = (url) => typeof url === 'string' && /\.(mp4|webm|mov|ogg)(\?|$)/i.test(url);
+
+const getStatusBadgeClass = (status) => {
+  switch ((status || '').toUpperCase()) {
+    case 'ACCEPTED': case 'COMPLETED': case 'ASSIGNED': case 'PAID':
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    case 'ESTIMATING': case 'AUDIT_SCHEDULED': case 'SITE_AUDIT': case 'CONFIRMED':
+      return 'bg-amber-50 text-amber-800 border-amber-200';
+    case 'REJECTED': case 'CANCELLED':
+      return 'bg-red-50 text-red-700 border-red-200';
+    case 'SUBMITTED': case 'QUOTED': case 'QUOTE_REQUESTED': case 'IN_PROGRESS':
+      return 'bg-blue-50 text-blue-700 border-blue-200';
+    default:
+      return 'bg-slate-100 text-slate-700 border-slate-200';
+  }
+};
+
+const isPaidReq = (r) => ['PAID', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED'].includes((r.status || '').toUpperCase()) || (r.paymentStatus || '').toUpperCase() === 'PAID';
+const findLinkedQuote = (r, quotes) => r.quotations?.[0] || quotes.find((q) => q.requestId === r.id || q.requestNumber === r.requestNumber || q.requestId === r.requestNumber);
+const isReqReady = (r, q) => (r.status || '').toUpperCase() === 'ACCEPTED' || (q && (q.status || '').toUpperCase() === 'ACCEPTED');
+const isReqNeedsQuote = (r, q) => ['SUBMITTED', 'ESTIMATING'].includes((r.status || '').toUpperCase()) && (!q || !['QUOTED', 'ACCEPTED'].includes((q.status || '').toUpperCase()));
+const isReqAudit = (r) => ['AUDIT_SCHEDULED', 'SITE_AUDIT'].includes((r.status || '').toUpperCase()) || !!r.requiresSiteAudit;
+
+const categorizeService = (serviceCode) => {
+  const c = (serviceCode || 'General Repair').trim().toLowerCase();
+  if (c.includes('water') || c.includes('leak')) return 'Waterproofing & Leakage';
+  if (c.includes('civil') || c.includes('construct') || c.includes('slab') || c.includes('wall')) return 'Civil Construction & Masonry';
+  if (c.includes('paint') || c.includes('finish')) return 'Painting & Finishing';
+  if (c.includes('clean')) return 'Deep Cleaning & Sanitization';
+  if (c.includes('tile') || c.includes('floor')) return 'Tile & Floor Repair';
+  return 'General Building Repair';
+};
+
+function computeMetrics({ cityRequests, cityBookings, cityVendors, cityLeads, cityQuotes, allQuotes }) {
+  const acceptedQuotes = cityQuotes.filter((q) => (q.status || '').toUpperCase() === 'ACCEPTED');
+  const totalAcceptedRev = acceptedQuotes.reduce((s, q) => s + (q.grandtotal || q.amount || 0), 0);
+  const totalQuotedRev = cityQuotes.reduce((s, q) => s + (q.grandtotal || q.amount || 0), 0);
+  const conversionRatePct = cityQuotes.length > 0 ? Math.round((acceptedQuotes.length / cityQuotes.length) * 100) : 0;
+  const avgQuoteTicket = acceptedQuotes.length > 0
+    ? Math.round(totalAcceptedRev / acceptedQuotes.length)
+    : (cityQuotes.length > 0 ? Math.round(totalQuotedRev / cityQuotes.length) : 0);
+
+  const readyRequests = cityRequests.filter((r) => isReqReady(r, findLinkedQuote(r, allQuotes)));
+  const needsQuoteRequests = cityRequests.filter((r) => isReqNeedsQuote(r, findLinkedQuote(r, allQuotes)));
+  const auditRequests = cityRequests.filter(isReqAudit);
+  const paidBookingRequests = cityRequests.filter(isPaidReq);
+  const customerLeadRequests = cityRequests.filter((r) => !isPaidReq(r));
+
+  const directBookingsRev = cityBookings.reduce((s, b) => s + (b.totalAmount || b.onlinePaidAmount || 199), 0);
+  const confirmedBookings = cityBookings.filter((b) => ['CONFIRMED', 'PAID'].includes((b.status || '').toUpperCase()));
+  const assignedBookings = cityBookings.filter((b) => (b.status || '').toUpperCase() === 'ASSIGNED' || b.technicianName);
+  const completedBookings = cityBookings.filter((b) => (b.status || '').toUpperCase() === 'COMPLETED');
+
+  const paidInstant = cityBookings.filter((b) => (b.paymentStatus || '').toUpperCase() === 'PAID' || ['CONFIRMED', 'PAID', 'COMPLETED'].includes((b.status || '').toUpperCase()));
+  const instantBookingsReceived = paidInstant.reduce((s, b) => s + (Number(b.onlinePaidAmount) || Number(b.totalAmount) || 199), 0);
+  const quotesAdvance = acceptedQuotes.reduce((s, q) => s + (Number(q.advanceAmount) || Number(q.grandtotal || q.amount || 0) * 0.5), 0);
+  const paidInspections = cityRequests.filter((r) => isPaidReq(r) || (r.status || '').toUpperCase() === 'WORK_IN_PROGRESS');
+  const inspectionReceived = quotesAdvance + paidInspections.length * 199;
+
+  const activeVendors = cityVendors.filter((v) => v.status === 'active');
+  const avgVendorRating = cityVendors.length > 0 ? (cityVendors.reduce((acc, v) => acc + (v.rating || 4.5), 0) / cityVendors.length).toFixed(1) : '4.8';
+  const activeCartLeads = cityLeads.filter((l) => l.hasActiveCart);
+  const totalCartValue = activeCartLeads.reduce((s, l) => s + (l.cartTotal || 0), 0);
+  const categoryDemand = cityRequests.reduce((acc, r) => {
+    const name = categorizeService(r.servicecode);
+    acc[name] = (acc[name] || 0) + 1;
+    return acc;
+  }, {});
+
+  return {
+    acceptedQuotes, totalAcceptedRev, totalQuotedRev, conversionRatePct, avgQuoteTicket,
+    readyRequests, needsQuoteRequests, auditRequests, paidBookingRequests, customerLeadRequests,
+    directBookingsRev, confirmedBookings, assignedBookings, completedBookings,
+    instantBookingsReceived, inspectionReceived, totalReceivedPayment: instantBookingsReceived + inspectionReceived,
+    activeVendors, avgVendorRating, activeCartLeads, totalCartValue, categoryDemand
+  };
+}
+
+function SimpleTable({ columns, isEmpty, emptyText, children }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-xs border-collapse">
+        <thead>
+          <tr className="bg-slate-100 text-slate-600 uppercase font-semibold border-b border-slate-200">
+            {columns.map((c, i) => <th key={i} className={`py-2.5 px-3 ${c.right ? 'text-right' : ''}`}>{c.label}</th>)}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {isEmpty ? <tr><td colSpan={columns.length} className="py-8 text-center text-slate-500">{emptyText}</td></tr> : children}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ModalShell({ title, subtitle, onClose, maxWidth = 'max-w-lg', headerExtra = null, children }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
+      <div className={`bg-white rounded-xl ${maxWidth} w-full overflow-hidden shadow-xl border border-slate-200 flex flex-col max-h-[90vh]`}>
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+          <div><h3 className="text-base font-bold text-slate-900">{title}</h3>{subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}</div>
+          <div className="flex items-center gap-2">{headerExtra}<button type="button" onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button></div>
+        </div>
+        <div className="p-5 overflow-y-auto">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function CustomerLeadsPanel({ leads, cityFilter, activeCartCount, totalCartValue, onNavigateLeads, onWhatsApp, onCall, onOpenChat }) {
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-bold text-slate-900">Live Customer Demand & Active Carts ({leads.length})</h3>
+          <p className="text-xs text-slate-500">{activeCartCount > 0 ? `${activeCartCount} active cart(s) totaling ${formatInr(totalCartValue)}` : 'Customers browsing services and checkout carts in real time.'}</p>
+        </div>
+        <button type="button" onClick={onNavigateLeads} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 self-start sm:self-auto">
+          View All Leads <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+      <SimpleTable
+        columns={[{ label: 'Customer' }, { label: 'City & Phone' }, { label: 'Explored Services' }, { label: 'Status / Cart' }, { label: 'Reach Out', right: true }]}
+        isEmpty={leads.length === 0}
+        emptyText={`No active customer exploration events in ${cityFilter === 'ALL' ? 'any city' : cityFilter} right now.`}
+      >
+        {leads.slice(0, 6).map((lead) => (
+          <tr key={lead.id} className="hover:bg-slate-50">
+            <td className="py-2.5 px-3 font-semibold text-slate-900">{lead.customerName || 'Browsing Customer'}</td>
+            <td className="py-2.5 px-3 text-slate-600">{lead.city || 'Udaipur'}{lead.customerPhone ? ` • ${lead.customerPhone}` : ''}</td>
+            <td className="py-2.5 px-3 text-slate-700">{(lead.exploredServices || []).slice(0, 3).map((s) => s.name).join(', ') || 'General Browse'}</td>
+            <td className="py-2.5 px-3">
+              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${lead.hasActiveCart ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+                {lead.hasActiveCart ? `Cart ${formatInr(lead.cartTotal)}` : 'Browsing'}
+              </span>
+            </td>
+            <td className="py-2.5 px-3 text-right space-x-1.5 whitespace-nowrap">
+              {lead.customerPhone && <button type="button" onClick={() => onWhatsApp(lead)} className="px-2 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">WhatsApp</button>}
+              {lead.customerPhone && <button type="button" onClick={() => onCall(lead.customerPhone)} className="p-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 align-middle" title="Call Customer"><Phone className="w-3.5 h-3.5" /></button>}
+              <button type="button" onClick={() => onOpenChat({ id: lead.userId || null, name: lead.customerName || 'Customer', phoneNumber: lead.customerPhone || '' }, lead.customerPhone)} className="px-2 py-1 rounded-md text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200">Chat</button>
+            </td>
+          </tr>
+        ))}
+      </SimpleTable>
+    </div>
+  );
+}
+
+function RequestsTable({
+  requests, quotations, vendors, activeVendors, assigningReqId, setAssigningReqId,
+  onOpenRequestDetail, onOpenPhotoModal, onAssignVendorDirect, onCreateQuote, onOpenQuoteModal, onOpenChat, onCall
+}) {
+  return (
+    <SimpleTable
+      columns={[{ label: 'Customer & Req #' }, { label: 'Location' }, { label: 'Service Scope' }, { label: 'Status & Quote' }, { label: 'Assigned Vendor' }, { label: 'Actions', right: true }]}
+      isEmpty={requests.length === 0}
+      emptyText="No matching inspection requests. Adjust your city filter or search query."
+    >
+      {requests.map((req) => {
+        const media = Array.isArray(req.mediaUrl) ? req.mediaUrl : (req.mediaUrl ? [req.mediaUrl] : []);
+        const q = findLinkedQuote(req, quotations);
+        const accepted = isReqReady(req, q);
+        const needsQuote = ['SUBMITTED', 'ESTIMATING'].includes((req.status || '').toUpperCase()) && !q;
+        const assignedName = req.assignedVendorName || (req.vendorId && vendors.find((v) => v.id === req.vendorId)?.name) || req.technicianName || null;
+        const isAssigning = assigningReqId === req.id;
+
+        return (
+          <tr key={req.id} className={accepted ? 'bg-emerald-50/40 hover:bg-emerald-50' : 'hover:bg-slate-50'}>
+            <td className="py-3 px-3 align-top">
+              <div className="flex items-center gap-1.5">
+                <button type="button" onClick={() => onOpenRequestDetail && onOpenRequestDetail(req)} className="font-mono font-bold text-blue-600 hover:underline">{req.requestNumber}</button>
+                {['URGENT', 'HIGH', 'CRITICAL'].includes((req.urgency || '').toUpperCase()) && <span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-red-50 text-red-700 border border-red-200">{req.urgency}</span>}
+              </div>
+              <div className="font-semibold text-slate-900 mt-0.5">{req.user?.name || 'Customer'}</div>
+              <div className="text-slate-500 font-mono">{req.user?.phoneNumber || 'No Phone'}</div>
+            </td>
+            <td className="py-3 px-3 align-top">
+              <div className="font-semibold text-slate-800">{req.city || req.location?.split(',')[0] || 'Bhilwara'}</div>
+              <div className="text-slate-500 max-w-xs truncate">{req.addressline || req.location || 'Local Area'}</div>
+              <div className="text-slate-400">{req.propertyType || 'Residential'}</div>
+            </td>
+            <td className="py-3 px-3 align-top max-w-xs">
+              <div className="font-semibold text-slate-800">{req.servicecode}</div>
+              {req.subServiceCode && <div className="text-blue-700">{req.subServiceCode}</div>}
+              <div className="text-slate-500 truncate">{req.issueDescription || 'Repair inspection requested.'}</div>
+              {media.length > 0 && (
+                <button type="button" onClick={() => onOpenPhotoModal({ photos: media, index: 0, title: `Damage Photos - ${req.requestNumber}` })} className="mt-1 inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold">
+                  <Camera className="w-3.5 h-3.5" /> Inspect {media.length} Photos
+                </button>
+              )}
+            </td>
+            <td className="py-3 px-3 align-top">
+              <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(accepted ? 'ACCEPTED' : req.status)}`}>{accepted ? 'READY' : req.status}</span>
+              {q && <div className="mt-1 font-mono font-bold text-slate-800">{q.quoteNumber ? `${q.quoteNumber} • ` : ''}{formatInr(q.grandtotal || q.amount)}</div>}
+            </td>
+            <td className="py-3 px-3 align-top relative">
+              {assignedName ? (
+                <div className="space-y-1">
+                  <div className="font-semibold text-emerald-800 flex items-center gap-1"><HardHat className="w-3.5 h-3.5 text-emerald-600" /> {assignedName}</div>
+                  <button type="button" onClick={() => setAssigningReqId(isAssigning ? null : req.id)} className="text-blue-600 hover:underline font-semibold">Change</button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setAssigningReqId(isAssigning ? null : req.id)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold">
+                  <UserPlus className="w-3.5 h-3.5" /> Assign Vendor
+                </button>
+              )}
+              {isAssigning && (
+                <div className="mt-1 p-2 rounded-lg bg-white border border-slate-300 shadow-lg z-20 absolute left-3 min-w-52">
+                  <div className="flex items-center justify-between pb-1 mb-1 border-b border-slate-100 font-semibold text-slate-700">
+                    <span>Select Vendor</span>
+                    <button type="button" onClick={() => setAssigningReqId(null)} className="text-slate-400 hover:text-slate-700"><X className="w-3.5 h-3.5" /></button>
+                  </div>
+                  <div className="max-h-44 overflow-y-auto space-y-1">
+                    {activeVendors.map((v) => (
+                      <button key={v.id} type="button" onClick={() => { setAssigningReqId(null); onAssignVendorDirect(req.id, v.id); }} className="w-full text-left p-1.5 rounded hover:bg-blue-50 text-slate-800">
+                        <div className="font-semibold">{v.name} (★ {v.rating || 4.9})</div>
+                        <div className="text-slate-500">{v.businessName || v.specialization} • {v.city}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </td>
+            <td className="py-3 px-3 align-top text-right space-y-1.5">
+              {!q || needsQuote
+                ? <button type="button" onClick={() => onCreateQuote(req)} className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold whitespace-nowrap">Create Quote</button>
+                : <button type="button" onClick={() => onOpenQuoteModal(q)} className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold whitespace-nowrap">View Quote</button>}
+              <div className="flex justify-end gap-1">
+                <button type="button" onClick={() => onOpenRequestDetail && onOpenRequestDetail(req)} className="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700" title="View Details"><Eye className="w-3.5 h-3.5" /></button>
+                <button type="button" onClick={() => onOpenChat(req.user || { name: req.customerName }, req.user?.phoneNumber || req.customerPhone, req)} className="p-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700" title="Open Chat"><MessageCircle className="w-3.5 h-3.5" /></button>
+                {req.user?.phoneNumber && <button type="button" onClick={() => onCall(req.user.phoneNumber)} className="p-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700" title="Call Customer"><Phone className="w-3.5 h-3.5" /></button>}
+              </div>
+            </td>
+          </tr>
+        );
+      })}
+    </SimpleTable>
+  );
+}
+
+function BookingsTable({ bookings, activeVendors, onOpenAssignModal, onQuickAssign, onOpenChat, onOpenDrawer }) {
+  return (
+    <SimpleTable
+      columns={[{ label: 'Booking #' }, { label: 'City' }, { label: 'Customer & Contact' }, { label: 'Service & Slot' }, { label: 'Assigned Specialist' }, { label: 'Paid Online' }, { label: 'Actions', right: true }]}
+      isEmpty={bookings.length === 0}
+      emptyText="No direct maintenance bookings match the current filter."
+    >
+      {bookings.map((b) => (
+        <tr key={b.id} className="hover:bg-slate-50">
+          <td className="py-3 px-3 font-mono font-bold text-slate-900">{b.bookingNumber}</td>
+          <td className="py-3 px-3 text-slate-700 font-medium">{b.city || 'Bhilwara'}</td>
+          <td className="py-3 px-3"><div className="font-semibold text-slate-900">{b.customerName}</div><a href={`tel:${b.customerPhone}`} className="text-blue-600 font-mono hover:underline">{b.customerPhone}</a></td>
+          <td className="py-3 px-3"><div className="font-semibold text-slate-800">{b.serviceName}</div><div className="text-slate-500">{b.subServiceName} • {b.scheduledDate} ({b.scheduledSlot})</div></td>
+          <td className="py-3 px-3">
+            {b.technicianName ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold"><HardHat className="w-3.5 h-3.5" /> {b.technicianName}</span>
+            ) : (
+              <select value="" onChange={(e) => e.target.value === '__modal__' ? onOpenAssignModal(b) : (e.target.value && onQuickAssign(b.id, e.target.value))} className="text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg text-slate-700">
+                <option value="">-- Assign Vendor --</option>
+                {activeVendors.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.businessName || v.city})</option>)}
+                <option value="__modal__">Open Assignment Modal...</option>
+              </select>
+            )}
+          </td>
+          <td className="py-3 px-3 font-mono"><div className="font-bold text-slate-900">{formatInr(b.totalAmount || b.onlinePaidAmount || 199)}</div><span className="text-emerald-700 font-semibold">{b.paymentStatus || 'PAID'}</span></td>
+          <td className="py-3 px-3 text-right space-x-1.5 whitespace-nowrap">
+            <button type="button" onClick={() => onOpenChat({ name: b.customerName, phoneNumber: b.customerPhone }, b.customerPhone)} className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 align-middle" title="Chat with customer"><MessageCircle className="w-3.5 h-3.5" /></button>
+            <button type="button" onClick={() => onOpenDrawer(b)} className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Details</button>
+          </td>
+        </tr>
+      ))}
+    </SimpleTable>
+  );
+}
+
+function QuotationsPanel({ quotes, metrics, totalQuotesCount, requestCount, onOpenQuote }) {
+  const cards = [
+    { label: 'Total Value Quoted', val: formatInr(metrics.totalQuotedRev), sub: `${totalQuotesCount} Total Quotes`, cls: 'bg-slate-50 border-slate-200 text-slate-900' },
+    { label: 'Accepted Deals', val: formatInr(metrics.totalAcceptedRev), sub: `${metrics.acceptedQuotes.length} Won Orders`, cls: 'bg-emerald-50 border-emerald-200 text-emerald-900' },
+    { label: 'Win Rate', val: `${metrics.conversionRatePct}%`, sub: 'Customer Conversion', cls: 'bg-blue-50 border-blue-200 text-blue-900' },
+    { label: 'Average Ticket', val: formatInr(metrics.avgQuoteTicket), sub: 'Per Quotation', cls: 'bg-slate-50 border-slate-200 text-slate-900' }
+  ];
+
+  return (
+    <div className="p-4 space-y-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {cards.map((m) => (
+          <div key={m.label} className={`p-3.5 rounded-lg border ${m.cls}`}>
+            <span className="text-xs font-semibold opacity-75 uppercase">{m.label}</span>
+            <div className="text-xl font-bold mt-1">{m.val}</div>
+            <span className="text-xs opacity-75">{m.sub}</span>
+          </div>
+        ))}
+      </div>
+      <div className="p-4 rounded-lg border border-slate-200 space-y-3">
+        <div className="text-xs font-bold text-slate-800 uppercase flex items-center gap-1.5"><Layers className="w-4 h-4 text-blue-600" /> Demand by Service Category ({requestCount} requests)</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {Object.entries(metrics.categoryDemand).map(([cat, count]) => {
+            const pct = Math.round((count / Math.max(requestCount, 1)) * 100);
+            return (
+              <div key={cat} className="space-y-1">
+                <div className="flex justify-between text-xs text-slate-700 font-medium"><span>{cat}</span><span className="font-mono font-semibold">{count} ({pct}%)</span></div>
+                <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-blue-600 rounded-full" style={{ width: `${pct}%` }} /></div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="border border-slate-200 rounded-lg overflow-hidden">
+        <SimpleTable columns={[{ label: 'Quote #' }, { label: 'Customer' }, { label: 'Contact' }, { label: 'Status' }, { label: 'Grand Total', right: true }, { label: 'Action', right: true }]} isEmpty={quotes.length === 0} emptyText="No quotations match the current filter.">
+          {quotes.slice(0, 10).map((q) => (
+            <tr key={q.id} className="hover:bg-slate-50">
+              <td className="py-2.5 px-3 font-mono font-bold text-blue-600">{q.quoteNumber}</td>
+              <td className="py-2.5 px-3 font-semibold text-slate-800">{q.customerName || 'Customer'}</td>
+              <td className="py-2.5 px-3 font-mono text-slate-600">{q.customerPhone || '—'}</td>
+              <td className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(q.status || 'QUOTED')}`}>{q.status || 'QUOTED'}</span></td>
+              <td className="py-2.5 px-3 font-mono font-bold text-slate-900 text-right">{formatInr(q.grandtotal || q.amount)}</td>
+              <td className="py-2.5 px-3 text-right"><button type="button" onClick={() => onOpenQuote(q)} className="text-blue-600 hover:underline font-semibold">Preview</button></td>
+            </tr>
+          ))}
+        </SimpleTable>
+      </div>
+    </div>
+  );
+}
+
+function VendorsTable({ vendors, cityFilter, onManageVendors, onOpenVendorDetail }) {
+  return (
+    <div className="space-y-3">
+      <div className="px-4 pt-4 flex items-center justify-between">
+        <div><h4 className="text-sm font-bold text-slate-900">Vendor Network ({cityFilter === 'ALL' ? 'All Cities' : cityFilter})</h4><p className="text-xs text-slate-500">Connected contractors and local service partners.</p></div>
+        <button type="button" onClick={onManageVendors} className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold">Manage Vendors & Quoting</button>
+      </div>
+      <SimpleTable columns={[{ label: 'Vendor & Business' }, { label: 'City' }, { label: 'Category & Specialization' }, { label: 'Rating & Min Charge' }, { label: 'Status' }, { label: 'Actions', right: true }]} isEmpty={vendors.length === 0} emptyText="No connected vendors found for the selected filter.">
+        {vendors.map((v) => (
+          <tr key={v.id} className="hover:bg-slate-50">
+            <td className="py-3 px-3"><div className="font-semibold text-slate-900">{v.name}</div><div className="text-slate-500">{v.businessName}</div></td>
+            <td className="py-3 px-3 text-slate-700">{v.city}</td>
+            <td className="py-3 px-3 text-slate-700">{v.category} • {v.specialization}</td>
+            <td className="py-3 px-3 font-mono text-slate-700">★ {v.rating || 4.5} • Min {formatInr(v.minCharge || 500)}</td>
+            <td className="py-3 px-3"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(v.status === 'active' ? 'ACCEPTED' : 'INACTIVE')}`}>{v.status}</span></td>
+            <td className="py-3 px-3 text-right space-x-2">
+              <a href={`tel:${v.phone}`} className="text-blue-600 font-semibold hover:underline">Call</a>
+              {onOpenVendorDetail && <button type="button" onClick={() => onOpenVendorDetail(v)} className="text-slate-700 font-semibold hover:underline">View</button>}
+            </td>
+          </tr>
+        ))}
+      </SimpleTable>
+    </div>
+  );
+}
+
+export default function OverviewSection(props) {
+  const API_BASE = props.API_BASE || '';
+  const {
+    requests = [], quotations = [], vendors = [], directBookings = [], customerLeads = [],
+    chatThreads = [], operationalCities = [], currentUserRole, currentUserStaff, activityMetrics = {},
+    onOpenRequestDetail, onOpenVendorDetail, onOpenChatWithCustomer, onNavigateTo, showToastMsg,
+    onRefresh, fetchAllData, onStartQuote, onSetSelectedLeadForReq, onSetSelectedLeadForProc
+  } = props;
+
+  const [data, setData] = useState({ requests, quotations, vendors, bookings: directBookings, leads: customerLeads, cities: operationalCities });
+  useEffect(() => {
+    setData({ requests, quotations, vendors, bookings: directBookings, leads: customerLeads, cities: operationalCities });
+  }, [requests, quotations, vendors, directBookings, customerLeads, operationalCities]);
+
+  const [cityFilter, setCityFilter] = useState('ALL');
+  const [activeSection, setActiveSection] = useState('requests');
+  const [requestFilter, setRequestFilter] = useState('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const [assigningReqId, setAssigningReqId] = useState(null);
+  const [cityModalOpen, setCityModalOpen] = useState(false);
+  const [isSavingCity, setIsSavingCity] = useState(false);
+  const [cityForm, setCityForm] = useState({ name: '', state: 'Rajasthan', tagline: '', badge: 'ACTIVE HUB' });
+  const [photoModal, setPhotoModal] = useState(null);
+  const [quoteModal, setQuoteModal] = useState(null);
+  const [bookingDrawer, setBookingDrawer] = useState(null);
+  const [assignTechBooking, setAssignTechBooking] = useState(null);
+  const [techForm, setTechForm] = useState({ vendorId: '', name: '', phone: '', role: 'Authorized Service Provider', rating: 4.9 });
+
+  const notify = (msg, type = 'info') => { if (showToastMsg) showToastMsg(msg, type); };
+  const navigate = (tabKey) => { if (onNavigateTo) onNavigateTo(tabKey); };
+
+  const handleRefreshData = async (showFeedback = true) => {
+    const parentRefresh = onRefresh || fetchAllData;
+    setIsSyncing(true);
+    try {
+      if (parentRefresh) { await parentRefresh(showFeedback); return; }
+      const endpoints = ['/api/v1/requests', '/api/v1/quotations', '/api/v1/vendors', '/api/v1/direct-bookings', '/api/v1/activity/admin/leads', '/api/v1/cities?all=true'];
+      const [reqD, quoteD, venD, bookD, leadD, cityD] = await Promise.all(endpoints.map((ep) => fetch(`${API_BASE}${ep}`).then((r) => r.json())));
+      setData((prev) => ({
+        requests: reqD.success && Array.isArray(reqD.data) ? reqD.data : prev.requests,
+        quotations: quoteD.success && Array.isArray(quoteD.data) ? quoteD.data : prev.quotations,
+        vendors: venD.success && Array.isArray(venD.vendors || venD.data) ? (venD.vendors || venD.data) : prev.vendors,
+        bookings: bookD.success && Array.isArray(bookD.bookings || bookD.data) ? (bookD.bookings || bookD.data) : prev.bookings,
+        leads: leadD.success && Array.isArray(leadD.leads) ? leadD.leads : prev.leads,
+        cities: cityD.success && Array.isArray(cityD.cities) ? cityD.cities : prev.cities
+      }));
+      if (showFeedback) notify('Database synced successfully', 'success');
+    } catch {
+      if (showFeedback) notify('Failed to sync with API', 'error');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  if (currentUserRole === 'TELECALLER') {
+    return <TelecallerDashboard requests={data.requests} customerLeads={data.leads} chatThreads={chatThreads} activityMetrics={activityMetrics} setActiveTab={navigate} onOpenChatWithCustomer={onOpenChatWithCustomer} currentUserStaff={currentUserStaff} fetchAllData={handleRefreshData} />;
+  }
+  if (currentUserRole === 'CIVIL_ENGINEER') {
+    return <CivilEngineerDashboard requests={data.requests} quotations={data.quotations} setActiveTab={navigate} setSelectedLeadForReq={onSetSelectedLeadForReq} currentUserStaff={currentUserStaff} />;
+  }
+  if (currentUserRole === 'PURCHASE_PERSON') {
+    return <PurchasePersonDashboard requests={data.requests} vendors={data.vendors} quotations={data.quotations} setActiveTab={navigate} setSelectedLeadForProc={onSetSelectedLeadForProc} currentUserStaff={currentUserStaff} />;
+  }
+
+  const activeCities = data.cities.filter((c) => c.isActive !== false).map((c) => c.name);
+  const availableCities = ['ALL', ...activeCities];
+  const isCityMatch = (val) => cityFilter === 'ALL' || (typeof val === 'string' ? val : (val?.name || '')).toLowerCase().includes(cityFilter.toLowerCase());
+
+  const cityRequests = data.requests.filter((r) => isCityMatch(r.city || r.location));
+  const cityBookings = data.bookings.filter((b) => isCityMatch(b.city));
+  const cityVendors = data.vendors.filter((v) => isCityMatch(v.city));
+  const cityLeads = data.leads.filter((l) => isCityMatch(l.city));
+  const cityQuotes = data.quotations.filter((q) => {
+    const linked = data.requests.find((r) => r.id === q.requestId || r.requestNumber === q.requestNumber || r.id === q.request?.id);
+    return isCityMatch(linked?.city || linked?.location || q.city);
+  });
+
+  const metrics = computeMetrics({ cityRequests, cityBookings, cityVendors, cityLeads, cityQuotes, allQuotes: data.quotations });
+  const allActiveVendors = data.vendors.filter((v) => v.status === 'active');
+
+  const searchLower = searchQuery.toLowerCase().trim();
+  const matchesSearch = (vals) => !searchLower || vals.some((v) => (v || '').toLowerCase().includes(searchLower));
+  const displayRequests = cityRequests.filter((req) => {
+    const q = findLinkedQuote(req, data.quotations);
+    if (requestFilter === 'READY' && !isReqReady(req, q)) return false;
+    if (requestFilter === 'NEEDS_QUOTE' && !isReqNeedsQuote(req, q)) return false;
+    if (requestFilter === 'AUDIT' && !isReqAudit(req)) return false;
+    return matchesSearch([req.user?.name, req.user?.phoneNumber, req.requestNumber, req.servicecode]);
+  });
+  const displayBookings = cityBookings.filter((b) => matchesSearch([b.customerName, b.customerPhone, b.bookingNumber, b.serviceName, b.technicianName]));
+  const displayQuotes = cityQuotes.filter((q) => matchesSearch([q.quoteNumber, q.customerName, q.customerPhone]));
+  const displayVendors = cityVendors.filter((v) => matchesSearch([v.name, v.businessName, v.specialization, v.city, v.phone]));
+
+  const handleSaveCity = async (e) => {
+    e.preventDefault();
+    if (!cityForm.name.trim()) return notify('City name is required', 'error');
+    setIsSavingCity(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/cities`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cityForm) });
+      const resJson = await res.json();
+      if (resJson.success) {
+        notify(`City Hub "${cityForm.name}" added successfully!`, 'success');
+        setCityModalOpen(false);
+        setCityForm({ name: '', state: 'Rajasthan', tagline: '', badge: 'ACTIVE HUB' });
+        const cityData = await fetch(`${API_BASE}/api/v1/cities?all=true`).then((r) => r.json());
+        if (cityData.success && Array.isArray(cityData.cities)) setData((prev) => ({ ...prev, cities: cityData.cities }));
+        if (onRefresh || fetchAllData) await (onRefresh || fetchAllData)(false);
+      } else notify(resJson.message || 'Failed to add city', 'error');
+    } catch {
+      notify('Error saving city hub', 'error');
+    } finally {
+      setIsSavingCity(false);
+    }
+  };
+
+  const handleAssignVendorDirect = async (requestId, vendorId) => {
+    const vendor = data.vendors.find((v) => v.id === vendorId);
+    if (!requestId || !vendor || !window.confirm(`Directly award this project to "${vendor.businessName || vendor.name}"?`)) return;
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
+      const headers = token ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } : { 'Content-Type': 'application/json' };
+      const res = await fetch(`${API_BASE}/api/v1/requests/${requestId}/assign-vendor`, {
+        method: 'PATCH', headers,
+        body: JSON.stringify({ vendorId, vendorName: vendor.name, quotePrice: 0, assignedVendorId: vendorId, assignedVendorName: vendor.name, assignedQuotePrice: 0, assignedBy: 'Super Admin' })
+      });
+      const resJson = await res.json();
+      if (resJson.success) {
+        notify(`Project awarded to ${vendor.name}`, 'success');
+        setData((prev) => ({ ...prev, requests: prev.requests.map((r) => r.id === requestId ? { ...r, vendorId, assignedVendorName: vendor.name, assignedQuotePrice: 0, status: 'ASSIGNED' } : r) }));
+        if (onRefresh || fetchAllData) await (onRefresh || fetchAllData)(false);
+      } else notify(resJson.message || 'Failed to assign vendor', 'error');
+    } catch {
+      notify('Error assigning vendor', 'error');
+    }
+  };
+
+  const assignBookingVendorRequest = async (bookingId, payload) => {
+    const res = await fetch(`${API_BASE}/api/v1/direct-bookings/${bookingId}/technician`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...payload, assignedBy: 'Admin Desk' })
+    });
+    const resJson = await res.json();
+    if (resJson.success && resJson.booking) {
+      setData((prev) => ({ ...prev, bookings: prev.bookings.map((b) => (b.id === bookingId ? resJson.booking : b)) }));
+      if (bookingDrawer && bookingDrawer.id === bookingId) setBookingDrawer(resJson.booking);
+    }
+    if (resJson.success && (onRefresh || fetchAllData)) await (onRefresh || fetchAllData)(false);
+    return resJson;
+  };
+
+  const handleQuickAssignBookingVendor = async (bookingId, vendorId) => {
+    const vendor = data.vendors.find((v) => v.id === vendorId);
+    if (!bookingId || !vendor || !window.confirm(`Assign "${vendor.businessName || vendor.name}" (${vendor.phone}) to this instant booking?`)) return;
+    try {
+      const resJson = await assignBookingVendorRequest(bookingId, {
+        technicianId: vendor.id, technicianName: vendor.name, technicianPhone: vendor.phone,
+        technicianRole: `${vendor.businessName || vendor.name} • ${vendor.specialization || 'Authorized Specialist'}`, technicianRating: vendor.rating || 4.9
+      });
+      notify(resJson.success ? `Vendor ${vendor.name} assigned!` : (resJson.message || 'Failed to assign vendor'), resJson.success ? 'success' : 'error');
+    } catch {
+      notify('Error assigning vendor', 'error');
+    }
+  };
+
+  const handleAssignTechnicianSubmit = async (e) => {
+    e.preventDefault();
+    if (!assignTechBooking) return;
+    if (!techForm.name || !techForm.phone) return notify('Please select an authorized vendor', 'error');
+    try {
+      const resJson = await assignBookingVendorRequest(assignTechBooking.id, {
+        technicianId: techForm.vendorId || undefined, technicianName: techForm.name, technicianPhone: techForm.phone,
+        technicianRole: techForm.role || 'Authorized Service Provider', technicianRating: techForm.rating || 4.9
+      });
+      if (resJson.success) {
+        notify(`Vendor ${techForm.name} assigned to #${assignTechBooking.bookingNumber}!`, 'success');
+        setAssignTechBooking(null);
+        setTechForm({ vendorId: '', name: '', phone: '', role: 'Authorized Service Provider', rating: 4.9 });
+      } else notify(resJson.message || 'Failed to assign provider', 'error');
+    } catch {
+      notify('Network error assigning service provider', 'error');
+    }
+  };
+
+  const openAssignTechModal = (booking) => {
+    const m = data.vendors.find((v) => v.id === booking.technicianId || v.phone === booking.technicianPhone || v.name === booking.technicianName);
+    setAssignTechBooking(booking);
+    setTechForm({
+      vendorId: m ? m.id : '', name: booking.technicianName || m?.name || '', phone: booking.technicianPhone || m?.phone || '',
+      role: booking.technicianRole || (m ? `${m.businessName || m.name} • ${m.specialization || 'Field Specialist'}` : 'Authorized Service Provider'),
+      rating: m?.rating || 4.9
+    });
+  };
+
+  const openWhatsAppForLead = (lead) => {
+    if (!lead.customerPhone) return notify('No phone number recorded for this customer yet', 'info');
+    const clean = lead.customerPhone.replace(/\D/g, '');
+    const phone = clean.length === 10 ? `91${clean}` : clean;
+    const services = (lead.exploredServices || []).slice(0, 2).map((s) => s.name).join(' & ');
+    const text = encodeURIComponent(
+      `Hello ${lead.customerName || 'there'}! Greetings from Hipro Projects. ${services ? `We noticed you explored ${services} in ${lead.city || 'your city'}.` : 'We noticed you explored our services.'}${lead.hasActiveCart ? ` You have ${lead.cartItemCount || 1} item(s) (${formatInr(lead.cartTotal)}) in your cart.` : ''} Would you like assistance?`
+    );
+    window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
+  };
+
+  const callCustomer = (phone) => { if (phone) window.open(`tel:${phone}`, '_self'); };
+  const handleOpenChat = (userObj, phone, reqObj = null) => { if (onOpenChatWithCustomer) onOpenChatWithCustomer(userObj, phone, reqObj); else navigate('chat'); };
+  const handleCreateQuote = (req) => { if (onStartQuote) onStartQuote(req); else navigate('builder'); };
+
+  const kpiCards = [
+    { id: 'received', section: 'bookings', label: 'Received Payments', value: formatInr(metrics.totalReceivedPayment), sub: `Instant: ${formatInr(metrics.instantBookingsReceived)} • BOQ: ${formatInr(metrics.inspectionReceived)}`, icon: CreditCard, accent: 'text-emerald-700', ring: 'border-slate-200 hover:border-emerald-400' },
+    { id: 'requests', section: 'requests', resetReqFilter: true, label: 'Inspection Requests', value: cityRequests.length, sub: `${metrics.paidBookingRequests.length} Paid • ${metrics.customerLeadRequests.length} Leads • ${metrics.needsQuoteRequests.length} Need BOQ`, icon: ClipboardList, accent: 'text-blue-600', ring: activeSection === 'requests' ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200 hover:border-slate-300' },
+    { id: 'bookings', section: 'bookings', label: 'Instant Bookings', value: cityBookings.length, sub: `${metrics.confirmedBookings.length} Confirmed • ${metrics.assignedBookings.length} Assigned • ${metrics.completedBookings.length} Done (${formatInr(metrics.directBookingsRev)})`, icon: Zap, accent: 'text-amber-700', ring: activeSection === 'bookings' ? 'border-amber-500 ring-1 ring-amber-500' : 'border-slate-200 hover:border-slate-300' },
+    { id: 'quotations', section: 'quotations', label: 'Quotations & Won', value: `${cityQuotes.length} (${metrics.conversionRatePct}%)`, sub: `${metrics.acceptedQuotes.length} Won • Gross ${formatInr(metrics.totalAcceptedRev)}`, icon: FileCheck2, accent: 'text-emerald-700', ring: activeSection === 'quotations' ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-slate-200 hover:border-slate-300' },
+    { id: 'vendors', section: 'vendors', label: 'Connected Vendors', value: cityVendors.length, sub: `${metrics.activeVendors.length} Active • Avg Rating ${metrics.avgVendorRating} / 5.0`, icon: Users, accent: 'text-blue-600', ring: activeSection === 'vendors' ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200 hover:border-slate-300' }
+  ];
+
+  const workbenchTabs = [
+    { id: 'requests', label: 'Inspection Requests', count: displayRequests.length },
+    { id: 'bookings', label: 'Instant Bookings', count: displayBookings.length },
+    { id: 'quotations', label: 'Quotations & BOQ', count: displayQuotes.length },
+    { id: 'vendors', label: 'Connected Vendors', count: displayVendors.length }
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div className="bg-white rounded-xl p-4 border border-slate-200 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Hipro Operations Live</span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200"><MapPin className="w-3.5 h-3.5 text-slate-500" /> {activeCities.length} Hubs</span>
+            </div>
+            <h2 className="text-xl font-bold text-slate-900">Hindustan Projects • Operations Overview</h2>
+            <p className="text-xs text-slate-500">Civil construction, waterproofing, structural repairs, BOQ quotations, and field dispatch.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" onClick={() => navigate('builder')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"><PlusCircle className="w-4 h-4" /> Issue BOQ Quote</button>
+            <button type="button" onClick={() => navigate('chat')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200"><MessageCircle className="w-4 h-4" /> Chat Desk ({chatThreads.length})</button>
+            <button type="button" onClick={() => handleRefreshData(true)} disabled={isSyncing} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 disabled:opacity-50"><RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} /> Sync</button>
+          </div>
+        </div>
+        <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 overflow-x-auto py-0.5 flex-1">
+            <span className="text-xs font-semibold text-slate-500 uppercase shrink-0">Hub:</span>
+            {availableCities.map((c) => {
+              const count = c === 'ALL'
+                ? data.requests.length + data.bookings.length
+                : data.requests.filter((r) => (r.city || r.location || '').toLowerCase().includes(c.toLowerCase())).length + data.bookings.filter((b) => (b.city || '').toLowerCase().includes(c.toLowerCase())).length;
+              return (
+                <button key={c} type="button" onClick={() => setCityFilter(c)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border ${cityFilter === c ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
+                  {c === 'ALL' ? 'All Hubs' : c} ({count})
+                </button>
+              );
+            })}
+          </div>
+          <button type="button" onClick={() => setCityModalOpen(true)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shrink-0"><Plus className="w-3.5 h-3.5" /> Add City Hub</button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        {kpiCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <button key={card.id} type="button" onClick={() => { setActiveSection(card.section); if (card.resetReqFilter) setRequestFilter('ALL'); }} className={`text-left p-4 rounded-xl bg-white border ${card.ring}`}>
+              <div className="flex items-center justify-between"><span className={`text-xs font-semibold uppercase ${card.accent}`}>{card.label}</span><Icon className={`w-4 h-4 ${card.accent}`} /></div>
+              <div className="text-2xl font-bold text-slate-900 mt-1">{card.value}</div>
+              <div className="text-xs text-slate-500 mt-2">{card.sub}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      <CustomerLeadsPanel leads={cityLeads} cityFilter={cityFilter} activeCartCount={metrics.activeCartLeads.length} totalCartValue={metrics.totalCartValue} onNavigateLeads={() => navigate('customer-activity')} onWhatsApp={openWhatsAppForLead} onCall={callCustomer} onOpenChat={handleOpenChat} />
+
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="p-4 border-b border-slate-200 bg-slate-50 space-y-3">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 overflow-x-auto">
+              {workbenchTabs.map((t) => (
+                <button key={t.id} type="button" onClick={() => setActiveSection(t.id)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border ${activeSection === t.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}`}>
+                  {t.label} ({t.count})
+                </button>
+              ))}
+            </div>
+            <div className="relative w-full md:w-72">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search customer, phone, req #, city..." className="w-full pl-9 pr-8 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              {searchQuery && <button type="button" onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"><X className="w-3.5 h-3.5" /></button>}
+            </div>
+          </div>
+          {activeSection === 'requests' && (
+            <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-slate-200">
+              {[
+                { id: 'ALL', label: 'All Requests', count: cityRequests.length },
+                { id: 'READY', label: 'Ready For Execution', count: metrics.readyRequests.length },
+                { id: 'NEEDS_QUOTE', label: 'Needs BOQ', count: metrics.needsQuoteRequests.length },
+                { id: 'AUDIT', label: 'Site Audit', count: metrics.auditRequests.length }
+              ].map((f) => (
+                <button key={f.id} type="button" onClick={() => setRequestFilter(f.id)} className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${requestFilter === f.id ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}`}>
+                  {f.label} ({f.count})
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {activeSection === 'requests' && (
+          <RequestsTable
+            requests={displayRequests} quotations={data.quotations} vendors={data.vendors} activeVendors={allActiveVendors}
+            assigningReqId={assigningReqId} setAssigningReqId={setAssigningReqId} onOpenRequestDetail={onOpenRequestDetail}
+            onOpenPhotoModal={setPhotoModal} onAssignVendorDirect={handleAssignVendorDirect} onCreateQuote={handleCreateQuote}
+            onOpenQuoteModal={setQuoteModal} onOpenChat={handleOpenChat} onCall={callCustomer}
+          />
+        )}
+        {activeSection === 'bookings' && <BookingsTable bookings={displayBookings} activeVendors={allActiveVendors} onOpenAssignModal={openAssignTechModal} onQuickAssign={handleQuickAssignBookingVendor} onOpenChat={handleOpenChat} onOpenDrawer={setBookingDrawer} />}
+        {activeSection === 'quotations' && <QuotationsPanel quotes={displayQuotes} metrics={metrics} totalQuotesCount={cityQuotes.length} requestCount={cityRequests.length} onOpenQuote={setQuoteModal} />}
+        {activeSection === 'vendors' && <VendorsTable vendors={displayVendors} cityFilter={cityFilter} onManageVendors={() => navigate('vendors')} onOpenVendorDetail={onOpenVendorDetail} />}
+      </div>
+
+      {cityModalOpen && (
+        <ModalShell title="Add New Hipro Service Hub" subtitle="Enable operations in a new city" maxWidth="max-w-md" onClose={() => setCityModalOpen(false)}>
+          <form onSubmit={handleSaveCity} className="space-y-3">
+            {[
+              { key: 'name', label: 'City Name *', req: true, placeholder: 'e.g. Jodhpur, Kota, Ajmer' },
+              { key: 'state', label: 'State / Region *', req: true, placeholder: '' },
+              { key: 'tagline', label: 'Operational Tagline', req: false, placeholder: 'e.g. Blue City & Heritage Projects' }
+            ].map((f) => (
+              <div key={f.key}>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{f.label}</label>
+                <input type="text" required={f.req} placeholder={f.placeholder} value={cityForm[f.key]} onChange={(e) => setCityForm({ ...cityForm, [f.key]: e.target.value })} className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+            ))}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Hub Status Badge</label>
+              <select value={cityForm.badge} onChange={(e) => setCityForm({ ...cityForm, badge: e.target.value })} className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white">
+                {['ACTIVE HUB', 'HEADQUARTERS', 'METRO HUB', 'EXPANDING', 'POPULAR'].map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </div>
+            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+              <button type="button" onClick={() => setCityModalOpen(false)} className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Cancel</button>
+              <button type="submit" disabled={isSavingCity} className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg disabled:opacity-50">{isSavingCity ? 'Saving...' : 'Save City Hub'}</button>
+            </div>
+          </form>
+        </ModalShell>
+      )}
+
+      {assignTechBooking && (
+        <ModalShell title="Assign Authorized Vendor" subtitle={`Booking #${assignTechBooking.bookingNumber} • ${assignTechBooking.city}`} onClose={() => setAssignTechBooking(null)}>
+          <div className="space-y-4">
+            <div className="p-3 bg-slate-50 rounded-lg text-xs text-slate-700 border border-slate-200 space-y-1">
+              <div className="font-semibold text-slate-900">{assignTechBooking.subServiceName} ({assignTechBooking.serviceName})</div>
+              <div>Customer: {assignTechBooking.customerName} ({assignTechBooking.customerPhone})</div>
+              <div>Slot: {assignTechBooking.scheduledDate} • {assignTechBooking.scheduledSlot}</div>
+            </div>
+            <form onSubmit={handleAssignTechnicianSubmit} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Authorized Vendor *</label>
+                <select
+                  value={techForm.vendorId || ''}
+                  onChange={(e) => {
+                    const v = allActiveVendors.find((item) => item.id === e.target.value);
+                    setTechForm(v ? { vendorId: v.id, name: v.name, phone: v.phone, role: `${v.businessName || v.name} • ${v.specialization || 'Authorized Specialist'}`, rating: v.rating || 4.9 } : { vendorId: '', name: '', phone: '', role: '', rating: 4.9 });
+                  }}
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"
+                >
+                  <option value="">-- Choose Authorized Vendor --</option>
+                  {allActiveVendors.map((v) => <option key={v.id} value={v.id}>{v.name} — {v.businessName || v.specialization} ({v.city})</option>)}
+                </select>
+              </div>
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                <button type="button" onClick={() => setAssignTechBooking(null)} className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Cancel</button>
+                <button type="submit" className="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">Confirm Assignment</button>
+              </div>
+            </form>
+          </div>
+        </ModalShell>
+      )}
+
+      {bookingDrawer && (
+        <ModalShell title={bookingDrawer.bookingNumber} subtitle={`${bookingDrawer.serviceName} • ${bookingDrawer.subServiceName}`} onClose={() => setBookingDrawer(null)}>
+          <div className="space-y-3 text-xs text-slate-700">
+            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-900">{bookingDrawer.customerName}</span>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(bookingDrawer.status)}`}>{bookingDrawer.status}</span>
+              </div>
+              <div className="font-mono">{bookingDrawer.customerPhone}</div>
+              <div>{bookingDrawer.customerAddress}, {bookingDrawer.city}</div>
+              {bookingDrawer.latitude && bookingDrawer.longitude && (
+                <a href={`https://www.google.com/maps?q=${bookingDrawer.latitude},${bookingDrawer.longitude}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold"><ExternalLink className="w-3.5 h-3.5" /> Open GPS Location</a>
+              )}
+            </div>
+            <div className="flex justify-between p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <span>Scheduled: <strong>{bookingDrawer.scheduledDate}</strong> ({bookingDrawer.scheduledSlot})</span>
+              <span className="font-mono font-bold text-emerald-700">{formatInr(bookingDrawer.onlinePaidAmount || bookingDrawer.totalAmount || 199)} ({bookingDrawer.paymentStatus || 'PAID'})</span>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <span>Specialist: <strong>{bookingDrawer.technicianName || 'Unassigned'}</strong></span>
+              <button type="button" onClick={() => openAssignTechModal(bookingDrawer)} className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">{bookingDrawer.technicianName ? 'Change Vendor' : 'Assign Vendor'}</button>
+            </div>
+            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+              <button type="button" onClick={() => { const t = bookingDrawer; setBookingDrawer(null); handleOpenChat({ name: t.customerName, phoneNumber: t.customerPhone }, t.customerPhone); }} className="px-3 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg border border-blue-200">Live Chat</button>
+              <button type="button" onClick={() => setBookingDrawer(null)} className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Close</button>
+            </div>
+          </div>
+        </ModalShell>
+      )}
+
+      {quoteModal && (
+        <ModalShell title={`Quotation ${quoteModal.quoteNumber}`} maxWidth="max-w-2xl" onClose={() => setQuoteModal(null)} headerExtra={<button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg"><Printer className="w-3.5 h-3.5" /> Print</button>}>
+          <div className="space-y-4 text-xs text-slate-700">
+            <div className="flex justify-between border-b border-slate-200 pb-3">
+              <div><div className="text-base font-bold text-slate-900">HIND BUILDING SOLUTIONS</div><div className="text-slate-500">{quoteModal.request?.user?.name || quoteModal.customerName || 'Customer'}</div></div>
+              <div className="text-right font-mono"><div className="font-bold text-blue-600">{quoteModal.quoteNumber}</div><div>{quoteModal.estimatedTimeline || '1-2 Working Days'}</div></div>
+            </div>
+            <SimpleTable columns={[{ label: '#' }, { label: 'Scope & Specification' }, { label: 'Qty' }, { label: 'Rate' }, { label: 'Amount', right: true }]} isEmpty={!Array.isArray(quoteModal.lineItem) || quoteModal.lineItem.length === 0} emptyText="No BOQ line items recorded.">
+              {(Array.isArray(quoteModal.lineItem) ? quoteModal.lineItem : []).map((li, idx) => (
+                <tr key={idx}>
+                  <td className="p-2 text-slate-400">{idx + 1}</td>
+                  <td className="p-2 font-medium text-slate-800">{li.item || li.description}</td>
+                  <td className="p-2">{li.qty} {li.unit || 'Unit'}</td>
+                  <td className="p-2">{formatInr(li.rate)}</td>
+                  <td className="p-2 text-right font-semibold">{formatInr((parseFloat(li.qty) || 0) * (parseFloat(li.rate) || 0))}</td>
+                </tr>
+              ))}
+            </SimpleTable>
+            <div className="flex justify-end border-t border-slate-200 pt-3">
+              <div className="w-56 space-y-1">
+                <div className="flex justify-between"><span>Subtotal:</span><span>{formatInr(quoteModal.subtotal)}</span></div>
+                <div className="flex justify-between"><span>GST:</span><span>{formatInr(quoteModal.taxGST)}</span></div>
+                <div className="flex justify-between font-bold text-sm text-slate-900 border-t border-slate-200 pt-1"><span>Grand Total:</span><span>{formatInr(quoteModal.grandtotal || quoteModal.amount)}</span></div>
+              </div>
+            </div>
+          </div>
+        </ModalShell>
+      )}
+
+      {photoModal && (
+        <ModalShell title={photoModal.title} maxWidth="max-w-3xl" onClose={() => setPhotoModal(null)}>
+          <div className="space-y-3">
+            <div className="w-full h-80 bg-slate-950 rounded-lg overflow-hidden flex items-center justify-center">
+              {isVideoMedia(photoModal.photos[photoModal.index])
+                ? <video key={photoModal.photos[photoModal.index]} src={photoModal.photos[photoModal.index]} controls className="max-w-full max-h-full object-contain" autoPlay />
+                : <img src={photoModal.photos[photoModal.index]} alt="Site inspection" className="max-w-full max-h-full object-contain" />}
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {photoModal.photos.map((p, i) => (
+                <button key={i} type="button" onClick={() => setPhotoModal({ ...photoModal, index: i })} className={`w-14 h-14 rounded-md overflow-hidden border-2 shrink-0 ${photoModal.index === i ? 'border-blue-600' : 'border-slate-200'}`}>
+                  {isVideoMedia(p) ? <div className="w-full h-full bg-slate-900 flex items-center justify-center text-white"><Video className="w-4 h-4" /></div> : <img src={p} alt="Thumbnail" className="w-full h-full object-cover" />}
+                </button>
+              ))}
+            </div>
+          </div>
+        </ModalShell>
+      )}
+    </div>
+  );
+}

@@ -117,9 +117,10 @@ model ServiceRequest {
     assignedQuotePrice Float?
     assignedBy         String?
 
-    quotations       Quotation[]
-    vendorQuotes     VendorQuote[]
-    sharedVendors    VendorSharedRequest[]
+    quotations           Quotation[]
+    vendorQuotes         VendorQuote[]
+    sharedVendors        VendorSharedRequest[]
+    requirementDispatches VendorRequirementDispatch[]
 
     // Customer Service Rating & Review
     customerRating   Float?      // Customer star rating (1 to 5) after service completion
@@ -435,18 +436,40 @@ model Vendor {
     panNumber         String?   // PAN number
     panUrl            String?   // Uploaded PAN document URL
     bankPassbookUrl   String?   // Uploaded bank passbook URL
+    gstCertificateUrl String?   // Uploaded GST certificate URL
     documentsVerified Boolean   @default(false) // Admin verification status
+
+    // Hindustan Projects (Hipro-Web) Empanelment Sync Fields
+    empanelmentTrackingId String?   @unique // e.g. "HP-EMP-849201"
+    hiproWebApplicationId String?   // Remote VendorApplication ID on Hipro-Web
+    empanelmentSource     String    @default("LOCAL") // "LOCAL" | "HIPRO_WEB"
+    empanelmentStatus     String?   // SUBMITTED, UNDER_VERIFICATION, APPROVED, etc.
+    empanelmentTier       String?   // CLASS_A | CLASS_B | CLASS_C | PROVISIONAL
+    eligibilityScore      Int?
+    primaryRole           String?
+    skillsDetails         String?
+    teamSize              String?
+    district              String?
+    address               String?
+    pincode               String?
+    isGstVerified         Boolean   @default(false)
+    msmeUdyamNo           String?
+    bankName              String?
+    accountNumber         String?
+    ifscCode              String?
+    syncedAt              DateTime?
 
     created_at      DateTime @default(now())
     updated_at      DateTime @updatedAt
 
-    vendorQuotes    VendorQuote[]
-    assignedJobs    ServiceRequest[] @relation("VendorAssignedJobs")
-    sharedRequests  VendorSharedRequest[]
-    ratings         VendorRating[]
-    rfqs            RFQ[]
-    materialAssignments MaterialRequirement[] @relation("MaterialVendorAssignment")
-    laborAssignments    LaborRequirement[]    @relation("LaborVendorAssignment")
+    vendorQuotes          VendorQuote[]
+    assignedJobs          ServiceRequest[] @relation("VendorAssignedJobs")
+    sharedRequests        VendorSharedRequest[]
+    ratings               VendorRating[]
+    rfqs                  RFQ[]
+    materialAssignments   MaterialRequirement[] @relation("MaterialVendorAssignment")
+    laborAssignments      LaborRequirement[]    @relation("LaborVendorAssignment")
+    requirementDispatches VendorRequirementDispatch[]
 
     @@index([category])
     @@index([vendorType])
@@ -454,6 +477,8 @@ model Vendor {
     @@index([specialization])
     @@index([status])
     @@index([documentsVerified])
+    @@index([empanelmentSource])
+    @@index([empanelmentStatus])
 }
 
 // Vendor Quotations - quotes submitted by vendors for customer requests
@@ -829,4 +854,42 @@ model CategoryApiMapping {
     @@unique([categorySlug, resourceKey])
     @@index([categorySlug])
     @@index([integrationId])
+}
+
+// ==========================================
+// Hindustan Projects Empanelment Requirement Dispatch
+// Admin assigns work/requirements from App Admin Panel to synced vendors
+// ==========================================
+model VendorRequirementDispatch {
+    id                    String          @id @default(uuid())
+    dispatchNumber        String          @unique // e.g. "REQ-DISP-2026-001"
+    vendorId              String
+    vendor                Vendor          @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+    serviceRequestId      String?
+    serviceRequest        ServiceRequest? @relation(fields: [serviceRequestId], references: [id], onDelete: SetNull)
+
+    title                 String
+    projectName           String?
+    category              String?
+    scopeOfWork           String
+    city                  String?
+    location              String?
+    budgetAmount          Float?
+    targetDate            DateTime?
+    priority              String          @default("NORMAL") // NORMAL, HIGH, URGENT
+    status                String          @default("ASSIGNED") // ASSIGNED, ACCEPTED, IN_PROGRESS, COMPLETED, CANCELLED
+    assignedBy            String?         @default("Super Admin")
+    notes                 String?
+
+    // Optional mirror back to Hipro-Web VendorWorkOrder
+    hiproWebWorkOrderNo   String?
+    hiproWebWorkOrderId   String?
+    syncedToHiproWeb      Boolean         @default(false)
+
+    createdAt             DateTime        @default(now())
+    updatedAt             DateTime        @updatedAt
+
+    @@index([vendorId])
+    @@index([serviceRequestId])
+    @@index([status])
 }

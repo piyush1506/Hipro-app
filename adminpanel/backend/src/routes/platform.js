@@ -13,7 +13,7 @@ const DEFAULT_CATEGORIES = [
     moduleType: 'service_booking',
     tagline: 'Reliable on-site construction, repair & maintenance',
     themeColor: '#1864E8',
-    iconUrl: 'https://cdn-icons-png.flaticon.com/512/1040/1040230.png',
+    iconUrl: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=600&q=80',
     badge: 'Verified Lead',
     displayOrder: 1,
     isActive: true
@@ -25,7 +25,7 @@ const DEFAULT_CATEGORIES = [
     moduleType: 'ecommerce',
     tagline: 'Farm-fresh organic fruits, vegetables & greens',
     themeColor: '#16A34A',
-    iconUrl: 'https://cdn-icons-png.flaticon.com/512/3724/3724720.png',
+    iconUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=80',
     badge: 'Express 15m Delivery',
     displayOrder: 2,
     isActive: true
@@ -37,7 +37,7 @@ const DEFAULT_CATEGORIES = [
     moduleType: 'ecommerce',
     tagline: 'Trending ethnic wear, daily style & lifestyle accessories',
     themeColor: '#DB2777',
-    iconUrl: 'https://cdn-icons-png.flaticon.com/512/3050/3050239.png',
+    iconUrl: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=600&q=80',
     badge: 'New Arrivals',
     displayOrder: 3,
     isActive: true
@@ -49,7 +49,7 @@ const DEFAULT_CATEGORIES = [
     moduleType: 'experience_booking',
     tagline: 'Exciting outdoor activities, local tours & attractions',
     themeColor: '#EA580C',
-    iconUrl: 'https://cdn-icons-png.flaticon.com/512/2991/2991201.png',
+    iconUrl: 'https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=600&q=80',
     badge: 'Weekend Special',
     displayOrder: 4,
     isActive: true

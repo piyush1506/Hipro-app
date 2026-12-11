@@ -2,17 +2,30 @@ import React, { useState } from 'react';
 import {
   Briefcase, Lock, Phone, ArrowRight,
   Eye, EyeOff, ShieldCheck, AlertCircle, CheckCircle2,
-  ChevronDown, UserPlus, Store, Building2, HardHat, Sparkles
+  ChevronDown, UserPlus, Store, Building2, HardHat, Sparkles,
+  Compass, Wrench, Layers
 } from 'lucide-react';
 import { clearLegacyRoleCache, clearStoredSession, getRoleDisplayName, getStaffRoleName } from './authUtils.js';
 
-const API_BASE = (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
-  ? ''
+const API_BASE = (typeof window !== 'undefined' && (
+  window.location.hostname === 'localhost' || 
+  window.location.hostname === '127.0.0.1' ||
+  window.location.hostname.startsWith('192.168.') ||
+  window.location.hostname.startsWith('10.') ||
+  window.location.hostname.endsWith('.local')
+))
+  ? (import.meta.env.VITE_API_BASE_URL || '')
   : (import.meta.env.VITE_API_BASE_URL || 'https://app.hindustanprojects.in');
 
 export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
-  // Category selection matching screenshot default
-  const [vendorCategory, setVendorCategory] = useState('Adventure');
+  // Two-level category selection:
+  // Level 1 (Root Category): 'Services' (Default) or 'Adventure'
+  const [rootCategory, setRootCategory] = useState('Services');
+  // Level 2 (Subcategory under Civil & Home Services): 'Services' (Contractor) | 'Labor' | 'Material'
+  const [serviceSubCategory, setServiceSubCategory] = useState('Services');
+
+  // Computed effective category sent to backend
+  const effectiveCategory = rootCategory === 'Adventure' ? 'Adventure' : serviceSubCategory;
 
   // Form states
   const [vendorContact, setVendorContact] = useState('');
@@ -54,36 +67,6 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
     setLoading(true);
 
     try {
-      // Staff login is explicit. It never falls back to another portal based on the email/phone shape.
-      if (vendorCategory === 'Staff') {
-        const sRes = await fetch(`${API_BASE}/api/v1/auth/staff/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: contact, password: passcode })
-        });
-        const sData = await sRes.json().catch(() => ({}));
-
-        if (sRes.ok && sData.success && sData.token) {
-          const userRole = getStaffRoleName(sData.staff);
-          if (!userRole) {
-            setError('Your account has no active production role assigned. Contact the Super Administrator.');
-            return;
-          }
-
-          clearStoredSession();
-          localStorage.setItem('hipro_auth_token', sData.token);
-          clearLegacyRoleCache();
-
-          const userRoleDisplay = getRoleDisplayName(sData.staff) || userRole;
-          setSuccessMsg(`Access verified for ${sData.staff?.name || 'Staff User'} (${userRoleDisplay}). Loading operations console...`);
-          setTimeout(() => handleLoginComplete(userRole, sData), 450);
-          return;
-        }
-
-        setError(sData.message || `Access Denied: Invalid staff credentials (HTTP ${sRes.status}).`);
-        return;
-      }
-
       // Vendor / Partner login only. No staff fallback is attempted from the partner portal.
       const res = await fetch(`${API_BASE}/api/v1/auth/vendor/login`, {
         method: 'POST',
@@ -92,7 +75,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
           phone: contact,
           email: contact,
           passcode: passcode,
-          category: vendorCategory
+          category: effectiveCategory
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -121,21 +104,19 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
     }
   };
 
-  // Button text matching the screenshot exactly
+  // Dynamic button text based on selected category & subcategory
   const getButtonLabel = () => {
-    switch (vendorCategory) {
-      case 'Adventure':
-        return 'Access Adventure Console →';
-      case 'Services':
-        return 'Access Contractor Console →';
+    if (rootCategory === 'Adventure') {
+      return 'Access Adventure Console →';
+    }
+    switch (serviceSubCategory) {
       case 'Material':
         return 'Access Supplier Console →';
       case 'Labor':
         return 'Access Labor Console →';
-      case 'Staff':
-        return 'Access Operations Console →';
+      case 'Services':
       default:
-        return 'Access Adventure Console →';
+        return 'Access Contractor Console →';
     }
   };
 
@@ -296,30 +277,30 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
             {/* Form */}
             <form onSubmit={handleUnifiedLogin} className="space-y-4">
               
-              {/* Field 1: Partner Category * */}
+              {/* Field 1: Partner Category * (Top Category Level) */}
               <div>
                 <label className="block text-[12px] font-semibold text-[#1F2937] mb-1.5">
                   Partner Category *
                 </label>
                 <div className="relative">
-                  {/* Store / Shop Icon */}
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                    <Store className="w-4 h-4" strokeWidth={1.8} />
+                    {rootCategory === 'Adventure' ? (
+                      <Compass className="w-4 h-4 text-[#0B63F6]" strokeWidth={1.8} />
+                    ) : (
+                      <Building2 className="w-4 h-4 text-[#0B63F6]" strokeWidth={1.8} />
+                    )}
                   </div>
 
                   <select
-                    value={vendorCategory}
+                    value={rootCategory}
                     onChange={(e) => {
-                      setVendorCategory(e.target.value);
+                      setRootCategory(e.target.value);
                       setError(null);
                     }}
                     className="w-full h-11 pl-10 pr-9 bg-white border border-[#E2E8F0] rounded-xl text-[12.5px] font-normal text-[#1E293B] appearance-none focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all cursor-pointer hover:border-slate-300 truncate"
                   >
-                    <option value="Adventure">Adventure & Tourism Operator (Bathe, Paragliding, ...</option>
-                    <option value="Services">Civil & Home Services Contractor (Civil, Waterproof, ...</option>
-                    <option value="Material">Material Supplier & Trader (Cement, Steel, Wood, ...</option>
-                    <option value="Labor">Labor Contractor & Manpower (Masons, Helpers, ...</option>
-                    <option value="Staff">Operations & Staff Role (Telecaller, Civil Engineer, Purchase, ...</option>
+                    <option value="Services">Civil & Home Services (Contractors, Materials & Labor)</option>
+                    <option value="Adventure">Adventure & Tourism Operator (Paragliding, Trekking, Safari...)</option>
                   </select>
 
                   <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
@@ -327,6 +308,46 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
                   </div>
                 </div>
               </div>
+
+              {/* Field 1.1: Service Subcategory (Shown when Civil & Home Services is selected) */}
+              {rootCategory === 'Services' && (
+                <div className="animate-in fade-in duration-200">
+                  <label className="block text-[12px] font-semibold text-[#1F2937] mb-1.5 flex items-center justify-between">
+                    <span>Work Role / Subcategory *</span>
+                    <span className="text-[10.5px] text-[#0B63F6] font-medium bg-[#0B63F6]/10 px-2 py-0.5 rounded-md">
+                      Subcategory
+                    </span>
+                  </label>
+                  <div className="relative">
+                    <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                      {serviceSubCategory === 'Labor' ? (
+                        <HardHat className="w-4 h-4 text-[#0B63F6]" strokeWidth={1.8} />
+                      ) : serviceSubCategory === 'Material' ? (
+                        <Store className="w-4 h-4 text-[#0B63F6]" strokeWidth={1.8} />
+                      ) : (
+                        <Wrench className="w-4 h-4 text-[#0B63F6]" strokeWidth={1.8} />
+                      )}
+                    </div>
+
+                    <select
+                      value={serviceSubCategory}
+                      onChange={(e) => {
+                        setServiceSubCategory(e.target.value);
+                        setError(null);
+                      }}
+                      className="w-full h-11 pl-10 pr-9 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-[12.5px] font-medium text-[#1E293B] appearance-none focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] focus:bg-white transition-all cursor-pointer hover:border-slate-400 truncate shadow-2xs"
+                    >
+                      <option value="Services">Civil & Home Services Contractor (Civil, Waterproof, Painting...)</option>
+                      <option value="Labor">Labor Contractor & Manpower (Masons, Helpers, Labor Force...)</option>
+                      <option value="Material">Material Supplier & Trader (Cement, Steel, Wood, Hardware...)</option>
+                    </select>
+
+                    <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                      <ChevronDown className="w-4 h-4" />
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Field 2: Registered Mobile Number or Email * */}
               <div>
@@ -395,21 +416,43 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
               </div>
 
               {/* Register Link */}
-              <div className="text-center pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (onSwitchToRegister) {
-                      onSwitchToRegister(vendorCategory);
-                    } else if (typeof window !== 'undefined') {
-                      window.location.hash = '#register';
-                    }
-                  }}
-                  className="text-[12.5px] text-[#0B63F6] hover:text-[#0954D8] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <UserPlus className="w-3.5 h-3.5" strokeWidth={2} />
-                  <span>New operator or contractor? Register here →</span>
-                </button>
+              <div className="text-center pt-0.5 space-y-2.5">
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onSwitchToRegister) {
+                        onSwitchToRegister(effectiveCategory);
+                      } else if (typeof window !== 'undefined') {
+                        window.location.hash = '#register';
+                      }
+                    }}
+                    className="text-[12.5px] text-[#0B63F6] hover:text-[#0954D8] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" strokeWidth={2} />
+                    <span>New operator or contractor? Register here →</span>
+                  </button>
+                </div>
+
+                {/* Direct Link to Dedicated Admin URL for Staff/Employees */}
+                <div className="pt-2 border-t border-slate-100">
+                  <p className="text-[11.5px] text-slate-400">
+                    Hipro Employee / Staff Role?{' '}
+                    <a
+                      href="/master-console"
+                      onClick={(e) => {
+                        if (typeof window !== 'undefined') {
+                          e.preventDefault();
+                          window.history.pushState(null, '', '/master-console');
+                          window.dispatchEvent(new PopStateEvent('popstate'));
+                        }
+                      }}
+                      className="text-[#0B63F6] hover:text-[#0954D8] font-semibold underline decoration-dotted underline-offset-2 transition-colors cursor-pointer"
+                    >
+                      Staff Admin Login →
+                    </a>
+                  </p>
+                </div>
               </div>
             </form>
           </div>

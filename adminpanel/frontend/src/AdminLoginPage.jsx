@@ -1,15 +1,28 @@
 import React, { useState } from 'react';
 import {
-  Briefcase, Lock, Mail, Eye, EyeOff,
-  AlertCircle, CheckCircle2
+  Briefcase, Lock, Mail, ArrowRight, Eye, EyeOff,
+  ShieldCheck, AlertCircle, CheckCircle2, ChevronDown, Store, UserPlus
 } from 'lucide-react';
-import { clearLegacyRoleCache, clearStoredSession, getRoleDisplayName, getStaffRoleName } from './authUtils.js';
+import {
+  clearLegacyRoleCache,
+  clearStoredSession,
+  getRoleDisplayName,
+  getStaffPermissions,
+  getStaffRoleName
+} from './authUtils.js';
 
-const API_BASE = (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
-  ? ''
+const API_BASE = (typeof window !== 'undefined' && (
+  window.location.hostname === 'localhost' || 
+  window.location.hostname === '127.0.0.1' ||
+  window.location.hostname.startsWith('192.168.') ||
+  window.location.hostname.startsWith('10.') ||
+  window.location.hostname.endsWith('.local')
+))
+  ? (import.meta.env.VITE_API_BASE_URL || '')
   : (import.meta.env.VITE_API_BASE_URL || 'https://app.hindustanprojects.in');
 
 export default function AdminLoginPage({ onLoginSuccess }) {
+  const [operatorCategory, setOperatorCategory] = useState('Staff');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -21,61 +34,106 @@ export default function AdminLoginPage({ onLoginSuccess }) {
   const handleAdminSubmit = async (e) => {
     if (e) e.preventDefault();
     setError(null);
-    setSuccessMsg(null);
 
     const email = adminEmail.trim();
     const password = adminPassword.trim();
 
     if (!email) {
-      setError('Please provide your registered staff email address.');
+      setError('Please provide your registered operator email or phone.');
       return;
     }
     if (!password) {
-      setError('Please enter your password.');
+      setError('Please enter your security passcode or password.');
       return;
     }
 
     setLoading(true);
 
     try {
-      // Only the production staff endpoint is allowed here. There are no cross-role fallbacks.
-      const res = await fetch(`${API_BASE}/api/v1/auth/staff/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
+      if (operatorCategory === 'Staff') {
+        const res = await fetch(`${API_BASE}/api/v1/auth/staff/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json().catch(() => ({}));
 
-      const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success && data.token) {
+          const userRole = getStaffRoleName(data.staff) || 'ADMIN';
+          if (!userRole) {
+            setError('Your account has no active role assigned. Contact the Super Administrator.');
+            return;
+          }
 
-      if (res.ok && data.success && data.token) {
-        const userRole = getStaffRoleName(data.staff);
-        if (!userRole) {
-          setError('Your account has no active production role assigned. Contact the Super Administrator.');
+          const userRoleDisplay = getRoleDisplayName(data.staff) || userRole;
+          const permissions = getStaffPermissions(data.staff);
+
+          clearStoredSession();
+          localStorage.setItem('hipro_auth_token', data.token);
+          localStorage.setItem('hipro_user_role', userRole);
+          localStorage.setItem('hipro_user_role_display', userRoleDisplay);
+          localStorage.setItem('hipro_user', JSON.stringify(data.staff));
+          localStorage.setItem('hipro_permissions', JSON.stringify(permissions));
+          clearLegacyRoleCache();
+
+          setSuccessMsg(`Access verified for ${data.staff?.name || 'Staff User'} (${userRoleDisplay}). Opening console...`);
+          setTimeout(() => {
+            if (onLoginSuccess) {
+              onLoginSuccess(userRole, data);
+            } else if (typeof window !== 'undefined') {
+              window.location.reload();
+            }
+          }, 450);
           return;
         }
 
+        setError(data.message || `Access Denied: Invalid staff credentials (HTTP ${res.status}).`);
+        return;
+      }
+
+      // Partner / Vendor Login
+      const vRes = await fetch(`${API_BASE}/api/v1/auth/vendor/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: email, email, passcode: password, category: operatorCategory }),
+      });
+      const vData = await vRes.json().catch(() => ({}));
+      if (vRes.ok && vData.success && vData.token) {
         clearStoredSession();
-        localStorage.setItem('hipro_auth_token', data.token);
+        localStorage.setItem('hipro_auth_token', vData.token);
+        localStorage.setItem('hipro_user_role', 'VENDOR');
+        localStorage.setItem('hipro_vendor', JSON.stringify(vData.vendor));
         clearLegacyRoleCache();
 
-        const userRoleDisplay = getRoleDisplayName(data.staff) || userRole;
-        setSuccessMsg(`Access verified for ${data.staff?.name || 'Staff User'} (${userRoleDisplay}). Opening console...`);
-
+        setSuccessMsg(`Welcome, ${vData.vendor?.businessName || vData.vendor?.name || 'Partner'}! Opening console...`);
         setTimeout(() => {
-          if (onLoginSuccess) {
-            onLoginSuccess(userRole, data);
-          } else if (typeof window !== 'undefined') {
-            window.location.reload();
-          }
+          if (onLoginSuccess) onLoginSuccess('VENDOR', vData);
+          else window.location.href = '/';
         }, 450);
-      } else {
-        setError(data.message || `Access Denied: Invalid staff credentials (HTTP ${res.status}).`);
+        return;
       }
+
+      setError(vData.message || `Access Denied: Invalid credentials (HTTP ${vRes.status}).`);
     } catch (err) {
-      console.error('Staff login network error:', err);
-      setError('Authentication server unreachable. Please verify the backend is running.');
+      console.error('Admin login network error:', err);
+      setError(`Authentication server unreachable (${err.message || 'connection failed'}). Please verify backend is running on port 5000.`);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const getButtonLabel = () => {
+    switch (operatorCategory) {
+      case 'Staff':
+        return 'Access Operations Console →';
+      case 'Adventure':
+        return 'Access Adventure Console →';
+      case 'Services':
+        return 'Access Contractor Console →';
+      case 'Material':
+        return 'Access Supplier Console →';
+      default:
+        return 'Access Operations Console →';
     }
   };
 
@@ -96,7 +154,7 @@ export default function AdminLoginPage({ onLoginSuccess }) {
           <div className="flex items-center">
             <span className="font-heading font-bold text-[20px] text-[#0F172A] tracking-tight">Hipro</span>
             <span className="text-slate-300 font-light text-base mx-3">|</span>
-            <span className="text-[14px] font-normal text-slate-500">Staff Access</span>
+            <span className="text-[14px] font-normal text-slate-500">Partner Access</span>
           </div>
         </div>
 
@@ -175,10 +233,10 @@ export default function AdminLoginPage({ onLoginSuccess }) {
           {/* Stronger Together Text - Left Aligned */}
           <div className="space-y-1.5 pl-2">
             <h2 className="font-heading font-bold text-[24px] text-[#0F172A] tracking-tight">
-              Secure Operations
+              Stronger Together
             </h2>
             <p className="text-[14px] text-slate-500 font-normal leading-relaxed">
-              Production role-based access<br />for Hipro staff.
+              Partner with Hipro for<br />better business growth.
             </p>
           </div>
         </div>
@@ -195,10 +253,10 @@ export default function AdminLoginPage({ onLoginSuccess }) {
             {/* Title & Subtitle */}
             <div className="text-center mb-6">
               <h1 className="font-heading font-bold text-[23px] text-[#0F172A] tracking-tight">
-                Staff & Operator Login
+                Operations & Admin Login
               </h1>
               <p className="text-[12.5px] text-slate-500 font-normal mt-1 leading-normal">
-                Sign in with your production role credentials to access the operations console.
+                Sign in with your staff, engineer or administrator credentials.
               </p>
             </div>
 
@@ -220,30 +278,41 @@ export default function AdminLoginPage({ onLoginSuccess }) {
             {/* Form */}
             <form onSubmit={handleAdminSubmit} className="space-y-4">
               
-              {/* Field 1: Registered Staff Email */}
+              {/* Staff / Operations Console Indicator */}
+              <div className="bg-[#EBF3FE]/70 border border-[#BFDBFE] rounded-xl p-3 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-[#0B63F6] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <ShieldCheck className="w-5 h-5" strokeWidth={2} />
+                </div>
+                <div>
+                  <div className="text-[12.5px] font-semibold text-[#0F172A]">Hipro Internal Operations Desk</div>
+                  <div className="text-[11px] text-slate-500 font-normal">Super Admin, Engineers, Telecallers & Accounts</div>
+                </div>
+              </div>
+
+              {/* Field 2: Registered Mobile Number or Email * */}
               <div>
                 <label className="block text-[12px] font-semibold text-[#1F2937] mb-1.5">
-                  Registered Email Address *
+                  Registered Mobile Number or Email *
                 </label>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                     <Mail className="w-4 h-4" strokeWidth={1.8} />
                   </div>
                   <input
-                    type="email"
+                    type="text"
                     required
                     value={adminEmail}
                     onChange={(e) => setAdminEmail(e.target.value)}
-                    placeholder="name@hipro.in"
+                    placeholder="Enter mobile number or email"
                     className="w-full h-11 pl-10 pr-4 bg-white border border-[#E2E8F0] rounded-xl text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
                   />
                 </div>
               </div>
 
-              {/* Field 2: Password */}
+              {/* Field 3: Security PIN / Passcode */}
               <div>
                 <label className="block text-[12px] font-semibold text-[#1F2937] mb-1.5">
-                  Password *
+                  Security PIN / Passcode
                 </label>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
@@ -251,10 +320,9 @@ export default function AdminLoginPage({ onLoginSuccess }) {
                   </div>
                   <input
                     type={showPassword ? 'text' : 'password'}
-                    required
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
-                    placeholder="Enter your password"
+                    placeholder="Enter 4–6 digits"
                     className="w-full h-11 pl-10 pr-10 bg-white border border-[#E2E8F0] rounded-xl text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
                   />
                   <button
@@ -276,9 +344,27 @@ export default function AdminLoginPage({ onLoginSuccess }) {
                 {loading ? (
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
                 ) : (
-                  <span>Access Operations Console →</span>
+                  <span>{getButtonLabel()}</span>
                 )}
               </button>
+
+              {/* OR Divider */}
+              <div className="relative my-4 flex items-center justify-center before:content-[''] before:flex-1 before:border-t before:border-slate-100 after:content-[''] after:flex-1 after:border-t after:border-slate-100">
+                <span className="px-3 text-[11px] font-medium text-slate-400 uppercase tracking-wider">
+                  OR
+                </span>
+              </div>
+
+              {/* Register Link */}
+              <div className="text-center pt-0.5">
+                <a
+                  href="/#register"
+                  className="text-[12.5px] text-[#0B63F6] hover:text-[#0954D8] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <UserPlus className="w-3.5 h-3.5" strokeWidth={2} />
+                  <span>New operator or contractor? Register here →</span>
+                </a>
+              </div>
             </form>
           </div>
         </div>
@@ -294,7 +380,7 @@ export default function AdminLoginPage({ onLoginSuccess }) {
           <span>TLS 1.3 / Secure Connection</span>
         </div>
         <span className="text-slate-300 font-light">|</span>
-        <span className="font-normal text-slate-500">Hipro Staff Portal</span>
+        <span className="font-normal text-slate-500">Hipro Partner Portal</span>
       </footer>
     </div>
   );

@@ -11,14 +11,19 @@ import {
   ExternalLink, Link2, Eye, EyeOff, Upload, Tag, Percent, Ticket,
   MessageCircle, CheckCheck, TrendingUp, HardHat, CheckCircle, ChevronDown, ChevronLeft, ChevronRight,
   Filter, UserCheck, AlertTriangle, ArrowUpRight, Award, Shield, UserPlus, ShoppingCart, Compass,
-  Edit, Edit2, Edit3, LogOut, Video, Play, Building2, Palette, FolderKanban, Package
+  Edit, Edit2, Edit3, LogOut, Video, Play, Building2, Palette, FolderKanban, Package, CreditCard, Store, Globe
 } from 'lucide-react';
+import { AskQuotationModal, HiproWebSyncModal } from './components/sections/HiproWebSyncModals.jsx';
 import LeadsPipelineView from './components/pipeline/LeadsPipelineView.jsx';
 import RequirementBuilderView from './components/pipeline/RequirementBuilderView.jsx';
 import ProcurementRFQView from './components/pipeline/ProcurementRFQView.jsx';
 import ProjectsExecutionView from './components/pipeline/ProjectsExecutionView.jsx';
 import StaffRoleManagerView from './components/pipeline/StaffRoleManagerView.jsx';
-import ApiIntegrationsView from './components/ApiIntegrationsView.jsx';
+import {
+  TelecallerDashboard,
+  CivilEngineerDashboard,
+  PurchasePersonDashboard
+} from './components/dashboards/RoleSpecificDashboards.jsx';
 import {
   clearLegacyRoleCache,
   clearStoredSession,
@@ -28,6 +33,85 @@ import {
   normalizeRoleName
 } from './authUtils.js';
 
+const ROLE_PANEL_CONFIGS = {
+  SUPER_ADMIN: {
+    key: 'SUPER_ADMIN',
+    portalName: 'Operations Command Center',
+    portalSubtitle: 'Full Technical & Operations Control',
+    deskName: 'Super Admin Command',
+    sidebarTitle: 'HIPRO',
+    sidebarSubtitle: 'Operations Command',
+    accentColor: 'slate',
+    badgeClass: 'bg-slate-900 text-white',
+    iconBgClass: 'bg-slate-900 text-white',
+    tagline: 'Master Administration & Cross-City Routing',
+    welcomeTitle: 'Hipro Operations Command Center',
+    welcomeDesc: 'Full master clearance: lead routing, BOQ creation, procurement RFQs, vendor assignments, and RBAC control.',
+    indicatorBg: 'bg-emerald-500',
+    indicatorText: 'Master Active',
+    navAccent: 'text-primary-600',
+    sectionTitle: 'OPERATIONS & PIPELINE',
+    overviewLabel: 'Overview'
+  },
+  TELECALLER: {
+    key: 'TELECALLER',
+    portalName: 'Telecaller Lead Desk',
+    portalSubtitle: 'Inbound Verification & Lead Qualification',
+    deskName: 'Telecaller Qualification Desk',
+    sidebarTitle: 'HIPRO',
+    sidebarSubtitle: 'Telecaller Desk',
+    accentColor: 'blue',
+    badgeClass: 'bg-blue-600 text-white',
+    iconBgClass: 'bg-blue-600 text-white shadow-blue-500/20 shadow-md',
+    tagline: 'Customer Verification & Qualification',
+    welcomeTitle: 'Telecaller Lead Qualification & Triage Desk',
+    welcomeDesc: 'Call new inquiries, follow up on cart explorations, verify customer requirements, and hand off qualified leads to Civil Engineers.',
+    indicatorBg: 'bg-blue-500',
+    indicatorText: 'Calls Active',
+    navAccent: 'text-blue-600',
+    sectionTitle: 'TELECALLER PIPELINE',
+    overviewLabel: 'Telecaller Dashboard'
+  },
+  CIVIL_ENGINEER: {
+    key: 'CIVIL_ENGINEER',
+    portalName: 'Engineering Field Console',
+    portalSubtitle: 'Site Inspection & Scope Analysis',
+    deskName: 'Civil Engineering Console',
+    sidebarTitle: 'HIPRO',
+    sidebarSubtitle: 'Engineering Console',
+    accentColor: 'emerald',
+    badgeClass: 'bg-emerald-700 text-white',
+    iconBgClass: 'bg-emerald-600 text-white shadow-emerald-500/20 shadow-md',
+    tagline: 'Site Inspection & Scope Analysis',
+    welcomeTitle: 'Civil Site Engineering & Inspection Console',
+    welcomeDesc: 'Manage site visit schedules, record structural damage, prepare Material & Labor Requirement Lists, and oversee site construction.',
+    indicatorBg: 'bg-emerald-500',
+    indicatorText: 'Field Active',
+    navAccent: 'text-emerald-600',
+    sectionTitle: 'CIVIL ENGINEERING DESK',
+    overviewLabel: 'Engineering Console'
+  },
+  PURCHASE_PERSON: {
+    key: 'PURCHASE_PERSON',
+    portalName: 'Procurement & Supply Desk',
+    portalSubtitle: 'Material & Labor Vendor Quotation Sourcing',
+    deskName: 'Procurement Sourcing Desk',
+    sidebarTitle: 'HIPRO',
+    sidebarSubtitle: 'Procurement Desk',
+    accentColor: 'amber',
+    badgeClass: 'bg-amber-600 text-white',
+    iconBgClass: 'bg-amber-600 text-white shadow-amber-500/20 shadow-md',
+    tagline: 'Vendor Quotations & RFQ Bidding',
+    welcomeTitle: 'Material & Labor Procurement Desk',
+    welcomeDesc: 'Review engineering requirements, dispatch categorized RFQs to specialized suppliers (timber, steel, cement, masonry), compare quotes, and award winning contracts.',
+    indicatorBg: 'bg-amber-500',
+    indicatorText: 'Bidding Active',
+    navAccent: 'text-amber-600',
+    sectionTitle: 'PROCUREMENT & SOURCING',
+    overviewLabel: 'Procurement Desk'
+  }
+};
+
 const API_BASE = (typeof window !== 'undefined' && (
   window.location.hostname === 'localhost' || 
   window.location.hostname === '127.0.0.1' ||
@@ -35,7 +119,7 @@ const API_BASE = (typeof window !== 'undefined' && (
   window.location.hostname.startsWith('10.') ||
   window.location.hostname.endsWith('.local')
 ))
-  ? (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000')
+  ? (import.meta.env.VITE_API_BASE_URL || '')
   : (import.meta.env.VITE_API_BASE_URL || 'https://app.hindustanprojects.in');
 
 const INITIAL_TAB_PRIORITY = [
@@ -56,8 +140,7 @@ const INITIAL_TAB_PRIORITY = [
   'slides',
   'offers',
   'diagnostics',
-  'staff-roles',
-  'api-integrations'
+  'staff-roles'
 ];
 
 function hasRoleAccess(roleValue, permissionsValue, tabKey) {
@@ -86,7 +169,7 @@ function hasRoleAccess(roleValue, permissionsValue, tabKey) {
 
   switch (tabKey) {
     case 'overview':
-      return hasPerm('overview.view') || hasPerm('reports.view');
+      return true; // All staff roles have access to their dedicated desk overview!
     case 'leads':
       return hasPerm('leads.view') || hasPrefix('leads.');
     case 'builder':
@@ -136,7 +219,13 @@ function hasRoleAccess(roleValue, permissionsValue, tabKey) {
 
 function findInitialTab(roleValue, permissionsValue) {
   const role = normalizeRoleName(roleValue);
-  if ((role === 'SUPER_ADMIN' || role === 'ADMIN') && hasRoleAccess(role, permissionsValue, 'overview')) {
+  if (
+    role === 'SUPER_ADMIN' ||
+    role === 'ADMIN' ||
+    role === 'TELECALLER' ||
+    role === 'CIVIL_ENGINEER' ||
+    role === 'PURCHASE_PERSON'
+  ) {
     return 'overview';
   }
 
@@ -149,6 +238,13 @@ function findInitialTab(roleValue, permissionsValue) {
 
 export default function AdminApp({ currentUserRole: propUserRole, initialPermissions, initialStaff, onSwitchToCustomerApp, onLogout, onSwitchToVendor }) {
   const [currentUserRole, setCurrentUserRole] = useState(() => normalizeRoleName(propUserRole));
+
+  const [availableRoles, setAvailableRoles] = useState([
+    { id: 'role_sa', name: 'SUPER_ADMIN', displayName: 'Super Administrator' },
+    { id: 'role_tc', name: 'TELECALLER', displayName: 'Telecaller & Lead Qualification' },
+    { id: 'role_ce', name: 'CIVIL_ENGINEER', displayName: 'Civil Engineer / Field Specialist' },
+    { id: 'role_pp', name: 'PURCHASE_PERSON', displayName: 'Purchase & Procurement Manager' }
+  ]);
 
   const [userPermissions, setUserPermissions] = useState(() => {
     return Array.isArray(initialPermissions) ? initialPermissions : [];
@@ -247,7 +343,7 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
     let hasGranularAccess = false;
     switch (tabKey) {
       case 'overview':
-        hasGranularAccess = hasPerm('overview.view') || hasPerm('reports.view');
+        hasGranularAccess = true; // Every role has its own dedicated desk dashboard
         break;
       case 'leads':
         hasGranularAccess = hasPerm('leads.view') || hasPrefix('leads.');
@@ -292,6 +388,9 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
       case 'users':
         hasGranularAccess = hasPerm('users.view');
         break;
+      case 'store-settings':
+        hasGranularAccess = hasPerm('services.view') || hasPerm('services.edit') || hasPerm('slides.view') || hasPerm('offers.view') || hasPerm('adventure.view');
+        break;
       case 'services':
         hasGranularAccess = hasPerm('services.view') || hasPerm('services.edit');
         break;
@@ -317,13 +416,13 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
     // 4. Fallback defaults for legacy predefined roles if specific permissions array is empty
     if (perms.length === 0 || perms.every(p => p === '')) {
       if (role === 'TELECALLER') {
-        return ['leads', 'customer-activity', 'chat', 'users'].includes(tabKey);
+        return ['overview', 'leads', 'customer-activity', 'chat', 'users'].includes(tabKey);
       }
       if (role === 'CIVIL_ENGINEER') {
-        return ['leads', 'builder', 'procurement', 'projects', 'vendors', 'quotations'].includes(tabKey);
+        return ['overview', 'leads', 'builder', 'procurement', 'projects', 'vendors', 'quotations'].includes(tabKey);
       }
       if (role === 'PURCHASE_PERSON') {
-        return ['procurement', 'vendors', 'quotations', 'overview'].includes(tabKey);
+        return ['overview', 'procurement', 'vendors', 'quotations'].includes(tabKey);
       }
     }
 
@@ -348,13 +447,13 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
       'chat',
       'users',
       'overview',
+      'store-settings',
       'services',
       'adventure',
       'slides',
       'offers',
       'diagnostics',
-      'staff-roles',
-      'api-integrations'
+      'staff-roles'
     ];
 
     for (const tab of candidateTabs) {
@@ -364,6 +463,15 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
   };
 
   const [activeTab, setActiveTab] = useState(getInitialTab);
+  const [storeSettingsSubTab, setStoreSettingsSubTab] = useState('services');
+
+  // Keep storeSettingsSubTab synchronized whenever activeTab changes to one of the store tabs
+  useEffect(() => {
+    if (activeTab === 'services') setStoreSettingsSubTab('services');
+    else if (activeTab === 'slides') setStoreSettingsSubTab('slides');
+    else if (activeTab === 'offers') setStoreSettingsSubTab('offers');
+    else if (activeTab === 'adventure') setStoreSettingsSubTab('adventure');
+  }, [activeTab]);
   const [stats, setStats] = useState(null);
   const [requests, setRequests] = useState([]);
   const [quotations, setQuotations] = useState([]);
@@ -482,6 +590,10 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
   const [vendors, setVendors] = useState([]);
   const [vendorModalOpen, setVendorModalOpen] = useState(false);
   const [editingVendor, setEditingVendor] = useState(null);
+  const [hiproSyncModalOpen, setHiproSyncModalOpen] = useState(false);
+  const [askQuotationTarget, setAskQuotationTarget] = useState(null);
+  const [requirementDispatches, setRequirementDispatches] = useState([]);
+  const [showRequirementsTab, setShowRequirementsTab] = useState(false);
   const [vendorCategoryFilter, setVendorCategoryFilter] = useState('ALL');
   const [vendorCityFilter, setVendorCityFilter] = useState('ALL');
   const [categoryPills, setCategoryPills] = useState([]);
@@ -562,6 +674,39 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
       showToastMsg('Network error updating KYC status', 'error');
     } finally {
       setIsVerifyingKYC(false);
+    }
+  };
+
+  const [adminVerifyingGst, setAdminVerifyingGst] = useState(false);
+  const [vendorGstVerification, setVendorGstVerification] = useState({});
+
+  const handleAdminVerifyVendorGST = async (vendorId, gstin) => {
+    if (!gstin) {
+      showToastMsg('Vendor has not provided a GSTIN number.', 'error');
+      return;
+    }
+    setAdminVerifyingGst(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/gst/vendor/${vendorId}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gstin })
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.gstinDetails) {
+        showToastMsg(`GSTIN Verified: ${data.gstinDetails.tradeName || data.gstinDetails.legalName} (${data.gstinDetails.status})`, 'success');
+        setVendorGstVerification(prev => ({ ...prev, [vendorId]: data.gstinDetails }));
+        if (data.vendor) {
+          setSelectedVendorDetail(prev => prev ? { ...prev, ...data.vendor } : prev);
+          setVendors(prev => prev.map(v => v.id === vendorId ? { ...v, ...data.vendor } : v));
+        }
+      } else {
+        showToastMsg(data.message || 'GSTIN verification failed with NIC portal.', 'error');
+      }
+    } catch (e) {
+      showToastMsg('Network error verifying GSTIN with server.', 'error');
+    } finally {
+      setAdminVerifyingGst(false);
     }
   };
 
@@ -1012,8 +1157,51 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
     setAssignedVendor(null);
     setActiveTab('vendors');
     setShowVendorPanel(false);
+    setShowRequirementsTab(false);
     setSidebarOpen(false);
   };
+
+  const fetchRequirementDispatches = async () => {
+    try {
+      const token = localStorage.getItem('hipro_auth_token');
+      const res = await fetch('/api/v1/empanelment/requirements', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.dispatches)) {
+        setRequirementDispatches(data.dispatches);
+      }
+    } catch (_) {}
+  };
+
+  const handleUpdateDispatchStatus = async (dispatchId, status) => {
+    try {
+      const token = localStorage.getItem('hipro_auth_token');
+      const res = await fetch(`/api/v1/empanelment/requirements/${dispatchId}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ status }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setRequirementDispatches((prev) => prev.map((d) => (d.id === dispatchId ? { ...d, status: data.dispatch.status } : d)));
+        showToastMsg(`Requirement marked ${status}`, 'success');
+      } else {
+        showToastMsg(data.error || 'Failed to update status', 'error');
+      }
+    } catch {
+      showToastMsg('Network error updating status', 'error');
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'vendors') {
+      fetchRequirementDispatches();
+    }
+  }, [activeTab]);
 
   // Collect a quotation from a vendor for the current request
   const handleSubmitVendorQuote = async (vendorId, quotePrice, notes, timeline) => {
@@ -1301,7 +1489,8 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
   const [newFieldOptions, setNewFieldOptions] = useState('');
   const [newFieldRequired, setNewFieldRequired] = useState(true);
 
-  // Quotation Builder State
+  // Quotation & Requisition Builder State
+  const [builderMode, setBuilderMode] = useState('requisition');
   const [builderRequestId, setBuilderRequestId] = useState('');
   const [builderEstimator, setBuilderEstimator] = useState('Hipro Technical Admin Desk');
   const [builderTimeline, setBuilderTimeline] = useState('1-2 Working Days');
@@ -1362,9 +1551,8 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
     // Get auth token for socket authentication
     const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
 
-    // Connect to Socket.io server with authentication
-    const socketBase = import.meta.env.VITE_SOCKET_URL || 
-      (API_BASE ? API_BASE : (typeof window !== 'undefined' && window.location.hostname === 'localhost' ? 'http://localhost:5000' : ''));
+    // Connect to Socket.io server with authentication (relative origin uses Vite proxy on both Desktop and Mobile)
+    const socketBase = import.meta.env.VITE_SOCKET_URL || '';
     const socket = io(socketBase, {
       transports: ['websocket', 'polling'],
       auth: { token }
@@ -3637,6 +3825,7 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
   };
 
   const selectedBuilderReq = requests.find(r => r.id === builderRequestId);
+  const currentPanel = ROLE_PANEL_CONFIGS[currentUserRole] || ROLE_PANEL_CONFIGS.SUPER_ADMIN;
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900 font-sans text-[14px] font-[500] antialiased tracking-[-0.01em]">
@@ -3645,31 +3834,99 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
       <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200/90 flex flex-col transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 shadow-xs`}>
         <div className="h-16 px-5 flex items-center justify-between border-b border-slate-100 bg-white">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
-              <ShieldCheck className="w-5 h-5 text-primary-400" />
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-white shadow-sm ${currentPanel.iconBgClass}`}>
+              {currentUserRole === 'TELECALLER' ? (
+                <PhoneCall className="w-5 h-5 text-white" />
+              ) : currentUserRole === 'CIVIL_ENGINEER' ? (
+                <HardHat className="w-5 h-5 text-white" />
+              ) : currentUserRole === 'PURCHASE_PERSON' ? (
+                <Package className="w-5 h-5 text-white" />
+              ) : (
+                <ShieldCheck className="w-5 h-5 text-primary-400" />
+              )}
             </div>
             <div>
               <div className="font-heading font-bold text-base tracking-tight text-slate-900 leading-none">HIPRO</div>
-              <div className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase mt-0.5">Technical Portal</div>
+              <div className={`text-[10px] font-bold tracking-wider uppercase mt-0.5 ${
+                currentUserRole === 'TELECALLER' ? 'text-blue-600' :
+                currentUserRole === 'CIVIL_ENGINEER' ? 'text-emerald-700' :
+                currentUserRole === 'PURCHASE_PERSON' ? 'text-amber-700' :
+                'text-slate-400'
+              }`}>
+                {currentPanel.sidebarSubtitle}
+              </div>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-success-50 border border-success-200 text-success-700 text-[11px] font-medium">
-            <span className="w-1.5 h-1.5 rounded-full bg-success-500 animate-pulse"></span>
-            <span>Live</span>
+          <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-bold ${
+            currentUserRole === 'TELECALLER' ? 'bg-blue-50 border-blue-200 text-blue-700' :
+            currentUserRole === 'CIVIL_ENGINEER' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' :
+            currentUserRole === 'PURCHASE_PERSON' ? 'bg-amber-50 border-amber-200 text-amber-800' :
+            'bg-success-50 border-success-200 text-success-700'
+          }`}>
+            <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${
+              currentUserRole === 'TELECALLER' ? 'bg-blue-500' :
+              currentUserRole === 'CIVIL_ENGINEER' ? 'bg-emerald-500' :
+              currentUserRole === 'PURCHASE_PERSON' ? 'bg-amber-500' :
+              'bg-success-500'
+            }`}></span>
+            <span>{currentPanel.indicatorText || 'Live'}</span>
           </div>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto text-xs">
           {/* Section 1: OPERATIONS & PIPELINE */}
           <div className="space-y-1">
-            <div className="px-3 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-              {roleDisplayName || (
-               currentUserRole === 'TELECALLER' ? 'Telecaller Desk' :
-               currentUserRole === 'CIVIL_ENGINEER' ? 'Civil Engineering Desk' :
-               currentUserRole === 'PURCHASE_PERSON' ? 'Procurement Desk' :
-               currentUserRole === 'SUPER_ADMIN' ? 'Operations & Pipeline' : `${currentUserRole} Panel`
-              )}
+            <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider flex items-center justify-between">
+              <span className={
+                currentUserRole === 'TELECALLER' ? 'text-blue-700 font-extrabold' :
+                currentUserRole === 'CIVIL_ENGINEER' ? 'text-emerald-800 font-extrabold' :
+                currentUserRole === 'PURCHASE_PERSON' ? 'text-amber-800 font-extrabold' :
+                'text-slate-400 font-bold'
+              }>
+                {currentPanel.sectionTitle}
+              </span>
+              <span className={`text-[9px] px-1.5 py-0.2 rounded font-bold uppercase ${
+                currentUserRole === 'TELECALLER' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
+                currentUserRole === 'CIVIL_ENGINEER' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' :
+                currentUserRole === 'PURCHASE_PERSON' ? 'bg-amber-50 text-amber-800 border border-amber-200' :
+                'bg-slate-100 text-slate-600'
+              }`}>
+                {currentUserRole === 'SUPER_ADMIN' ? 'Full Access' : 'Role Panel'}
+              </span>
             </div>
+
+            {/* 0. ROLE DESK DASHBOARD / OVERVIEW */}
+            {canAccess('overview') && (
+              <button
+                onClick={() => { setActiveTab('overview'); setSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
+                  activeTab === 'overview'
+                    ? currentUserRole === 'TELECALLER' ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                    : currentUserRole === 'CIVIL_ENGINEER' ? 'bg-emerald-700 text-white font-semibold shadow-xs'
+                    : currentUserRole === 'PURCHASE_PERSON' ? 'bg-amber-600 text-white font-semibold shadow-xs'
+                    : 'bg-slate-900 text-white font-semibold shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  {currentUserRole === 'TELECALLER' ? (
+                    <PhoneCall className={`w-4 h-4 ${activeTab === 'overview' ? 'text-white' : 'text-blue-600'}`} />
+                  ) : currentUserRole === 'CIVIL_ENGINEER' ? (
+                    <HardHat className={`w-4 h-4 ${activeTab === 'overview' ? 'text-white' : 'text-emerald-600'}`} />
+                  ) : currentUserRole === 'PURCHASE_PERSON' ? (
+                    <Package className={`w-4 h-4 ${activeTab === 'overview' ? 'text-white' : 'text-amber-600'}`} />
+                  ) : (
+                    <LayoutDashboard className={`w-4 h-4 ${activeTab === 'overview' ? 'text-primary-400' : 'text-slate-500'}`} />
+                  )}
+                  <span>{currentPanel.overviewLabel}</span>
+                </div>
+                <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${
+                  activeTab === 'overview' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                }`}>
+                  Desk
+                </span>
+              </button>
+            )}
             
             {/* 1. LEADS PIPELINE (Telecaller, Civil Engineer, Super Admin) */}
             {canAccess('leads') && (
@@ -3734,22 +3991,6 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                 }`}>
                   Build
                 </span>
-              </button>
-            )}
-
-            {canAccess('overview') && (
-              <button
-                onClick={() => { setActiveTab('overview'); setSidebarOpen(false); }}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
-                  activeTab === 'overview'
-                    ? 'bg-slate-900 text-white font-semibold shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <LayoutDashboard className={`w-4 h-4 ${activeTab === 'overview' ? 'text-primary-400' : 'text-slate-500'}`} />
-                  <span>Overview</span>
-                </div>
               </button>
             )}
 
@@ -3868,7 +4109,7 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
 
             {canAccess('builder') && (
               <button
-                onClick={() => { setActiveTab('builder'); setSidebarOpen(false); }}
+                onClick={() => { setActiveTab('builder'); setBuilderMode('requisition'); setSidebarOpen(false); }}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
                   activeTab === 'builder'
                     ? 'bg-slate-900 text-white font-semibold shadow-xs'
@@ -3876,11 +4117,11 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <Calculator className={`w-4 h-4 ${activeTab === 'builder' ? 'text-primary-400' : 'text-slate-500'}`} />
-                  <span>BOQ Generator</span>
+                  <HardHat className={`w-4 h-4 ${activeTab === 'builder' ? 'text-emerald-400' : 'text-slate-500'}`} />
+                  <span>{currentUserRole === 'CIVIL_ENGINEER' ? 'Site Requirement Indent' : 'Requirement Indents'}</span>
                 </div>
-                <span className="text-[9px] font-bold text-success-600 bg-success-50 px-1.5 py-0.5 rounded-md border border-success-200">
-                  Auto
+                <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md border border-emerald-200">
+                  Indent
                 </span>
               </button>
             )}
@@ -3934,87 +4175,126 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
             )}
           </div>
 
-          {/* Section 3: CATALOG & MARKETING */}
+          {/* Section 3: STORE & CATALOG SETTINGS */}
           <div className="space-y-1">
-            <div className="px-3 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Catalog & Marketing</div>
+            <div className="px-3 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Store & Catalog</div>
             
-            {canAccess('services') && (
-              <button
-                onClick={() => { setActiveTab('services'); setSidebarOpen(false); }}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
-                  activeTab === 'services'
-                    ? 'bg-slate-900 text-white font-semibold shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Wrench className={`w-4 h-4 ${activeTab === 'services' ? 'text-primary-400' : 'text-slate-500'}`} />
-                  <span>Services Catalog</span>
-                </div>
-              </button>
-            )}
+            {(canAccess('services') || canAccess('slides') || canAccess('offers') || canAccess('adventure') || canAccess('store-settings')) && (
+              <div className="space-y-1">
+                {/* Main Store Settings Button */}
+                <button
+                  onClick={() => {
+                    setActiveTab('store-settings');
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
+                    ['store-settings', 'services', 'slides', 'offers', 'adventure'].includes(activeTab)
+                      ? 'bg-slate-900 text-white font-semibold shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Store className={`w-4 h-4 ${['store-settings', 'services', 'slides', 'offers', 'adventure'].includes(activeTab) ? 'text-primary-400' : 'text-slate-500'}`} />
+                    <span>Store Settings</span>
+                  </div>
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                    ['store-settings', 'services', 'slides', 'offers', 'adventure'].includes(activeTab)
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}>
+                    {services.length + slides.length + offers.length}
+                  </span>
+                </button>
 
-            {canAccess('adventure') && (
-              <button
-                onClick={() => { setActiveTab('adventure'); setSidebarOpen(false); }}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
-                  activeTab === 'adventure'
-                    ? 'bg-slate-900 text-white font-semibold shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Compass className={`w-4 h-4 ${activeTab === 'adventure' ? 'text-danger-400' : 'text-danger-600'}`} />
-                  <span>Adventure & Sports</span>
-                </div>
-                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                  activeTab === 'adventure' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                }`}>
-                  {entExperiences.length}
-                </span>
-              </button>
-            )}
+                {/* Sub-items directly visible when in Store Settings for easy sorting & quick jump */}
+                {['store-settings', 'services', 'slides', 'offers', 'adventure'].includes(activeTab) && (
+                  <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-slate-200 ml-4 animate-in fade-in duration-200">
+                    {canAccess('services') && (
+                      <button
+                        onClick={() => {
+                          setActiveTab('store-settings');
+                          setStoreSettingsSubTab('services');
+                          setSidebarOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] transition-all ${
+                          storeSettingsSubTab === 'services'
+                            ? 'bg-primary-50 text-primary-700 font-bold border border-primary-200 shadow-2xs'
+                            : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/70'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Wrench className="w-3.5 h-3.5" />
+                          <span>Services & Sub-Services</span>
+                        </span>
+                        <span className="text-[10px] font-mono font-semibold text-slate-500">{services.length}</span>
+                      </button>
+                    )}
 
-            {canAccess('slides') && (
-              <button
-                onClick={() => { setActiveTab('slides'); setSidebarOpen(false); }}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
-                  activeTab === 'slides'
-                    ? 'bg-slate-900 text-white font-semibold shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Sparkles className={`w-4 h-4 ${activeTab === 'slides' ? 'text-warning-400' : 'text-primary-600'}`} />
-                  <span>Slides & Banners</span>
-                </div>
-                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                  activeTab === 'slides' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                }`}>
-                  {slides.length}
-                </span>
-              </button>
-            )}
+                    {canAccess('slides') && (
+                      <button
+                        onClick={() => {
+                          setActiveTab('store-settings');
+                          setStoreSettingsSubTab('slides');
+                          setSidebarOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] transition-all ${
+                          storeSettingsSubTab === 'slides'
+                            ? 'bg-primary-50 text-primary-700 font-bold border border-primary-200 shadow-2xs'
+                            : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/70'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Slides & Banners</span>
+                        </span>
+                        <span className="text-[10px] font-mono font-semibold text-slate-500">{slides.length}</span>
+                      </button>
+                    )}
 
-            {canAccess('offers') && (
-              <button
-                onClick={() => { setActiveTab('offers'); setSidebarOpen(false); }}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
-                  activeTab === 'offers'
-                    ? 'bg-slate-900 text-white font-semibold shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Tag className={`w-4 h-4 ${activeTab === 'offers' ? 'text-accent-400' : 'text-accent-600'}`} />
-                  <span>Offers & Coupons</span>
-                </div>
-                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                  activeTab === 'offers' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                }`}>
-                  {offers.length}
-                </span>
-              </button>
+                    {canAccess('offers') && (
+                      <button
+                        onClick={() => {
+                          setActiveTab('store-settings');
+                          setStoreSettingsSubTab('offers');
+                          setSidebarOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] transition-all ${
+                          storeSettingsSubTab === 'offers'
+                            ? 'bg-primary-50 text-primary-700 font-bold border border-primary-200 shadow-2xs'
+                            : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/70'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Tag className="w-3.5 h-3.5" />
+                          <span>Offers & Coupons</span>
+                        </span>
+                        <span className="text-[10px] font-mono font-semibold text-slate-500">{offers.length}</span>
+                      </button>
+                    )}
+
+                    {canAccess('adventure') && (
+                      <button
+                        onClick={() => {
+                          setActiveTab('store-settings');
+                          setStoreSettingsSubTab('adventure');
+                          setSidebarOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] transition-all ${
+                          storeSettingsSubTab === 'adventure'
+                            ? 'bg-primary-50 text-primary-700 font-bold border border-primary-200 shadow-2xs'
+                            : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/70'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Compass className="w-3.5 h-3.5" />
+                          <span>Adventure & Sports</span>
+                        </span>
+                        <span className="text-[10px] font-mono font-semibold text-slate-500">{entExperiences.length}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
@@ -4056,23 +4336,6 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                 </span>
               </button>
             )}
-
-            <button
-              onClick={() => { setActiveTab('api-integrations'); setSidebarOpen(false); }}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all ${
-                activeTab === 'api-integrations'
-                  ? 'bg-slate-900 text-white font-semibold shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Server className={`w-4 h-4 ${activeTab === 'api-integrations' ? 'text-blue-400' : 'text-blue-600'}`} />
-                <span>API Gateway & Mappings</span>
-              </div>
-              <span className="text-[9px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded-md border border-blue-200">
-                PROXIES
-              </span>
-            </button>
           </div>
         </nav>
 
@@ -4080,14 +4343,27 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
         <div className="p-3 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between text-xs">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="relative">
-              <div className="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs shadow-xs">
-                {(currentUserRole || 'AD').substring(0, 2).toUpperCase()}
+              <div className={`w-8 h-8 rounded-xl text-white flex items-center justify-center font-bold text-xs shadow-xs ${
+                currentUserRole === 'TELECALLER' ? 'bg-blue-600' :
+                currentUserRole === 'CIVIL_ENGINEER' ? 'bg-emerald-700' :
+                currentUserRole === 'PURCHASE_PERSON' ? 'bg-amber-600' :
+                'bg-slate-900'
+              }`}>
+                {currentUserRole === 'TELECALLER' ? 'TC' :
+                 currentUserRole === 'CIVIL_ENGINEER' ? 'CE' :
+                 currentUserRole === 'PURCHASE_PERSON' ? 'PP' :
+                 (currentUserRole || 'SA').substring(0, 2).toUpperCase()}
               </div>
-              <span className="w-2 h-2 rounded-full bg-success-500 absolute -bottom-0.5 -right-0.5 border-2 border-white"></span>
+              <span className={`w-2 h-2 rounded-full absolute -bottom-0.5 -right-0.5 border-2 border-white ${
+                currentUserRole === 'TELECALLER' ? 'bg-blue-500' :
+                currentUserRole === 'CIVIL_ENGINEER' ? 'bg-emerald-500' :
+                currentUserRole === 'PURCHASE_PERSON' ? 'bg-amber-500' :
+                'bg-emerald-500'
+              }`}></span>
             </div>
             <div className="min-w-0">
               <div className="font-bold text-slate-800 text-xs truncate leading-tight">
-                {roleDisplayName || (currentUserRole || 'Super Admin').replace(/_/g, ' ')}
+                {currentPanel.deskName}
               </div>
               <div className="text-[10px] text-slate-400 truncate">{currentUserStaff?.name || 'Staff User'} • Active</div>
             </div>
@@ -4133,22 +4409,32 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
             </button>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Hipro Portal</span>
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Hipro</span>
+                <span className="text-slate-300">/</span>
+                <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide border ${
+                  currentUserRole === 'TELECALLER' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                  currentUserRole === 'CIVIL_ENGINEER' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
+                  currentUserRole === 'PURCHASE_PERSON' ? 'bg-amber-50 text-amber-800 border-amber-200' :
+                  'bg-slate-100 text-slate-800 border-slate-300'
+                }`}>
+                  {currentPanel.deskName}
+                </span>
                 <span className="text-slate-300">/</span>
                 <h1 className="font-heading font-bold text-base text-slate-900 capitalize leading-tight">
-                  {activeTab === 'leads' ? 'Leads Qualification & Operations Pipeline' :
+                  {activeTab === 'overview' ? currentPanel.portalName :
+                    activeTab === 'leads' ? 'Leads Qualification & Operations Pipeline' :
                     activeTab === 'procurement' ? 'Procurement & Vendor RFQ Desk' :
                     activeTab === 'projects' ? 'Active Projects & Site Execution' :
                     activeTab === 'staff-roles' ? 'Staff Members & Role Permissions' :
-                    activeTab === 'overview' ? 'Dashboard Overview' :
                     activeTab === 'direct-bookings' ? 'Instant Maintenance Bookings' :
                     activeTab === 'customer-activity' ? 'Customer Exploration & Active Carts' :
                     activeTab === 'requests' ? 'Inspection Requests' :
                     activeTab === 'vendors' ? 'Vendor Network' :
                     activeTab === 'quotations' ? 'Quotations Desk' :
-                    activeTab === 'builder' ? 'Civil Requirement Analysis & BOQ Generator' :
+                    activeTab === 'builder' ? (builderMode === 'requisition' ? 'Civil Site Requirement Indent (Material & Labor for Purchaser)' : 'Customer Commercial Quotation Generator') :
                     activeTab === 'chat' ? 'Live Customer Chat Desk' :
-                    activeTab === 'services' ? 'Services Catalog' :
+                    activeTab === 'store-settings' ? 'Store & Catalog Settings' :
+                    activeTab === 'services' ? 'Services & Sub-Services' :
                     activeTab === 'adventure' ? 'Adventure & Sports Catalog' :
                     activeTab === 'slides' ? 'Slides & Banners' :
                     activeTab === 'offers' ? 'Coupons & Offers' :
@@ -4268,6 +4554,7 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
               userPermissions={userPermissions}
               onOpenRequirementBuilder={(lead) => {
                 setSelectedLeadForReq(lead);
+                setBuilderMode('requisition');
                 setActiveTab('builder');
               }}
               onOpenProcurement={(lead) => {
@@ -4301,16 +4588,48 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
             <StaffRoleManagerView />
           )}
 
-          {/* API GATEWAY & CATEGORY MAPPINGS */}
-          {activeTab === 'api-integrations' && (
-            <ApiIntegrationsView
-              apiBase={API_BASE}
-              token={localStorage.getItem('adminToken') || ''}
-            />
-          )}
-
-          {/* OVERVIEW TAB - HIPRO COMMAND & OPERATIONS */}
+          {/* OVERVIEW TAB - ROLE-AWARE DEDICATED PANELS */}
           {activeTab === 'overview' && (() => {
+            if (currentUserRole === 'TELECALLER') {
+              return (
+                <TelecallerDashboard
+                  requests={requests}
+                  customerLeads={customerLeads}
+                  chatThreads={chatThreads}
+                  activityMetrics={activityMetrics}
+                  setActiveTab={setActiveTab}
+                  onOpenChatWithCustomer={handleOpenChatWithCustomer}
+                  currentUserStaff={currentUserStaff}
+                  fetchAllData={fetchAllData}
+                />
+              );
+            }
+
+            if (currentUserRole === 'CIVIL_ENGINEER') {
+              return (
+                <CivilEngineerDashboard
+                  requests={requests}
+                  quotations={quotations}
+                  setActiveTab={setActiveTab}
+                  setSelectedLeadForReq={setSelectedLeadForReq}
+                  currentUserStaff={currentUserStaff}
+                />
+              );
+            }
+
+            if (currentUserRole === 'PURCHASE_PERSON') {
+              return (
+                <PurchasePersonDashboard
+                  requests={requests}
+                  vendors={vendors}
+                  quotations={quotations}
+                  setActiveTab={setActiveTab}
+                  setSelectedLeadForProc={setSelectedLeadForProc}
+                  currentUserStaff={currentUserStaff}
+                />
+              );
+            }
+
             // 1. Dynamic Multi-City Filtering (100% Hipro Field Hubs from Database)
             const dynamicCityNames = operationalCities.filter(c => c.isActive !== false).map(c => c.name);
             const availableCities = ['ALL', ...dynamicCityNames];
@@ -4353,11 +4672,46 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
             );
             const completedRequests = filteredByCityRequests.filter(r => (r.status || '').toUpperCase() === 'COMPLETED');
 
+            // ── PAID BOOKING vs CUSTOMER LEAD Classification ──
+            // A request is "PAID BOOKING" when payment has been verified (status PAID, ACCEPTED, IN_PROGRESS, COMPLETED)
+            // Everything else (SUBMITTED, ESTIMATING, QUOTED, AUDIT_SCHEDULED, SITE_AUDIT) is a "CUSTOMER LEAD"
+            const isPaidBooking = (r) => {
+              const st = (r.status || '').toUpperCase();
+              return st === 'PAID' || st === 'ACCEPTED' || st === 'IN_PROGRESS' || st === 'COMPLETED' ||
+                     (r.paymentStatus || '').toUpperCase() === 'PAID';
+            };
+            const paidBookingRequests = filteredByCityRequests.filter(isPaidBooking);
+            const customerLeadRequests = filteredByCityRequests.filter(r => !isPaidBooking(r));
+            const paidBookingRequestsRev = paidBookingRequests.reduce((s, r) => {
+              const q = r.quotations?.[0] || quotations.find(item => item.requestId === r.id || item.requestNumber === r.requestNumber);
+              return s + (q ? (Number(q.advanceAmount) || Math.round(Number(q.grandtotal || q.amount || 0) * 0.5)) + 199 : 199);
+            }, 0);
+
             // Instant Bookings breakdown
             const directBookingsRev = filteredByCityBookings.reduce((s, b) => s + (b.totalAmount || b.onlinePaidAmount || 199), 0);
             const confirmedBookings = filteredByCityBookings.filter(b => ['CONFIRMED', 'PAID'].includes((b.status || '').toUpperCase()));
             const assignedBookings = filteredByCityBookings.filter(b => (b.status || '').toUpperCase() === 'ASSIGNED' || b.technicianName);
             const completedBookings = filteredByCityBookings.filter(b => (b.status || '').toUpperCase() === 'COMPLETED');
+
+            // Received Payments Breakdown (Instant Maintenance Bookings + Inspection Bookings)
+            const paidInstantBookings = filteredByCityBookings.filter(b => 
+              (b.paymentStatus || '').toUpperCase() === 'PAID' || 
+              ['CONFIRMED', 'PAID', 'COMPLETED'].includes((b.status || '').toUpperCase())
+            );
+            const instantBookingsReceived = paidInstantBookings.reduce((s, b) => s + (Number(b.onlinePaidAmount) || Number(b.totalAmount) || 199), 0);
+
+            // Inspection Bookings Received:
+            // 1. Advance deposits on accepted BOQ quotations (50% or explicit advanceAmount)
+            const inspectionQuotesAdvanceReceived = acceptedQuotes.reduce((s, q) => s + (Number(q.advanceAmount) || (Number(q.grandtotal || q.amount || 0) * 0.5)), 0);
+            // 2. Paid inspection visiting fees (Rs 199 per paid/verified request)
+            const paidInspectionRequests = filteredByCityRequests.filter(r => 
+              (r.status || '').toUpperCase() === 'PAID' || 
+              (r.paymentStatus || '').toUpperCase() === 'PAID' ||
+              ['ACCEPTED', 'COMPLETED', 'WORK_IN_PROGRESS'].includes((r.status || '').toUpperCase())
+            );
+            const inspectionVisitingFeesReceived = paidInspectionRequests.length * 199;
+            const totalInspectionBookingsReceived = inspectionQuotesAdvanceReceived + inspectionVisitingFeesReceived;
+            const totalReceivedPayment = instantBookingsReceived + totalInspectionBookingsReceived;
 
             // Vendor breakdown
             const activeVendors = filteredByCityVendors.filter(v => v.status === 'active');
@@ -4532,8 +4886,47 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                   </div>
                 </div>
 
-                {/* 2. STATS-DRIVEN EXECUTIVE KPI CARDS (THE 4 PILLARS) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* 2. STATS-DRIVEN EXECUTIVE KPI CARDS (THE 5 PILLARS) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                  {/* Card 0: Total Received Payments Card (Clean White Theme) */}
+                  <div
+                    onClick={() => { setOverviewActiveSection('bookings'); }}
+                    className="p-5 rounded-2xl bg-white border border-slate-200/90 transition-all cursor-pointer shadow-xs hover:border-emerald-400 hover:shadow-sm"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                        Received Payments
+                      </span>
+                      <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center font-bold">
+                        <CreditCard className="w-5 h-5" />
+                      </div>
+                    </div>
+                    <div className="font-heading font-bold text-3xl text-slate-900 mt-2">
+                      ₹{totalReceivedPayment.toLocaleString('en-IN')}
+                    </div>
+                    <div className="flex flex-col gap-1.5 mt-3">
+                      <div className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-emerald-50/70 text-[10.5px] font-medium text-emerald-950 border border-emerald-100">
+                        <span className="flex items-center gap-1 text-slate-700">
+                          <Zap className="w-3 h-3 text-warning-500" /> Instant Bookings:
+                        </span>
+                        <span className="font-mono font-bold text-emerald-700">₹{instantBookingsReceived.toLocaleString('en-IN')}</span>
+                      </div>
+                      <div className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-emerald-50/70 text-[10.5px] font-medium text-emerald-950 border border-emerald-100">
+                        <span className="flex items-center gap-1 text-slate-700">
+                          <ClipboardList className="w-3 h-3 text-primary-600" /> Inspection & BOQ:
+                        </span>
+                        <span className="font-mono font-bold text-emerald-700">₹{totalInspectionBookingsReceived.toLocaleString('en-IN')}</span>
+                      </div>
+                    </div>
+                    <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                      <span className="flex items-center gap-1 text-emerald-600 font-medium">
+                        <ShieldCheck className="w-3.5 h-3.5" /> Razorpay Verified
+                      </span>
+                      <span className="font-mono font-bold text-slate-700">Live Gateway</span>
+                    </div>
+                  </div>
+
                   {/* Card 1: Inspection Requests Pipeline */}
                   <div
                     onClick={() => { setOverviewActiveSection('requests'); setOverviewFilter('ALL'); }}
@@ -4553,11 +4946,16 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                       {filteredByCityRequests.length}
                     </div>
                     <div className="flex items-center gap-1.5 mt-3 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        💳 {paidBookingRequests.length} Paid Bookings
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                        👤 {customerLeadRequests.length} Customer Leads
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-warning-50 text-warning-800 border border-warning-200">
                         {needsQuoteRequests.length} Needs BOQ
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        {readyRequests.length} Ready
                       </span>
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary-50 text-primary-700 border border-primary-200">
                         {auditScheduledRequests.length} Audit
@@ -5483,7 +5881,14 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
             const filteredByCityRequests = requests.filter(r => isCityMatch(r.city || r.location || r.addressline));
 
             // Status counts for tabs
+            const isPaidBookingReq = (r) => {
+              const st = (r.status || '').toUpperCase();
+              return st === 'PAID' || st === 'ACCEPTED' || st === 'IN_PROGRESS' || st === 'COMPLETED' ||
+                     (r.paymentStatus || '').toUpperCase() === 'PAID';
+            };
             const countAll = filteredByCityRequests.length;
+            const countPaidBookings = filteredByCityRequests.filter(isPaidBookingReq).length;
+            const countCustomerLeads = filteredByCityRequests.filter(r => !isPaidBookingReq(r)).length;
             const countVendorQuotes = filteredByCityRequests.filter(r => (r.vendorQuotes || []).length > 0).length;
             const countNeedsReview = filteredByCityRequests.filter(r => ['SUBMITTED', 'ESTIMATING'].includes((r.status || '').toUpperCase())).length;
             const countSiteAudit = filteredByCityRequests.filter(r => (r.status || '').toUpperCase() === 'AUDIT_SCHEDULED' || (r.status || '').toUpperCase() === 'SITE_AUDIT' || r.requiresSiteAudit).length;
@@ -5495,6 +5900,8 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
             const filteredByStatus = filteredByCityRequests.filter(req => {
               const st = (req.status || '').toUpperCase();
               if (requestsStatusFilter === 'ALL') return true;
+              if (requestsStatusFilter === 'PAID_BOOKINGS') return isPaidBookingReq(req);
+              if (requestsStatusFilter === 'CUSTOMER_LEADS') return !isPaidBookingReq(req);
               if (requestsStatusFilter === 'VENDOR_QUOTES') return (req.vendorQuotes || []).length > 0;
               if (requestsStatusFilter === 'NEEDS_REVIEW') return ['SUBMITTED', 'ESTIMATING'].includes(st);
               if (requestsStatusFilter === 'SITE_AUDIT') return st === 'AUDIT_SCHEDULED' || st === 'SITE_AUDIT' || req.requiresSiteAudit;
@@ -5630,6 +6037,53 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                       </button>
                     </div>
                   </div>
+
+                  {/* FINANCIAL & PAYMENT CLEARANCE BANNER */}
+                  {(() => {
+                    const isPaid = (req.status || '').toUpperCase() === 'PAID' || 
+                                   (req.paymentStatus || '').toUpperCase() === 'PAID' ||
+                                   ['ACCEPTED', 'COMPLETED', 'WORK_IN_PROGRESS'].includes((req.status || '').toUpperCase());
+                    const advancePercent = linkedBOQ?.advancePercentage || 50;
+                    const advanceAmount = linkedBOQ ? (Number(linkedBOQ.advanceAmount) || Math.round(Number(linkedBOQ.grandtotal || linkedBOQ.amount || 0) * (advancePercent / 100))) : 0;
+                    const visitingFee = 199;
+                    const totalReceived = isPaid ? (visitingFee + (['ACCEPTED', 'PAID', 'COMPLETED', 'WORK_IN_PROGRESS'].includes((req.status || '').toUpperCase()) ? advanceAmount : 0)) : 0;
+
+                    return (
+                      <div className="p-4 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 rounded-2xl border-2 border-emerald-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-xs shrink-0">
+                            <CreditCard className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-heading font-bold text-sm text-emerald-950">
+                                {isPaid ? 'Payment & Accounts Clearance: VERIFIED' : 'Visiting Fee / Payment Status'}
+                              </span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                isPaid ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800 border border-amber-300'
+                              }`}>
+                                {isPaid ? 'PAYMENT RECEIVED' : 'PAY ON VISIT / PENDING'}
+                              </span>
+                            </div>
+                            <div className="text-xs text-slate-600 mt-0.5">
+                              {isPaid ? (
+                                <span>Total Received: <strong className="text-emerald-800 font-mono">₹{totalReceived.toLocaleString('en-IN')}</strong> (₹199 Inspection Visiting Fee{advanceAmount > 0 ? ` + ₹${advanceAmount.toLocaleString('en-IN')} ${advancePercent}% BOQ Advance` : ''})</span>
+                              ) : (
+                                <span>Inspection Visiting Charge: <strong className="text-slate-800 font-mono">₹199</strong> (Payable online or on technician visit).</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[11px] font-bold text-emerald-700 bg-white px-3 py-1.5 rounded-xl border border-emerald-200 flex items-center gap-1.5 shadow-2xs">
+                            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                            <span>Gateway Protection Active</span>
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* 2. EXECUTIVE 4-PILLAR METRICS BANNER */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -6521,6 +6975,8 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
                     {[
                       { id: 'ALL', label: 'All Requests', count: countAll },
+                      { id: 'PAID_BOOKINGS', label: '💳 Paid Bookings', count: countPaidBookings, highlight: countPaidBookings > 0 },
+                      { id: 'CUSTOMER_LEADS', label: '👤 Customer Leads', count: countCustomerLeads },
                       { id: 'VENDOR_QUOTES', label: '⭐ Vendor Quotes Received', count: countVendorQuotes, highlight: countVendorQuotes > 0 },
                       { id: 'NEEDS_REVIEW', label: 'Needs Estimating', count: countNeedsReview },
                       { id: 'SITE_AUDIT', label: 'Site Audit Req.', count: countSiteAudit },
@@ -6660,6 +7116,15 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                                 >
                                   {req.requestNumber}
                                 </button>
+                                {isPaidBookingReq(req) ? (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1 shadow-2xs">
+                                    <CreditCard className="w-3 h-3 text-emerald-600" /> Paid Booking
+                                  </span>
+                                ) : (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1 shadow-2xs">
+                                    <User className="w-3 h-3 text-amber-600" /> Customer Lead
+                                  </span>
+                                )}
                                 <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
                                   isUrgent
                                     ? 'bg-red-50 text-red-600 border border-red-200 animate-pulse'
@@ -6693,6 +7158,39 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                                 )}
                               </div>
                             </div>
+
+                            {/* PAYMENT RECEIVED STATUS BADGE */}
+                            {(() => {
+                              const isPaid = (req.status || '').toUpperCase() === 'PAID' || 
+                                             (req.paymentStatus || '').toUpperCase() === 'PAID' ||
+                                             ['ACCEPTED', 'COMPLETED', 'WORK_IN_PROGRESS'].includes((req.status || '').toUpperCase());
+                              const linkedBOQ = req.quotations?.[0] || quotations.find(q => q.requestId === req.id || q.requestNumber === req.requestNumber);
+                              const advanceAmount = linkedBOQ ? (Number(linkedBOQ.advanceAmount) || Math.round(Number(linkedBOQ.grandtotal || linkedBOQ.amount || 0) * 0.5)) : 0;
+                              const totalReceived = 199 + (['ACCEPTED', 'PAID', 'COMPLETED', 'WORK_IN_PROGRESS'].includes((req.status || '').toUpperCase()) ? advanceAmount : 0);
+
+                              if (isPaid) {
+                                return (
+                                  <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold shadow-2xs">
+                                    <div className="flex items-center gap-1.5">
+                                      <CreditCard className="w-3.5 h-3.5 text-emerald-600" />
+                                      <span>Payment Received: ₹{totalReceived.toLocaleString('en-IN')}</span>
+                                    </div>
+                                    <span className="text-[10px] text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-md font-semibold">
+                                      ₹199 Visiting Fee{advanceAmount > 0 ? ` + ₹${advanceAmount.toLocaleString('en-IN')} Advance` : ''}
+                                    </span>
+                                  </div>
+                                );
+                              }
+                              return (
+                                <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 text-xs font-medium">
+                                  <div className="flex items-center gap-1.5">
+                                    <CreditCard className="w-3.5 h-3.5 text-slate-400" />
+                                    <span>Inspection Fee: ₹199</span>
+                                  </div>
+                                  <span className="text-[10px] text-slate-500 font-normal">Payable on Site / Online</span>
+                                </div>
+                              );
+                            })()}
 
                             {/* HIGH VISIBILITY: VENDOR QUOTATION ALERT CALLOUT */}
                             {(req.vendorQuotes || []).length > 0 && (
@@ -7158,9 +7656,9 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                       </button>
                     </div>
 
-                    <button onClick={() => setActiveTab('builder')} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-xs transition-all">
+                    <button onClick={() => { setBuilderMode('customer_quote'); setActiveTab('builder'); }} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-xs transition-all">
                       <Calculator className="w-3.5 h-3.5" />
-                      <span>Create New Quote</span>
+                      <span>Create New Customer Quote</span>
                     </button>
                   </div>
                 </div>
@@ -7538,7 +8036,15 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                     </div>
 
                     {/* KYC Approval and Status Controls */}
-                    <div className="flex items-center gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
+                    <div className="flex items-center gap-2.5 flex-wrap shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => setAskQuotationTarget({ vendor: selectedVendorDetail })}
+                        className="px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white shadow-2xs"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Ask for Quotation</span>
+                      </button>
                       <button
                         type="button"
                         disabled={isVerifyingKYC}
@@ -7813,7 +8319,7 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         {/* Aadhaar */}
                         <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between space-y-3">
                           <div className="space-y-2">
@@ -7898,6 +8404,56 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                             </a>
                           ) : (
                             <div className="text-center py-2 text-xs text-slate-400 italic">No document scan uploaded</div>
+                          )}
+                        </div>
+
+                        {/* GSTIN Verification (NIC E-Invoice System) */}
+                        <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between space-y-3">
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                                <Building2 className="w-4 h-4 text-primary-600" />
+                                <span>GSTIN (NIC Master)</span>
+                              </span>
+                              {selectedVendorDetail.gstinNumber ? (
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  vendorGstVerification[selectedVendorDetail.id]?.isActive
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-blue-100 text-blue-800'
+                                }`}>
+                                  {vendorGstVerification[selectedVendorDetail.id] ? (vendorGstVerification[selectedVendorDetail.id].statusDetails?.label || 'Verified') : 'Provided'}
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Missing</span>
+                              )}
+                            </div>
+                            <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-100 space-y-1">
+                              <span className="text-[11px] text-slate-400 block font-semibold">Registered GST Number</span>
+                              <span className="font-mono font-bold text-xs text-slate-800 block">{selectedVendorDetail.gstinNumber || 'Not Provided'}</span>
+                              {vendorGstVerification[selectedVendorDetail.id] && (
+                                <div className="pt-1 border-t border-slate-200/60 text-[10.5px] text-slate-600 space-y-0.5">
+                                  <div className="font-semibold text-slate-800 truncate">
+                                    {vendorGstVerification[selectedVendorDetail.id].tradeName || vendorGstVerification[selectedVendorDetail.id].legalName}
+                                  </div>
+                                  <div className="text-slate-500 truncate">
+                                    {vendorGstVerification[selectedVendorDetail.id].taxpayerTypeLabel} • State {vendorGstVerification[selectedVendorDetail.id].stateCode}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          {selectedVendorDetail.gstinNumber ? (
+                            <button
+                              type="button"
+                              disabled={adminVerifyingGst}
+                              onClick={() => handleAdminVerifyVendorGST(selectedVendorDetail.id, selectedVendorDetail.gstinNumber)}
+                              className="w-full py-2 px-3 rounded-lg bg-primary-50 hover:bg-primary-100 text-primary-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all border border-primary-200/60 disabled:opacity-50 cursor-pointer"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                              <span>{adminVerifyingGst ? 'Verifying with NIC...' : 'Verify on NIC Portal'}</span>
+                            </button>
+                          ) : (
+                            <div className="text-center py-2 text-xs text-slate-400 italic">No GST number to verify</div>
                           )}
                         </div>
                       </div>
@@ -8088,16 +8644,26 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                 {/* Header */}
               <div className="bg-white p-5 sm:p-6 rounded-xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h2 className="font-heading font-semibold text-lg text-slate-800">Vendor Network & Quotation Assignment</h2>
-                  <p className="text-[11px] text-slate-400">Connect local vendors, share customer damage requirements, collect quotations, and assign the minimum-price vendor.</p>
+                  <h2 className="font-heading font-semibold text-lg text-slate-800">Vendor Network &amp; Quotation Assignment</h2>
+                  <p className="text-[11px] text-slate-400">Sync live vendors from Hindustan Projects (Hipro-Web), request quotations, and assign work.</p>
                 </div>
-                <button
-                  onClick={() => { setEditingVendor(null); setVendorForm({ name: '', businessName: '', phone: '', email: '', city: 'Bhilwara', specialization: 'General Repair', experience: '3+ Years', status: 'active', rating: 4.5, minCharge: '500', imageUrl: '' }); setVendorModalOpen(true); }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-xs transition-all"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Vendor</span>
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setHiproSyncModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg shadow-xs transition-all"
+                  >
+                    <Globe className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Sync Hipro-Web</span>
+                  </button>
+                  <button
+                    onClick={() => { setEditingVendor(null); setVendorForm({ name: '', businessName: '', phone: '', email: '', city: 'Bhilwara', specialization: 'General Repair', experience: '3+ Years', status: 'active', rating: 4.5, minCharge: '500', imageUrl: '' }); setVendorModalOpen(true); }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-lg shadow-xs transition-all"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Vendor</span>
+                  </button>
+                </div>
               </div>
 
               {/* Vendor Stat Cards */}
@@ -8153,15 +8719,23 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
               {/* VENDOR MANAGEMENT TABS - High Priority */}
               <div className="flex gap-1 border-b border-slate-200/50 pb-2 overflow-x-auto">
                 <button
-                  onClick={() => { setShowVendorPanel(false); setQuoteRequestId(null); setVendorComparisonMode(false); }}
+                  onClick={() => { setShowVendorPanel(false); setQuoteRequestId(null); setVendorComparisonMode(false); setShowRequirementsTab(false); }}
                   className={`px-4 py-2 rounded-t-lg text-xs font-semibold transition-all whitespace-nowrap ${
-                    !showVendorPanel && !vendorComparisonMode ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
+                    !showVendorPanel && !vendorComparisonMode && !showRequirementsTab ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
                   }`}
                 >
                   👥 Manage Vendors
                 </button>
                 <button
-                  onClick={() => { setVendorComparisonMode(true); setShowVendorPanel(false); setQuoteRequestId(null); }}
+                  onClick={() => { setShowRequirementsTab(true); setShowVendorPanel(false); setVendorComparisonMode(false); fetchRequirementDispatches(); }}
+                  className={`px-4 py-2 rounded-t-lg text-xs font-semibold transition-all whitespace-nowrap ${
+                    showRequirementsTab ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  📨 Quotation Requests ({requirementDispatches.length})
+                </button>
+                <button
+                  onClick={() => { setVendorComparisonMode(true); setShowVendorPanel(false); setQuoteRequestId(null); setShowRequirementsTab(false); }}
                   className={`px-4 py-2 rounded-t-lg text-xs font-semibold transition-all whitespace-nowrap ${
                     vendorComparisonMode ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
                   }`}
@@ -8169,15 +8743,15 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                   ⚖️ Vendor Comparison
                 </button>
                 <button
-                  onClick={() => { setVendorComparisonMode(false); setShowVendorPanel(false); setQuoteRequestId(null); }}
+                  onClick={() => { setVendorComparisonMode(false); setShowVendorPanel(false); setQuoteRequestId(null); setShowRequirementsTab(false); }}
                   className={`px-4 py-2 rounded-t-lg text-xs font-semibold transition-all whitespace-nowrap ${
-                    !vendorComparisonMode && !showVendorPanel && quoteRequestId === null ? 'bg-accent-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
+                    !vendorComparisonMode && !showVendorPanel && !showRequirementsTab && quoteRequestId === null ? 'bg-accent-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
                   }`}
                 >
                   💰 Quotation History
                 </button>
                 <button
-                  onClick={() => setShowVendorPanel(true)}
+                  onClick={() => { setShowVendorPanel(true); setShowRequirementsTab(false); }}
                   className={`px-4 py-2 rounded-t-lg text-xs font-semibold transition-all whitespace-nowrap ${
                     showVendorPanel ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'
                   }`}
@@ -8186,8 +8760,62 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                 </button>
               </div>
 
+              {showRequirementsTab && (
+                <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+                  <div className="p-4 border-b border-slate-200/50 flex items-center justify-between">
+                    <div>
+                      <h3 className="font-heading font-bold text-sm text-slate-800">Dispatched Quotation Requests &amp; Requirements</h3>
+                      <p className="text-[11px] text-slate-500">Requirements and quotation requests sent to Hindustan Projects &amp; local vendors.</p>
+                    </div>
+                    <button type="button" onClick={fetchRequirementDispatches} className="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1">
+                      <RefreshCw className="w-3.5 h-3.5" /><span>Refresh</span>
+                    </button>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                        <tr>
+                          <th className="py-3 px-4">Dispatch #</th>
+                          <th className="py-3 px-4">Vendor</th>
+                          <th className="py-3 px-4">Requirement &amp; Scope</th>
+                          <th className="py-3 px-4">Budget / City</th>
+                          <th className="py-3 px-4">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {requirementDispatches.map((d) => (
+                          <tr key={d.id} className="hover:bg-slate-50">
+                            <td className="py-3 px-4 font-mono font-semibold text-blue-700">{d.dispatchNumber}</td>
+                            <td className="py-3 px-4">
+                              <div className="font-semibold text-slate-900">{d.vendor?.businessName || d.vendor?.name}</div>
+                              <div className="text-slate-500 font-mono">{d.vendor?.phone} {d.vendor?.empanelmentTrackingId ? `• ${d.vendor.empanelmentTrackingId}` : ''}</div>
+                            </td>
+                            <td className="py-3 px-4 max-w-xs">
+                              <div className="font-semibold text-slate-900">{d.title}</div>
+                              <div className="text-slate-500 truncate">{d.scopeOfWork}</div>
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="font-mono font-semibold text-slate-900">{d.budgetAmount ? `₹${Number(d.budgetAmount).toLocaleString('en-IN')}` : '—'}</div>
+                              <div className="text-slate-500">{d.city || '—'}</div>
+                            </td>
+                            <td className="py-3 px-4">
+                              <select value={d.status} onChange={(e) => handleUpdateDispatchStatus(d.id, e.target.value)} className="px-2 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-800">
+                                {['QUOTE_REQUESTED', 'QUOTED', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'].map((st) => <option key={st} value={st}>{st}</option>)}
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                        {requirementDispatches.length === 0 && (
+                          <tr><td colSpan={5} className="py-8 text-center text-slate-400">No quotation requests dispatched yet. Click "Quote" on any vendor or Sync Hipro-Web.</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
               {/* ============ VENDOR CATEGORIES SECTION ============ */}
-              {!showVendorPanel && (
+              {!showVendorPanel && !showRequirementsTab && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -8394,8 +9022,13 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                                   {vendor.name.charAt(0)}
                                 </div>
                                 <div>
-                                  <div className="font-semibold text-slate-900 group-hover:text-primary-600 transition-colors flex items-center gap-1">
+                                  <div className="font-semibold text-slate-900 group-hover:text-primary-600 transition-colors flex items-center gap-1.5 flex-wrap">
                                     <span>{vendor.name}</span>
+                                    {vendor.empanelmentTrackingId && (
+                                      <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono text-[10px] font-bold">
+                                        {vendor.empanelmentTrackingId}
+                                      </span>
+                                    )}
                                     <ExternalLink className="w-3 h-3 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                                   </div>
                                   <div className="text-[10px] text-slate-500">{vendor.businessName}</div>
@@ -8464,6 +9097,15 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                             </td>
                             <td className="py-4 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                               <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setAskQuotationTarget({ vendor })}
+                                  className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                                  title="Ask for Quotation / Give Requirement"
+                                >
+                                  <Send className="w-3 h-3" />
+                                  <span>Quote</span>
+                                </button>
                                 <button
                                   onClick={() => { setEditingVendor(vendor); setVendorForm({ ...vendor }); setVendorModalOpen(true); }}
                                   className="p-1.5 rounded-lg text-brand-600 hover:bg-brand-50 hover:text-brand-700 transition-all"
@@ -9208,21 +9850,68 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
             </div>
           )}
 
-          {/* QUOTATION BUILDER TAB */}
+          {/* BUILDER TAB: Site Indent (Engineer ➔ Purchaser) vs Customer Quotation (Sales ➔ Client) */}
           {activeTab === 'builder' && (
-            selectedLeadForReq ? (
-              <RequirementBuilderView
-                selectedLead={selectedLeadForReq}
-                onBack={() => {
-                  setSelectedLeadForReq(null);
-                  setActiveTab('leads');
-                }}
-                onRequirementCreated={(lead) => {
-                  setSelectedLeadForProc(lead || selectedLeadForReq);
-                  setActiveTab('procurement');
-                }}
-              />
-            ) : (
+            <div className="space-y-4">
+              {/* Mode Switcher Banner (Hidden for Civil Engineer to keep screen simple) */}
+              {currentUserRole !== 'CIVIL_ENGINEER' && (
+                <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
+                      <HardHat className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="font-heading font-bold text-xs text-slate-800">
+                        Work Requirements & Quotations
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Choose between Site Requirement List or Customer Quotation
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={() => setBuilderMode('requisition')}
+                      className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                        builderMode === 'requisition'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <HardHat className="w-3.5 h-3.5" />
+                      <span>Site Materials & Labor List</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBuilderMode('customer_quote')}
+                      className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                        builderMode === 'customer_quote'
+                          ? 'bg-slate-900 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <Receipt className="w-3.5 h-3.5" />
+                      <span>Customer Quotation</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {builderMode === 'requisition' ? (
+                <RequirementBuilderView
+                  selectedLead={selectedLeadForReq}
+                  onBack={() => {
+                    setSelectedLeadForReq(null);
+                    setActiveTab('leads');
+                  }}
+                  onRequirementCreated={(lead) => {
+                    setSelectedLeadForProc(lead || selectedLeadForReq);
+                    setActiveTab('procurement');
+                  }}
+                />
+              ) : (
             <div className="space-y-4">
               <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm border border-slate-800">
                 <div>
@@ -9554,7 +10243,9 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
               </div>
             </div>
             </div>
-          ))}
+          )}
+        </div>
+      )}
 
           {/* LIVE CHAT DESK TAB */}
           {activeTab === 'chat' && (
@@ -10122,9 +10813,15 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                                 <div className="font-mono font-bold text-slate-800">
                                   ₹{b.onlinePaidAmount || b.visitingCharge}
                                 </div>
-                                <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-success-600 bg-success-50 px-1.5 py-0.2 rounded border border-success-200">
-                                  <Check className="w-2.5 h-2.5" /> PAID
-                                </div>
+                                {['REFUNDED', 'CANCELLED'].includes((b.paymentStatus || b.status || '').toUpperCase()) ? (
+                                  <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                                    {b.paymentStatus || b.status}
+                                  </div>
+                                ) : (
+                                  <div className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                    <Check className="w-2.5 h-2.5 text-emerald-600" /> PAID BOOKING
+                                  </div>
+                                )}
                                 {b.additionalWorkAmount > 0 && (
                                   <div className="text-[10px] text-warning-600 font-medium mt-0.5">
                                     +₹{b.additionalWorkAmount} on-site
@@ -10346,8 +11043,119 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
             </div>
           )}
 
-          {/* SERVICES CATALOG & SUB-SERVICES CONFIGURATION TAB */}
-          {activeTab === 'services' && (
+          {/* STORE & CATALOG SETTINGS UNIFIED HUB */}
+          {['store-settings', 'services', 'slides', 'offers', 'adventure'].includes(activeTab) && (
+            <div className="space-y-6">
+              {/* Store Settings Unified Hub Header */}
+              <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center font-bold shadow-xs">
+                      <Store className="w-5 h-5 text-primary-400" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h2 className="font-heading font-bold text-lg text-slate-900">
+                          Store & Catalog Settings
+                        </h2>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-50 text-primary-700 border border-primary-200">
+                          Store Console
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Centralized management for customer-facing services, sub-services, hero banners, and promotional discount offers.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Quick Summary Stat Chips */}
+                  <div className="flex items-center gap-2 flex-wrap text-xs">
+                    <div
+                      onClick={() => { setActiveTab('store-settings'); setStoreSettingsSubTab('services'); }}
+                      className={`px-3 py-1.5 rounded-xl border cursor-pointer transition-all flex items-center gap-2 ${
+                        storeSettingsSubTab === 'services'
+                          ? 'bg-primary-50 text-primary-900 border-primary-300 font-bold shadow-2xs ring-2 ring-primary-500/20'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Wrench className="w-3.5 h-3.5 text-primary-600" />
+                      <span>{services.length} Services</span>
+                    </div>
+
+                    <div
+                      onClick={() => { setActiveTab('store-settings'); setStoreSettingsSubTab('slides'); }}
+                      className={`px-3 py-1.5 rounded-xl border cursor-pointer transition-all flex items-center gap-2 ${
+                        storeSettingsSubTab === 'slides'
+                          ? 'bg-warning-50 text-warning-900 border-warning-300 font-bold shadow-2xs ring-2 ring-warning-500/20'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-warning-500" />
+                      <span>{slides.length} Slides</span>
+                    </div>
+
+                    <div
+                      onClick={() => { setActiveTab('store-settings'); setStoreSettingsSubTab('offers'); }}
+                      className={`px-3 py-1.5 rounded-xl border cursor-pointer transition-all flex items-center gap-2 ${
+                        storeSettingsSubTab === 'offers'
+                          ? 'bg-accent-50 text-accent-900 border-accent-300 font-bold shadow-2xs ring-2 ring-accent-500/20'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Tag className="w-3.5 h-3.5 text-accent-600" />
+                      <span>{offers.length} Coupons</span>
+                    </div>
+
+                    <div
+                      onClick={() => { setActiveTab('store-settings'); setStoreSettingsSubTab('adventure'); }}
+                      className={`px-3 py-1.5 rounded-xl border cursor-pointer transition-all flex items-center gap-2 ${
+                        storeSettingsSubTab === 'adventure'
+                          ? 'bg-danger-50 text-danger-900 border-danger-300 font-bold shadow-2xs ring-2 ring-danger-500/20'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Compass className="w-3.5 h-3.5 text-danger-500" />
+                      <span>{entExperiences.length} Adventures</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sub-Navigation Switcher Tabs */}
+                <div className="mt-5 pt-4 border-t border-slate-100 flex items-center gap-2 overflow-x-auto no-scrollbar">
+                  {[
+                    { id: 'services', label: 'Services & Sub-Services', icon: Wrench, count: services.length },
+                    { id: 'slides', label: 'Slides & Banners', icon: Sparkles, count: slides.length },
+                    { id: 'offers', label: 'Offers & Coupons', icon: Tag, count: offers.length },
+                    { id: 'adventure', label: 'Adventure & Sports', icon: Compass, count: entExperiences.length }
+                  ].map(tab => {
+                    const Icon = tab.icon;
+                    const isActive = storeSettingsSubTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => { setActiveTab('store-settings'); setStoreSettingsSubTab(tab.id); }}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 shrink-0 ${
+                          isActive
+                            ? 'bg-slate-900 text-white shadow-xs'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" />
+                        <span>{tab.label}</span>
+                        <span className={`px-1.5 py-0.2 rounded-md text-[10px] font-bold ${
+                          isActive ? 'bg-white/20 text-white' : 'bg-white text-slate-700 border border-slate-200'
+                        }`}>
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 1. SERVICES & SUB-SERVICES CONTENT */}
+              {storeSettingsSubTab === 'services' && (
             <div className="space-y-5">
               <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -11364,8 +12172,8 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
             </div>
           )}
 
-          {/* APP SLIDES & CAROUSEL TAB */}
-          {activeTab === 'slides' && (
+          {/* 2. APP SLIDES & CAROUSEL CONTENT */}
+          {storeSettingsSubTab === 'slides' && (
             <div className="space-y-5">
               <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
@@ -11577,8 +12385,8 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
             </div>
           )}
 
-          {/* OFFERS TAB */}
-          {activeTab === 'offers' && (
+          {/* 3. OFFERS & COUPONS CONTENT */}
+          {storeSettingsSubTab === 'offers' && (
             <div className="space-y-5">
               {/* Top Banner & Action */}
               <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -11831,8 +12639,8 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
             </div>
           )}
 
-          {/* ADVENTURE & SPORTS TAB */}
-          {activeTab === 'adventure' && (
+          {/* 4. ADVENTURE & SPORTS CONTENT */}
+          {storeSettingsSubTab === 'adventure' && (
             <div className="space-y-6">
               {/* Top Banner & Actions */}
               <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -12410,6 +13218,8 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
                   })()}
                 </div>
               )}
+            </div>
+          )}
             </div>
           )}
 
@@ -15594,6 +16404,34 @@ export default function AdminApp({ currentUserRole: propUserRole, initialPermiss
             </form>
           </div>
         </div>
+      )}
+
+      {hiproSyncModalOpen && (
+        <HiproWebSyncModal
+          onClose={() => setHiproSyncModalOpen(false)}
+          onSynced={fetchVendors}
+          onAskQuotationForLiveVendor={(app) => {
+            setHiproSyncModalOpen(false);
+            setAskQuotationTarget({ hiproWebApplication: app });
+          }}
+          showToastMsg={showToastMsg}
+        />
+      )}
+
+      {askQuotationTarget && (
+        <AskQuotationModal
+          vendor={askQuotationTarget.vendor}
+          hiproWebApplication={askQuotationTarget.hiproWebApplication}
+          requests={requests}
+          onClose={() => setAskQuotationTarget(null)}
+          onSuccess={async () => {
+            await Promise.all([fetchRequirementDispatches(), fetchVendors()]);
+            setShowRequirementsTab(true);
+            setShowVendorPanel(false);
+            setVendorComparisonMode(false);
+          }}
+          showToastMsg={showToastMsg}
+        />
       )}
 
       {/* PREMIUM SAAS TOAST NOTIFICATION */}
