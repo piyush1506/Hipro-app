@@ -18,18 +18,48 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: HIPRO_WEB_API_URL
+        value: https://hindustanprojects.in
+      - key: HIPRO_WEB_FORWARD_APPLY
+        value: "true"
+      - key: HIPRO_WEB_ADMIN_EMAIL
+        sync: false
+      - key: HIPRO_WEB_ADMIN_PASSWORD
+        sync: false
+      - key: HIPRO_WEB_ADMIN_TOKEN
+        sync: false
+      - key: EMPANELMENT_WEBHOOK_SECRET
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL
         value: openai/gpt-oss-120b
+      - key: GEMINI_API_KEY
+        sync: false
       - key: IMAGEKIT_PUBLIC_KEY
         sync: false
       - key: IMAGEKIT_PRIVATE_KEY
         sync: false
       - key: IMAGEKIT_URL_ENDPOINT
         sync: false
+      - key: MSG91_AUTH_KEY
+        sync: false
+      - key: MSG91_TEMPLATE_ID
+        sync: false
       - key: BASE_URL
         sync: false
+      - key: EXTRA_CORS_ORIGINS
+        value: https://app.hindustanprojects.in,https://hindustanprojects.in,https://www.hindustanprojects.in
+      - key: FIREBASE_PROJECT_ID
+        value: hipro-e3170
       - key: COMPANY_NAME
         value: Hipro
       - key: SUPPORT_PHONE
