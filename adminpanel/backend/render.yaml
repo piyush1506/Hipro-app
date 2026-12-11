@@ -2,11 +2,11 @@ services:
   - type: web
     name: hipro-backend
     runtime: node
-    rootDir: backend
+    rootDir: adminpanel/backend
     plan: free
     region: singapore
     autoDeploy: true
-    buildCommand: npm install && npx prisma generate
+    buildCommand: npm install && npm run build
     startCommand: node src/server.js
     healthCheckPath: /api/health
     envVars:
