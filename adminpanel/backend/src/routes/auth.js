@@ -8,6 +8,7 @@ const prisma = require('../prisma');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
+const { addNotification } = require('./notifications');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
@@ -254,21 +255,36 @@ router.post('/register', authLimiter, async (req, res) => {
   }
 });
 
-// POST /api/v1/auth/login (Standard Email/Password)
+// POST /api/v1/auth/login (Email or Mobile Number + Password)
 router.post('/login', authLimiter, async (req, res) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ success: false, message: 'Email and password are required' });
+    const { email, phone, phoneNumber, mobile, identifier, password } = req.body || {};
+    const rawIdentifier = String(email || phone || phoneNumber || mobile || identifier || '').trim();
+    if (!rawIdentifier || !password) {
+      return res.status(400).json({ success: false, message: 'Email or mobile number and password are required' });
     }
-    
-    // Find user by email
-    const user = await prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() }
+
+    const digits = rawIdentifier.replace(/\D/g, '');
+    const phone10 = digits.length >= 10 ? digits.slice(-10) : '';
+    const spaced5 = phone10 ? `${phone10.slice(0, 5)} ${phone10.slice(5)}` : '';
+
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [
+          ...(rawIdentifier.includes('@') || !phone10 ? [{ email: { equals: rawIdentifier.toLowerCase(), mode: 'insensitive' } }] : []),
+          ...(phone10 ? [
+            { phoneNumber: phone10 },
+            { phoneNumber: `+91${phone10}` },
+            { phoneNumber: `+91 ${spaced5}` },
+            { phoneNumber: { endsWith: phone10 } },
+            { phoneNumber: { endsWith: spaced5 } }
+          ] : [])
+        ]
+      }
     });
 
     if (!user || !user.password) {
-      return res.status(401).json({ success: false, message: 'Invalid email or password' });
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     // Secure bcrypt comparison
@@ -407,6 +423,8 @@ router.post('/vendor/login', authLimiter, async (req, res) => {
 
     const contactInput = (phone || email || '').trim();
     const cleanPhone = contactInput.replace(/\D/g, '');
+    const phone10 = cleanPhone.length >= 10 ? cleanPhone.slice(-10) : '';
+    const spaced5 = phone10 ? `${phone10.slice(0, 5)} ${phone10.slice(5)}` : '';
 
     let vendor = null;
 
@@ -415,11 +433,21 @@ router.post('/vendor/login', authLimiter, async (req, res) => {
       vendor = await prisma.vendor.findFirst({
         where: {
           OR: [
-            ...(cleanPhone.length >= 10 ? [{ phone: { contains: cleanPhone.slice(-10) } }] : []),
+            ...(phone10 ? [
+              { phone: phone10 },
+              { phone: `+91${phone10}` },
+              { phone: `+91 ${spaced5}` },
+              { phone: { endsWith: phone10 } },
+              { phone: { endsWith: spaced5 } }
+            ] : []),
             ...(contactInput.includes('@') ? [{ email: { equals: contactInput, mode: 'insensitive' } }] : [])
           ]
         }
       });
+      if (!vendor && phone10) {
+        const candidates = await prisma.vendor.findMany({ where: { phone: { not: '' } } });
+        vendor = candidates.find((v) => String(v.phone || '').replace(/\D/g, '').slice(-10) === phone10) || null;
+      }
     } catch (dbErr) {
       console.warn('Database vendor lookup error, checking active cache:', dbErr.message);
     }
@@ -438,7 +466,8 @@ router.post('/vendor/login', authLimiter, async (req, res) => {
       if (selectedCategoryNorm !== vendorCategoryNorm) {
         return res.status(400).json({
           success: false,
-          message: `This account is registered under ${vendor.category}, not ${category}. Please switch to the ${vendor.category} tab.`
+          registeredCategory: vendor.category,
+          message: `This account is registered under ${vendor.category}, not ${category}. Please switch to the ${vendor.category} login portal.`
         });
       }
     }
@@ -512,11 +541,35 @@ router.post('/vendor/login', authLimiter, async (req, res) => {
         businessName: vendor.businessName,
         phone: vendor.phone,
         email: vendor.email,
+        state: vendor.state || null,
         city: vendor.city,
+        district: vendor.district || null,
+        address: vendor.address || null,
+        pincode: vendor.pincode || null,
         category: vendor.category || 'Services',
         specialization: vendor.specialization,
+        experience: vendor.experience,
         rating: vendor.rating,
         status: vendor.status || 'active',
+        documentsVerified: Boolean(vendor.documentsVerified),
+        empanelmentTrackingId: vendor.empanelmentTrackingId || null,
+        empanelmentSource: vendor.empanelmentSource || 'LOCAL',
+        empanelmentStatus: vendor.empanelmentStatus || null,
+        empanelmentTier: vendor.empanelmentTier || null,
+        eligibilityScore: vendor.eligibilityScore || null,
+        gstinNumber: vendor.gstinNumber || null,
+        isGstVerified: Boolean(vendor.isGstVerified),
+        aadhaarNumber: vendor.aadhaarNumber || null,
+        panNumber: vendor.panNumber || null,
+        aadhaarUrl: vendor.aadhaarUrl || null,
+        panUrl: vendor.panUrl || null,
+        bankPassbookUrl: vendor.bankPassbookUrl || null,
+        gstCertificateUrl: vendor.gstCertificateUrl || null,
+        teamSize: vendor.teamSize || null,
+        msmeUdyamNo: vendor.msmeUdyamNo || null,
+        bankName: vendor.bankName || null,
+        accountNumber: vendor.accountNumber || null,
+        ifscCode: vendor.ifscCode || null,
         role: 'VENDOR'
       }
     });
@@ -634,6 +687,8 @@ router.post('/vendor/register', authLimiter, async (req, res) => {
         category: selectedCategory,
         state: (state && state.trim()) || null,
         city: city.trim(),
+        district: (req.body.district && req.body.district.trim()) || city.trim(),
+        pincode: req.body.pincode ? String(req.body.pincode).trim() : null,
         specialization: (specialization && specialization.trim()) || (selectedCategory === 'Adventure' ? 'Adventure Activities & Tours' : 'Construction & Home Services'),
         experience: (experience && experience.trim()) || '1+ Years',
         passcode: hashedPasscode,
@@ -644,6 +699,8 @@ router.post('/vendor/register', authLimiter, async (req, res) => {
         materialCategories: Array.isArray(materialCategories) ? materialCategories : [],
         laborCategories: Array.isArray(laborCategories) ? laborCategories : [],
         gstinNumber: gstinNumber ? gstinNumber.trim().toUpperCase() : null,
+        empanelmentSource: 'LOCAL',
+        empanelmentStatus: 'PENDING_VERIFICATION',
         // Document verification fields
         aadhaarNumber: aadhaarNumber ? aadhaarNumber.trim().replace(/\s/g, '') : null,
         aadhaarUrl,
@@ -653,6 +710,27 @@ router.post('/vendor/register', authLimiter, async (req, res) => {
         documentsVerified: false
       }
     });
+
+    try {
+      const io = req.app.get('io');
+      if (io) {
+        io.to('admin').emit('vendor_synced', {
+          source: 'HIPRO_APP_REGISTER',
+          vendor: { ...newVendor, passcode: undefined, password: undefined },
+        });
+      }
+      await addNotification(
+        {
+          title: selectedCategory === 'Adventure' ? 'New Adventure Operator Registered' : 'New Partner Registered',
+          description: `${newVendor.businessName} (${newVendor.name}) registered in ${newVendor.city}. Pending KYC review.`,
+          type: 'VENDOR',
+          referenceId: newVendor.id,
+          unread: true,
+          timestamp: new Date().toISOString(),
+        },
+        io
+      );
+    } catch (_) {}
 
     // Sign JWT session token
     const token = jwt.sign(
@@ -685,6 +763,7 @@ router.post('/vendor/register', authLimiter, async (req, res) => {
         rating: newVendor.rating,
         status: newVendor.status,
         documentsVerified: newVendor.documentsVerified,
+        empanelmentStatus: newVendor.empanelmentStatus || 'PENDING_VERIFICATION',
         role: 'VENDOR'
       }
     });

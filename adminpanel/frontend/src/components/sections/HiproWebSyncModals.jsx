@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   CheckCircle2,
   Globe,
@@ -51,6 +51,11 @@ export function HiproWebSyncModal({
   const [trackingQuery, setTrackingQuery] = useState('');
   const [phoneOverride, setPhoneOverride] = useState('');
   const [importingTrack, setImportingTrack] = useState(false);
+
+  // Auto-load verified vendors from /api/external/vendors when opened
+  useEffect(() => {
+    handleFetchLive();
+  }, []);
 
   const authPayload = () => ({
     apiUrl: apiUrl.trim() || undefined,
@@ -394,7 +399,7 @@ export function HiproWebSyncModal({
                 <div className="py-10 text-center border border-dashed border-slate-200 rounded-xl text-xs text-slate-500 space-y-1">
                   <Globe className="w-6 h-6 text-slate-300 mx-auto" />
                   <div className="font-semibold text-slate-700">Click "Read Live Vendors" to fetch from Hindustan Projects</div>
-                  <div>Pulls live `VendorApplication` records from `/api/empanelment/admin/applications`.</div>
+                  <div>Pulls live verified partners from `https://hindustanprojects.in/api/external/vendors`.</div>
                 </div>
               ) : (
                 <div className="border border-slate-200 rounded-xl overflow-x-auto">
@@ -441,14 +446,16 @@ export function HiproWebSyncModal({
                               >
                                 {importingId === (app.id || app.trackingId) ? '...' : app.isSyncedToApp ? 'Refresh' : 'Sync'}
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => onAskQuotationForLiveVendor?.(app)}
-                                className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold inline-flex items-center gap-1"
-                              >
-                                <Send className="w-3 h-3" />
-                                <span>Ask Quote</span>
-                              </button>
+                              {String(app.status || '').toUpperCase() === 'APPROVED' && (
+                                <button
+                                  type="button"
+                                  onClick={() => onAskQuotationForLiveVendor?.(app)}
+                                  className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold inline-flex items-center gap-1"
+                                >
+                                  <Send className="w-3 h-3" />
+                                  <span>Ask Quote</span>
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>

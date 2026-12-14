@@ -1,16 +1,22 @@
 import React, { useState } from 'react';
 import {
-  Briefcase, Lock, Mail, ArrowRight,
-  Eye, EyeOff, ShieldCheck, AlertCircle, CheckCircle2,
-  ChevronDown, UserPlus, Store, Building2, HardHat
+  Briefcase, Lock, Phone, ArrowRight, Eye, EyeOff,
+  ShieldCheck, AlertCircle, CheckCircle2, ChevronDown, Store, UserPlus
 } from 'lucide-react';
-import { clearLegacyRoleCache, clearStoredSession, getRoleDisplayName, getStaffPermissions, getStaffRoleName } from './authUtils.js';
+import {
+  clearLegacyRoleCache,
+  clearStoredSession,
+  getRoleDisplayName,
+  getStaffPermissions,
+  getStaffRoleName
+} from './authUtils.js';
 
 const API_BASE = (typeof window !== 'undefined' && (
   window.location.hostname === 'localhost' || 
   window.location.hostname === '127.0.0.1' ||
   window.location.hostname.startsWith('192.168.') ||
   window.location.hostname.startsWith('10.') ||
+  window.location.hostname.startsWith('172.') ||
   window.location.hostname.endsWith('.local')
 ))
   ? (import.meta.env.VITE_API_BASE_URL || '')
@@ -34,11 +40,11 @@ export default function AdminLoginPage({ onLoginSuccess }) {
     const password = adminPassword.trim();
 
     if (!email) {
-      setError('Please enter your staff or admin email address.');
+      setError('Please enter your registered mobile number.');
       return;
     }
     if (!password) {
-      setError('Please enter your secure passcode / password.');
+      setError('Please enter your security passcode or password.');
       return;
     }
 
@@ -49,7 +55,7 @@ export default function AdminLoginPage({ onLoginSuccess }) {
         const res = await fetch(`${API_BASE}/api/v1/auth/staff/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ phone: email, email, password }),
         });
         const data = await res.json().catch(() => ({}));
 
@@ -174,7 +180,6 @@ export default function AdminLoginPage({ onLoginSuccess }) {
             
             {/* City Skyline Outline Background */}
             <svg className="absolute top-2 left-6 w-[280px] h-[150px] text-slate-200/90 pointer-events-none" viewBox="0 0 240 130" fill="currentColor">
-              {/* Buildings with windows */}
               <rect x="18" y="55" width="22" height="75" rx="2" opacity="0.45" />
               <rect x="44" y="30" width="28" height="100" rx="2.5" opacity="0.65" />
               <rect x="76" y="45" width="24" height="85" rx="2" opacity="0.55" />
@@ -182,7 +187,6 @@ export default function AdminLoginPage({ onLoginSuccess }) {
               <rect x="144" y="38" width="26" height="92" rx="2" opacity="0.6" />
               <rect x="174" y="24" width="28" height="106" rx="2.5" opacity="0.7" />
               <rect x="206" y="58" width="22" height="72" rx="2" opacity="0.45" />
-              {/* Skylight & Windows */}
               <circle cx="58" cy="42" r="1.6" fill="#FFFFFF" opacity="0.85" />
               <circle cx="58" cy="54" r="1.6" fill="#FFFFFF" opacity="0.85" />
               <circle cx="122" cy="24" r="1.8" fill="#FFFFFF" opacity="0.9" />
@@ -206,34 +210,20 @@ export default function AdminLoginPage({ onLoginSuccess }) {
             {/* Clean Flat Vector Handshake */}
             <div className="relative z-10 w-[140px] h-[140px] flex items-center justify-center">
               <svg className="w-[130px] h-[130px] drop-shadow-[0_4px_12px_rgba(37,99,235,0.18)]" viewBox="0 0 100 100" fill="none">
-                {/* Left Sleeve (Dark Royal Blue) */}
                 <path d="M8 50 L26 34 L36 45 L18 61 Z" fill="#2563EB" />
-                {/* Left Cuff (Light Blue Rim) */}
                 <path d="M24 32 L29 28 L39 39 L34 43 Z" fill="#93C5FD" />
-
-                {/* Right Sleeve (Mid Blue) */}
                 <path d="M92 50 L74 34 L64 45 L82 61 Z" fill="#3B82F6" />
-                {/* Right Cuff (Light Blue Rim) */}
                 <path d="M76 32 L71 28 L61 39 L66 43 Z" fill="#93C5FD" />
-
-                {/* Left Hand Base & Palm */}
                 <path
                   d="M30 42 C32 40 37 40 40 43 L54 53 C57 55 57 59 54 62 C51 65 47 65 44 62 L30 51 C28 49 28 45 30 42 Z"
                   fill="#1D4ED8"
                 />
-
-                {/* Right Hand Clasp with 4 Interlocking Fingers */}
                 <path
                   d="M70 42 C68 40 63 40 60 43 L46 53 C43 55 43 59 46 62 C49 65 53 65 56 62 L70 51 C72 49 72 45 70 42 Z"
                   fill="#60A5FA"
                 />
-
-                {/* Left Thumb */}
                 <path d="M38 39 C41 36 46 38 47 42 L44 47 L37 42 Z" fill="#2563EB" />
-                {/* Right Thumb */}
                 <path d="M62 39 C59 36 54 38 53 42 L56 47 L63 42 Z" fill="#93C5FD" />
-
-                {/* Finger Ribs / White Highlights on Right Hand */}
                 <path d="M48 57 C50 59 53 60 55 58" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
                 <path d="M51 53 C53 55 56 56 58 54" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
                 <path d="M54 49 C56 51 59 52 61 50" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
@@ -303,27 +293,28 @@ export default function AdminLoginPage({ onLoginSuccess }) {
               {/* Field 2: Registered Mobile Number or Email * */}
               <div>
                 <label className="block text-[12px] font-semibold text-[#1F2937] mb-1.5">
-                  Registered Mobile Number or Email *
+                  Registered Mobile Number *
                 </label>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                    <Mail className="w-4 h-4" strokeWidth={1.8} />
+                    <Phone className="w-4 h-4" strokeWidth={1.8} />
                   </div>
                   <input
                     type="text"
+                    inputMode="text"
                     required
                     value={adminEmail}
                     onChange={(e) => setAdminEmail(e.target.value)}
-                    placeholder="Enter mobile number or email"
+                    placeholder="Enter 10-digit mobile number or email"
                     className="w-full h-11 pl-10 pr-4 bg-white border border-[#E2E8F0] rounded-xl text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
                   />
                 </div>
               </div>
 
-              {/* Field 3: Security PIN / Passcode */}
+              {/* Field 3: Password / Security PIN */}
               <div>
                 <label className="block text-[12px] font-semibold text-[#1F2937] mb-1.5">
-                  Security PIN / Passcode
+                  Password / Security PIN *
                 </label>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
@@ -331,9 +322,10 @@ export default function AdminLoginPage({ onLoginSuccess }) {
                   </div>
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    required
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
-                    placeholder="Enter 4–6 digits"
+                    placeholder="Enter your password or PIN"
                     className="w-full h-11 pl-10 pr-10 bg-white border border-[#E2E8F0] rounded-xl text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
                   />
                   <button

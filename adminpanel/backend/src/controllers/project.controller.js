@@ -1,4 +1,5 @@
 const prisma = require('../prisma');
+const { isAdventureItem } = require('../utils/domainScope');
 
 function generateProjectNumber() {
   const dateStr = new Date().toISOString().slice(2, 10).replace(/-/g, '');
@@ -25,10 +26,20 @@ async function createProject(req, res) {
 
     const lead = await prisma.lead.findUnique({
       where: { id: leadId },
-      include: { requirementAnalysis: true }
+      include: {
+        requirementAnalysis: true,
+        service: { select: { id: true, name: true, code: true } },
+        subService: { select: { id: true, titleEn: true, titleHi: true } }
+      }
     });
 
     if (!lead) return res.status(404).json({ success: false, message: 'Lead not found' });
+    if (isAdventureItem(lead)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Site Engineers never work in the Adventure category.'
+      });
+    }
 
     const managerId = req.user.staffId || req.user.id;
     const managerName = req.user.name || 'Civil Engineer';
@@ -121,6 +132,8 @@ async function listProjects(req, res) {
               customerName: true,
               customerPhone: true,
               serviceName: true,
+              subServiceName: true,
+              source: true,
               city: true,
               location: true
             }
@@ -132,12 +145,17 @@ async function listProjects(req, res) {
       })
     ]);
 
+    const isCivilEngineer = String(req.user?.role || '').toUpperCase() === 'CIVIL_ENGINEER';
+    const scopedProjects = isCivilEngineer
+      ? projects.filter((p) => !isAdventureItem(p.lead))
+      : projects;
+
     return res.status(200).json({
       success: true,
-      total,
+      total: isCivilEngineer ? scopedProjects.length : total,
       page: parseInt(page, 10),
       limit: take,
-      projects
+      projects: scopedProjects
     });
   } catch (error) {
     console.error('List projects error:', error);

@@ -12,21 +12,21 @@ async function seedSampleStaff() {
     {
       name: 'Riya Sharma (Telecaller)',
       email: 'telecaller@hipro.in',
-      phone: '+91 98290 11111',
+      phone: '9829011111',
       password: await bcrypt.hash('Telecaller@123', 10),
       roleId: roleMap['TELECALLER']
     },
     {
       name: 'Er. Rajesh Verma (Civil Engineer)',
       email: 'engineer@hipro.in',
-      phone: '+91 98290 22222',
+      phone: '9829022222',
       password: await bcrypt.hash('Engineer@123', 10),
       roleId: roleMap['CIVIL_ENGINEER']
     },
     {
       name: 'Amit Patel (Procurement Head)',
       email: 'purchaser@hipro.in',
-      phone: '+91 98290 33333',
+      phone: '9829033333',
       password: await bcrypt.hash('Purchaser@123', 10),
       roleId: roleMap['PURCHASE_PERSON']
     }

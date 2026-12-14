@@ -1,4 +1,5 @@
 const prisma = require('../prisma');
+const { isAdventureItem, buildNonAdventureAndConditions } = require('../utils/domainScope');
 
 /**
  * Generate human-friendly Lead Number: LEAD-YYMMDD-XXXX
@@ -26,11 +27,13 @@ async function listLeads(req, res) {
     } = req.query;
 
     const where = {};
+    const andConditions = [];
 
     // Role-based visibility enforcement
     const userRole = (req.user?.role || '').toUpperCase();
     const permissions = req.user?.permissions || [];
     const isSuperAdmin = userRole === 'SUPER_ADMIN' || userRole === 'ADMIN' || permissions.includes('*');
+    const isCivilEngineer = userRole === 'CIVIL_ENGINEER';
 
     if (!isSuperAdmin) {
       if (userRole === 'TELECALLER') {
@@ -38,16 +41,20 @@ async function listLeads(req, res) {
         if (status) {
           where.status = status;
         }
-      } else if (userRole === 'CIVIL_ENGINEER') {
-        // Civil Engineers see leads assigned to them or ready for site visits
+      } else if (isCivilEngineer) {
+        // Site/Civil Engineers strictly work in Construction only — never Adventure
+        andConditions.push(...buildNonAdventureAndConditions(['serviceName', 'subServiceName', 'source']));
         if (!assignedToId && !status) {
-          where.OR = [
-            { assignedToId: req.user.staffId || req.user.id },
-            { status: { in: ['VERIFIED', 'SITE_VISIT_SCHEDULED', 'SITE_VISITED', 'REQUIREMENTS_CREATED', 'PROCUREMENT_IN_PROGRESS', 'VENDORS_ASSIGNED', 'PROJECT_STARTED', 'IN_PROGRESS'] } }
-          ];
+          andConditions.push({
+            OR: [
+              { assignedToId: req.user.staffId || req.user.id },
+              { status: { in: ['VERIFIED', 'SITE_VISIT_SCHEDULED', 'SITE_VISITED', 'REQUIREMENTS_CREATED', 'PROCUREMENT_IN_PROGRESS', 'VENDORS_ASSIGNED', 'PROJECT_STARTED', 'IN_PROGRESS'] } }
+            ]
+          });
         }
       } else if (userRole === 'PURCHASE_PERSON') {
-        // Purchase person sees leads with requirements created or in procurement
+        // Purchase person sees Construction leads with requirements created or in procurement
+        andConditions.push(...buildNonAdventureAndConditions(['serviceName', 'subServiceName', 'source']));
         if (!status) {
           where.status = {
             in: ['REQUIREMENTS_CREATED', 'PROCUREMENT_IN_PROGRESS', 'QUOTATIONS_RECEIVED', 'VENDORS_ASSIGNED', 'PROJECT_STARTED', 'IN_PROGRESS']
@@ -57,7 +64,17 @@ async function listLeads(req, res) {
     }
 
     // Explicit query filters
-    if (status && !where.status) where.status = status;
+    if (status && !where.status) {
+      const statusList = String(status)
+        .split(',')
+        .map((s) => s.trim().toUpperCase())
+        .filter(Boolean);
+      if (statusList.length > 1) {
+        where.status = { in: statusList };
+      } else if (statusList.length === 1) {
+        where.status = statusList[0];
+      }
+    }
     if (source) where.source = source.toUpperCase();
     if (city) where.city = { contains: city, mode: 'insensitive' };
     if (assignedToId) where.assignedToId = assignedToId;
@@ -65,23 +82,31 @@ async function listLeads(req, res) {
 
     if (search && search.trim()) {
       const q = search.trim();
-      where.OR = [
-        { leadNumber: { contains: q, mode: 'insensitive' } },
-        { customerName: { contains: q, mode: 'insensitive' } },
-        { customerPhone: { contains: q } },
-        { serviceName: { contains: q, mode: 'insensitive' } },
-        { city: { contains: q, mode: 'insensitive' } }
-      ];
+      andConditions.push({
+        OR: [
+          { leadNumber: { contains: q, mode: 'insensitive' } },
+          { customerName: { contains: q, mode: 'insensitive' } },
+          { customerPhone: { contains: q } },
+          { serviceName: { contains: q, mode: 'insensitive' } },
+          { city: { contains: q, mode: 'insensitive' } }
+        ]
+      });
+    }
+
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
     }
 
     const skip = (parseInt(page, 10) - 1) * parseInt(limit, 10);
     const take = parseInt(limit, 10);
 
-    const [total, leads] = await Promise.all([
+    const [totalRaw, rawLeads] = await Promise.all([
       prisma.lead.count({ where }),
       prisma.lead.findMany({
         where,
         include: {
+          service: { select: { id: true, name: true, code: true } },
+          subService: { select: { id: true, titleEn: true, titleHi: true } },
           verifiedBy: {
             select: { id: true, name: true, email: true }
           },
@@ -111,11 +136,18 @@ async function listLeads(req, res) {
       })
     ]);
 
-    // Stage counts for Kanban / Quick Filters
+    // Stage counts for Kanban / Quick Filters (scoped for Civil Engineers)
+    const stageWhere = isCivilEngineer
+      ? { AND: buildNonAdventureAndConditions(['serviceName', 'subServiceName', 'source']) }
+      : undefined;
     const stageCounts = await prisma.lead.groupBy({
       by: ['status'],
+      ...(stageWhere ? { where: stageWhere } : {}),
       _count: { status: true }
     });
+
+    const leads = isCivilEngineer ? rawLeads.filter((l) => !isAdventureItem(l)) : rawLeads;
+    const total = isCivilEngineer ? Math.max(0, totalRaw - (rawLeads.length - leads.length)) : totalRaw;
 
     const statusMap = {};
     stageCounts.forEach(s => {
@@ -197,6 +229,13 @@ async function getLeadById(req, res) {
       return res.status(404).json({
         success: false,
         message: 'Lead not found'
+      });
+    }
+
+    if ((req.user?.role || '').toUpperCase() === 'CIVIL_ENGINEER' && isAdventureItem(lead)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Site Engineers do not work in the Adventure category.'
       });
     }
 
@@ -402,9 +441,21 @@ async function assignLeadToEngineer(req, res) {
       return res.status(404).json({ success: false, message: 'Engineer staff account not found' });
     }
 
-    const lead = await prisma.lead.findUnique({ where: { id } });
+    const lead = await prisma.lead.findUnique({
+      where: { id },
+      include: {
+        service: { select: { id: true, name: true, code: true } },
+        subService: { select: { id: true, titleEn: true, titleHi: true } }
+      }
+    });
     if (!lead) {
       return res.status(404).json({ success: false, message: 'Lead not found' });
+    }
+    if (isAdventureItem(lead)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Site Engineers never work in the Adventure category. Cannot assign a Civil Engineer to an Adventure lead.'
+      });
     }
 
     const previousStatus = lead.status;
@@ -536,6 +587,91 @@ async function rejectLead(req, res) {
   }
 }
 
+/**
+ * Update custom preferred inspection date/time on a Lead
+ */
+async function updateLeadSchedule(req, res) {
+  try {
+    const { id } = req.params;
+    const { preferredDate, preferredTime, notes } = req.body;
+
+    if (!preferredDate || !String(preferredDate).trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Custom inspection date is required'
+      });
+    }
+
+    const lead = await prisma.lead.findUnique({ where: { id } });
+    if (!lead) {
+      return res.status(404).json({ success: false, message: 'Lead not found' });
+    }
+
+    const cleanDate = String(preferredDate).trim();
+    const cleanTime = preferredTime !== undefined && String(preferredTime).trim()
+      ? String(preferredTime).trim()
+      : lead.preferredTime;
+
+    const updated = await prisma.lead.update({
+      where: { id },
+      data: {
+        preferredDate: cleanDate,
+        preferredTime: cleanTime || null,
+        statusHistory: {
+          create: {
+            fromStatus: lead.status,
+            toStatus: lead.status,
+            changedBy: req.user?.name || 'Admin',
+            notes: notes || `Inspection schedule updated to ${cleanDate}${cleanTime ? ` (${cleanTime})` : ''}`
+          }
+        }
+      }
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `Inspection date updated to ${cleanDate}`,
+      lead: updated
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+}
+
+/**
+ * Delete a Lead (Super Admin / Admin cleanup for duplicates or test entries)
+ */
+async function deleteLead(req, res) {
+  try {
+    const { id } = req.params;
+    const lead = await prisma.lead.findUnique({
+      where: { id },
+      include: {
+        service: { select: { id: true, name: true, code: true } },
+        subService: { select: { id: true, titleEn: true, titleHi: true } }
+      }
+    });
+    if (!lead) {
+      return res.status(404).json({ success: false, message: 'Lead not found' });
+    }
+    if (isAdventureItem(lead)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Site Engineers never work in the Adventure category. Cannot assign a Civil Engineer to an Adventure lead.'
+      });
+    }
+
+    await prisma.lead.delete({ where: { id } });
+
+    return res.status(200).json({
+      success: true,
+      message: `Lead ${lead.leadNumber} deleted`
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+}
+
 module.exports = {
   listLeads,
   getLeadById,
@@ -543,6 +679,8 @@ module.exports = {
   verifyLead,
   assignLeadToEngineer,
   contactLead,
-  rejectLead
+  rejectLead,
+  updateLeadSchedule,
+  deleteLead
 };
 

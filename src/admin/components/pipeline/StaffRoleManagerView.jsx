@@ -452,25 +452,24 @@ export default function StaffRoleManagerView() {
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Work Email Address *</label>
+                <label className="block font-bold text-slate-700 mb-1">Mobile Number * (Primary Login ID)</label>
                 <input
-                  type="email"
+                  type="tel"
                   required
-                  disabled={!!editingStaff}
-                  value={staffForm.email}
-                  onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
-                  placeholder="e.g. telecaller@hipro.in"
+                  value={staffForm.phone}
+                  onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })}
+                  placeholder="e.g. 9829088801"
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Phone Number</label>
+                <label className="block font-bold text-slate-700 mb-1">Work Email Address (Optional)</label>
                 <input
-                  type="tel"
-                  value={staffForm.phone}
-                  onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })}
-                  placeholder="e.g. +91 98290 88801"
+                  type="email"
+                  value={staffForm.email}
+                  onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
+                  placeholder="e.g. telecaller@hipro.in"
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
                 />
               </div>

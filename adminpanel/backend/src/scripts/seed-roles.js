@@ -70,6 +70,7 @@ const PREDEFINED_ROLES = [
     description: 'Controls purchasing of materials and products, matches requirements with material vendors, ensures quality and budget, and sends RFQs',
     isSystem: true,
     permissions: [
+      'leads.view',
       'requirements.view',
       'procurement.view',
       'procurement.send_rfq',
@@ -146,12 +147,13 @@ async function seedRolesAndStaff() {
       data: {
         name: 'Master Administrator',
         email: 'admin@hipro.in',
+        phone: '8209604849',
         password: defaultPasswordHash,
         roleId: superAdminRole.id,
         isActive: true
       }
     });
-    console.log(`✓ Created initial default StaffMember: ${defaultStaff.email} (password: Hipro@Admin2026)`);
+    console.log(`✓ Created initial default StaffMember: ${defaultStaff.phone} / ${defaultStaff.email} (password: Hipro@Admin2026)`);
   }
 
   console.log('Role and staff seeding complete!');

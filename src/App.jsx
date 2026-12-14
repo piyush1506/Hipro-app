@@ -10,6 +10,7 @@ import {
 import AdminApp from './admin/AdminApp.jsx';
 import VendorPanel from './admin/VendorPanel.jsx';
 import LoginPage from './admin/LoginPage.jsx';
+import AdventureLoginPage from './admin/AdventureLoginPage.jsx';
 import VendorRegisterPage from './admin/VendorRegisterPage.jsx';
 import AdminLoginPage from './admin/AdminLoginPage.jsx';
 
@@ -157,11 +158,12 @@ export default function App() {
       if (hash === '#client') return 'client';
       if (isAdminRouteMatch(path, hash, search)) {
         if (search.includes('redirect=')) {
-          try { window.history.replaceState(null, '', ADMIN_ROUTE); } catch (e) {}
+          try { window.history.replaceState(null, '', ADMIN_ROUTE); } catch (e) { }
         }
         return (token && role && role !== 'VENDOR') ? 'admin' : 'admin_login';
       }
       if (hash.includes('register') || path.includes('/register')) return 'register';
+      if (hash.includes('adventure-login') || path.includes('/adventure-login')) return 'adventure_login';
       return (token && role === 'VENDOR') ? 'vendor' : 'login';
     }
     return 'login';
@@ -182,6 +184,8 @@ export default function App() {
         setViewMode((token && role && role !== 'VENDOR') ? 'admin' : 'admin_login');
       } else if (hash.includes('register') || path.includes('/register')) {
         setViewMode('register');
+      } else if (hash.includes('adventure-login') || path.includes('/adventure-login')) {
+        setViewMode('adventure_login');
       } else {
         setViewMode((token && role === 'VENDOR') ? 'vendor' : 'login');
       }
@@ -306,19 +310,19 @@ export default function App() {
         const end = target;
         const duration = 1000;
         const startTime = performance.now();
-        
+
         const animate = (currentTime) => {
           const elapsed = currentTime - startTime;
           const progress = Math.min(elapsed / duration, 1);
           const easeOut = 1 - Math.pow(1 - progress, 3);
           const current = Math.round(start + (end - start) * easeOut);
           element.textContent = current >= end ? end : current;
-          
+
           if (progress < 1) {
             requestAnimationFrame(animate);
           }
         };
-        
+
         requestAnimationFrame(animate);
       };
 
@@ -504,8 +508,8 @@ export default function App() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reader: 'customer' })
-      }).catch(() => {});
-    } catch (_) {}
+      }).catch(() => { });
+    } catch (_) { }
   };
 
   const openChatModal = (context) => {
@@ -819,12 +823,33 @@ export default function App() {
     return (
       <VendorRegisterPage
         onRegisterSuccess={() => {
-          try { window.history.replaceState(null, '', '/'); } catch (e) {}
+          try { window.history.replaceState(null, '', '/'); } catch (e) { }
           setViewMode('vendor');
         }}
         onSwitchToLogin={() => {
-          try { window.history.pushState(null, '', '/'); } catch (e) {}
+          try { window.history.pushState(null, '', '/'); } catch (e) { }
           setViewMode('login');
+        }}
+      />
+    );
+  }
+  if (viewMode === 'adventure_login') {
+    return (
+      <AdventureLoginPage
+        onLoginSuccess={(role) => {
+          if (role && role !== 'VENDOR') {
+            setViewMode('admin');
+          } else {
+            setViewMode('vendor');
+          }
+        }}
+        onSwitchToConstructionLogin={() => {
+          try { window.history.pushState(null, '', '/'); } catch (e) { }
+          setViewMode('login');
+        }}
+        onSwitchToRegister={() => {
+          try { window.history.pushState(null, '', '/register'); } catch (e) { }
+          setViewMode('register');
         }}
       />
     );
@@ -839,8 +864,12 @@ export default function App() {
             setViewMode('vendor');
           }
         }}
+        onSwitchToAdventureLogin={() => {
+          try { window.history.pushState(null, '', '/adventure-login'); } catch (e) { }
+          setViewMode('adventure_login');
+        }}
         onSwitchToRegister={() => {
-          try { window.history.pushState(null, '', '/register'); } catch (e) {}
+          try { window.history.pushState(null, '', '/register'); } catch (e) { }
           setViewMode('register');
         }}
       />
@@ -849,13 +878,14 @@ export default function App() {
   if (viewMode === 'vendor') {
     return (
       <VendorPanel
-        onLogout={() => {
+        onLogout={(next) => {
           localStorage.removeItem('hipro_auth_token');
           localStorage.removeItem('hipro_user_role');
           localStorage.removeItem('hipro_user');
           localStorage.removeItem('hipro_vendor');
-          try { window.history.replaceState(null, '', '/'); } catch (e) {}
-          setViewMode('login');
+          const nextMode = next === 'adventure_login' ? 'adventure_login' : 'login';
+          try { window.history.replaceState(null, '', nextMode === 'adventure_login' ? '/adventure-login' : '/'); } catch (e) { }
+          setViewMode(nextMode);
         }}
       />
     );
@@ -869,7 +899,7 @@ export default function App() {
           localStorage.removeItem('hipro_user_role');
           localStorage.removeItem('hipro_user');
           localStorage.removeItem('hipro_vendor');
-          try { window.history.replaceState(null, '', '/'); } catch (e) {}
+          try { window.history.replaceState(null, '', '/'); } catch (e) { }
           setViewMode('login');
         }}
         onLogout={() => {
@@ -877,7 +907,7 @@ export default function App() {
           localStorage.removeItem('hipro_user_role');
           localStorage.removeItem('hipro_user');
           localStorage.removeItem('hipro_vendor');
-          try { window.history.replaceState(null, '', ADMIN_ROUTE); } catch (e) {}
+          try { window.history.replaceState(null, '', ADMIN_ROUTE); } catch (e) { }
           setViewMode('admin_login');
         }}
       />
@@ -902,1334 +932,718 @@ export default function App() {
       {/* Scrollable Screen Content */}
       <div className="app-content">
 
-          {/* ================= 1. HOME SCREEN: SHOWS CATEGORIES ================= */}
-          {currentScreen === 'home' && (
-            <div className="app-screen">
-              {/* Location Bar */}
-              <div style={{ padding: '12px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', borderBottom: '1px solid #F1F5F9' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <MapPin size={15} color="#0B2545" />
-                  <span style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>Bhilwara, Rajasthan</span>
-                  <ChevronDown size={14} color="#64748B" />
-                </div>
-                <button
-                  onClick={() => liveQuotation ? setCurrentScreen('estimation_review') : null}
-                  style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#F8FAFC', border: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', position: 'relative' }}
-                >
-                  <Bell size={16} color="#0B2545" />
-                  {liveQuotation && (
-                    <span style={{ position: 'absolute', top: '5px', right: '5px', width: '8px', height: '8px', borderRadius: '50%', background: '#EF4444' }} />
-                  )}
-                </button>
+        {/* ================= 1. HOME SCREEN: SHOWS CATEGORIES ================= */}
+        {currentScreen === 'home' && (
+          <div className="app-screen">
+            {/* Location Bar */}
+            <div style={{ padding: '12px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', borderBottom: '1px solid #F1F5F9' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <MapPin size={15} color="#0B2545" />
+                <span style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>Bhilwara, Rajasthan</span>
+                <ChevronDown size={14} color="#64748B" />
               </div>
+              <button
+                onClick={() => liveQuotation ? setCurrentScreen('estimation_review') : null}
+                style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#F8FAFC', border: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', position: 'relative' }}
+              >
+                <Bell size={16} color="#0B2545" />
+                {liveQuotation && (
+                  <span style={{ position: 'absolute', top: '5px', right: '5px', width: '8px', height: '8px', borderRadius: '50%', background: '#EF4444' }} />
+                )}
+              </button>
+            </div>
 
-              {/* Brand Header */}
-              <div style={{ padding: '14px 18px 8px 18px' }}>
-                <h1 style={{ fontSize: '18px', fontWeight: '800', color: '#0B2545', fontFamily: 'Outfit', letterSpacing: '0.5px' }}>
-                  HINDUSTAN PROJECTS
-                </h1>
-                <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '500', marginTop: '2px' }}>
-                  Construction &nbsp;|&nbsp; Architecture &nbsp;|&nbsp; Engineering
-                </div>
-              </div>
-
-              {/* How It Works - 3 Simple Steps */}
-              <div style={{ padding: '0 16px 12px 16px' }}>
-                <div style={{ fontSize: '13px', fontWeight: '800', color: '#0B2545', marginBottom: '10px', fontFamily: 'Outfit' }}>
-                  How It Works
-                </div>
-                <div className="steps-container">
-                  <div>
-                    <div className="step-badge">1</div>
-                    <div className="step-text">Choose a Service</div>
-                    <div className="step-subtext">Pick what needs repair at your home or office</div>
-                  </div>
-                  <div>
-                    <div className="step-badge">2</div>
-                    <div className="step-text">Upload Photos</div>
-                    <div className="step-subtext">Share photos of the damaged area for a free quote</div>
-                  </div>
-                  <div>
-                    <div className="step-badge">3</div>
-                    <div className="step-text">Approve &amp; Pay</div>
-                    <div className="step-subtext">Review the quotation, approve, and pay online</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* QUOTATION RECEIVED ALERT CARD */}
-              {liveQuotation && (
-                <div style={{ padding: '0 16px', marginBottom: '16px' }}>
-                  <div style={{ background: '#FFFFFF', border: '1.5px solid #3B82F6', borderRadius: '18px', padding: '14px', boxShadow: '0 4px 16px rgba(59, 130, 246, 0.12)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#EFF6FF', padding: '4px 8px', borderRadius: '12px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#2563EB', display: 'inline-block' }} />
-                        <span style={{ fontSize: '11px', fontWeight: '700', color: '#1D4ED8' }}>NEW QUOTATION RECEIVED</span>
-                      </div>
-                      <span style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>#{liveQuotation.quoteNumber}</span>
-                    </div>
-                    <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '12px' }}>
-                      <img
-                        src="https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=200&q=80"
-                        alt="Quotation Scope"
-                        style={{ width: '56px', height: '56px', borderRadius: '12px', objectFit: 'cover' }}
-                      />
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>Inspection & Waterproofing Scope</div>
-                        <div style={{ fontSize: '17px', fontWeight: '800', color: '#1D4ED8', marginTop: '2px' }}>
-                          ₹{liveQuotation.grandtotal?.toLocaleString('en-IN') || liveQuotation.grandtotal}
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => setCurrentScreen('estimation_review')}
-                      style={{ width: '100%', background: '#1D4ED8', color: '#fff', border: 'none', padding: '10px', borderRadius: '12px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-                    >
-                      View Quotation & Scope →
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Our Services Grid */}
-              <div style={{ padding: '0 16px 12px 16px' }}>
-                <div style={{ fontSize: '15px', fontWeight: '800', color: '#0B2545', marginBottom: '10px', fontFamily: 'Outfit' }}>
-                  Our Services
-                </div>
-                <div className="service-grid">
-                  {(categoriesList.length > 0 ? categoriesList : CATEGORIES).map((cat) => (
-                    <div
-                      key={cat.id}
-                      className="service-card"
-                      onClick={() => handleCategoryClick(cat)}
-                    >
-                      <div className="card-icon" style={{ background: cat.bg, color: cat.color }}>
-                        <cat.icon size={20} />
-                      </div>
-                      <div className="card-title">{cat.title}</div>
-                      <div className="card-desc">{cat.subtitle}</div>
-                      <div className="card-tag" style={{ background: cat.color, color: '#fff' }}>{cat.shortTitle}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Quick Action */}
-              <div style={{ padding: '0 16px 20px 16px' }}>
-                <button
-                  className="btn-clean-primary"
-                  onClick={() => handleCategoryClick(categoriesList.length > 0 ? categoriesList[0] : CATEGORIES[0])}
-                >
-                  <Wrench size={16} /> Get a Free Quote →
-                </button>
+            {/* Brand Header */}
+            <div style={{ padding: '14px 18px 8px 18px' }}>
+              <h1 style={{ fontSize: '18px', fontWeight: '800', color: '#0B2545', fontFamily: 'Outfit', letterSpacing: '0.5px' }}>
+                HINDUSTAN PROJECTS
+              </h1>
+              <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '500', marginTop: '2px' }}>
+                Construction &nbsp;|&nbsp; Architecture &nbsp;|&nbsp; Engineering
               </div>
             </div>
-          )}
 
-          {/* ================= SERVICES SCREEN: CLEAR SERVICE CATALOG ================= */}
-          {currentScreen === 'services' && (
-            <div className="app-screen">
-              <div className="sub-header">
-                <button className="back-btn" onClick={() => setCurrentScreen('home')}>
-                  <ArrowLeft size={18} />
-                </button>
-                <div className="sub-title">All Services</div>
-                <div style={{ width: '24px' }} />
+            {/* How It Works - 3 Simple Steps */}
+            <div style={{ padding: '0 16px 12px 16px' }}>
+              <div style={{ fontSize: '13px', fontWeight: '800', color: '#0B2545', marginBottom: '10px', fontFamily: 'Outfit' }}>
+                How It Works
               </div>
-
-              <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ fontSize: '13px', fontWeight: '800', color: '#0B2545', marginBottom: '8px', fontFamily: 'Outfit' }}>
-                  Choose what you need
+              <div className="steps-container">
+                <div>
+                  <div className="step-badge">1</div>
+                  <div className="step-text">Choose a Service</div>
+                  <div className="step-subtext">Pick what needs repair at your home or office</div>
                 </div>
-                <p style={{ fontSize: '12px', color: '#64748B', marginBottom: '16px', lineHeight: '1.4' }}>
-                  Select a service to describe your issue, upload photos of the damaged area, and get a free quotation.
-                </p>
-
-                <div className="service-grid">
-                  {(categoriesList.length > 0 ? categoriesList : CATEGORIES).map((cat) => (
-                    <div
-                      key={cat.id}
-                      className="service-card"
-                      onClick={() => handleCategoryClick(cat)}
-                    >
-                      <div className="card-icon" style={{ background: cat.bg, color: cat.color }}>
-                        <cat.icon size={20} />
-                      </div>
-                      <div className="card-title">{cat.title}</div>
-                      <div className="card-desc">{cat.subtitle}</div>
-                      <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748B', marginTop: '6px' }}>
-                        {cat.subcategories.length} sub-services
-                      </div>
-                    </div>
-                  ))}
+                <div>
+                  <div className="step-badge">2</div>
+                  <div className="step-text">Upload Photos</div>
+                  <div className="step-subtext">Share photos of the damaged area for a free quote</div>
                 </div>
-
-                <div style={{ background: '#F1F5F9', borderRadius: '12px', padding: '14px', marginTop: '8px' }}>
-                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#0B2545', marginBottom: '6px' }}>
-                    What happens next?
-                  </div>
-                  <div style={{ fontSize: '11.5px', color: '#64748B', lineHeight: '1.5' }}>
-                    • We review your photos and issue details<br />
-                    • You receive an itemized quotation (materials, labor, GST)<br />
-                    • Approve and pay online — work begins after payment
-                  </div>
+                <div>
+                  <div className="step-badge">3</div>
+                  <div className="step-text">Approve &amp; Pay</div>
+                  <div className="step-subtext">Review the quotation, approve, and pay online</div>
                 </div>
               </div>
             </div>
-          )}
 
-          {/* ================= 2. SUBCATEGORY PAGE (USER SELECTS CHECKBOXES & CLICKS NEXT) ================= */}
-          {currentScreen === 'subcategory_selection' && (
-            <div className="app-screen">
-              <div className="subscreen-top-header">
-                <button className="back-btn" onClick={() => setCurrentScreen('home')}>
-                  <ArrowLeft size={18} />
-                </button>
-                <div className="subscreen-title">{activeCategory.title}</div>
-                <div style={{ width: '24px' }} />
-              </div>
-
-              <div style={{ padding: '16px' }}>
-                {/* Category Header */}
-                <div style={{ display: 'flex', gap: '12px', alignItems: 'center', background: activeCategory.bg, padding: '14px', borderRadius: '16px', marginBottom: '14px' }}>
-                  <div style={{ width: '46px', height: '46px', borderRadius: '12px', background: '#fff', color: activeCategory.color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <activeCategory.icon size={24} />
+            {/* QUOTATION RECEIVED ALERT CARD */}
+            {liveQuotation && (
+              <div style={{ padding: '0 16px', marginBottom: '16px' }}>
+                <div style={{ background: '#FFFFFF', border: '1.5px solid #3B82F6', borderRadius: '18px', padding: '14px', boxShadow: '0 4px 16px rgba(59, 130, 246, 0.12)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#EFF6FF', padding: '4px 8px', borderRadius: '12px' }}>
+                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#2563EB', display: 'inline-block' }} />
+                      <span style={{ fontSize: '11px', fontWeight: '700', color: '#1D4ED8' }}>NEW QUOTATION RECEIVED</span>
+                    </div>
+                    <span style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>#{liveQuotation.quoteNumber}</span>
                   </div>
-                  <div>
-                    <h2 style={{ fontSize: '16px', fontWeight: '800', color: '#0B2545' }}>{activeCategory.title}</h2>
-                    <div style={{ fontSize: '11px', color: '#64748B' }}>{activeCategory.subtitle}</div>
-                  </div>
-                </div>
-
-                <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545', marginBottom: '6px' }}>
-                  Select Sub-Services (Checkboxes):
-                </div>
-                <p style={{ fontSize: '11px', color: '#64748B', marginBottom: '14px' }}>
-                  Check all the services you need. For each checked service, a sub-form will open next to upload patch photos.
-                </p>
-
-                {/* Subcategory Checkbox List */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '24px' }}>
-                  {activeCategory.subcategories.map((sub) => {
-                    const isChecked = selectedSubcategories.some(item => item.id === sub.id);
-                    return (
-                      <div
-                        key={sub.id}
-                        onClick={() => toggleSubcategoryCheck(sub)}
-                        style={{
-                          background: isChecked ? '#EFF6FF' : '#fff',
-                          border: `1.5px solid ${isChecked ? '#1D4ED8' : '#E2E8F0'}`,
-                          borderRadius: '14px',
-                          padding: '12px 14px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '12px',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease'
-                        }}
-                      >
-                        {/* Interactive Checkbox */}
-                        <div style={{
-                          width: '20px',
-                          height: '20px',
-                          borderRadius: '5px',
-                          border: `2px solid ${isChecked ? '#1D4ED8' : '#CBD5E1'}`,
-                          background: isChecked ? '#1D4ED8' : '#fff',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}>
-                          {isChecked && <Check size={14} color="#fff" />}
-                        </div>
-
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>{sub.name}</div>
-                          <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>{sub.desc}</div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* NEXT BUTTON */}
-                <button
-                  className="btn-hp-primary"
-                  onClick={handleStartSubforms}
-                  disabled={selectedSubcategories.length === 0}
-                  style={{ opacity: selectedSubcategories.length === 0 ? 0.6 : 1 }}
-                >
-                  Next ({selectedSubcategories.length} {selectedSubcategories.length === 1 ? 'Service' : 'Services'} Selected) →
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* ================= 3. SUB-FORM FOR EACH SUB-SERVICE INDIVIDUALLY (PATCH WORK & IMAGES) ================= */}
-          {currentScreen === 'subservice_patch_form' && (
-            <div className="app-screen">
-              <div className="subscreen-top-header">
-                <button className="back-btn" onClick={handlePrevSubservice}>
-                  <ArrowLeft size={18} />
-                </button>
-                <div className="subscreen-title">
-                  Sub-Service {currentSubformIdx + 1} of {selectedSubcategories.length}
-                </div>
-                <div style={{ width: '24px' }} />
-              </div>
-
-              <div style={{ padding: '16px' }}>
-                {/* Wizard Progress Indicator */}
-                <div className="wizard-progress-bar">
-                  <div style={{ fontSize: '11px', fontWeight: '700', color: '#0B2545' }}>
-                    SERVICE {currentSubformIdx + 1} OF {selectedSubcategories.length}
-                  </div>
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    {selectedSubcategories.map((_, idx) => (
-                      <div
-                        key={idx}
-                        style={{
-                          width: idx === currentSubformIdx ? '20px' : '8px',
-                          height: '8px',
-                          borderRadius: '4px',
-                          background: idx <= currentSubformIdx ? '#0B2545' : '#CBD5E1',
-                          transition: 'all 0.2s ease'
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Active Sub-Service Title Badge */}
-                <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '12px 14px', borderRadius: '14px', marginBottom: '16px' }}>
-                  <span style={{ fontSize: '10px', fontWeight: '800', color: '#1D4ED8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                    {activeCategory.title}
-                  </span>
-                  <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0B2545', marginTop: '2px' }}>
-                    {currentSubObj.name}
-                  </h3>
-                  <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
-                    {currentSubObj.desc}
-                  </div>
-                </div>
-
-                {/* 1. UPLOAD IMAGES FOR THIS SUB-SERVICE */}
-                <div style={{ marginBottom: '16px' }}>
-                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545', marginBottom: '4px' }}>
-                    1. Upload Images of Patch Work Area:
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '8px' }}>
-                    Upload clear photos of this specific damaged spot or crack.
-                  </div>
-
-                  {/* Photo Upload Zone */}
-                  <label style={{ display: 'block', border: '2px dashed #93C5FD', background: '#EFF6FF', borderRadius: '12px', padding: '14px', textAlign: 'center', cursor: 'pointer' }}>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleUploadPhoto}
-                      style={{ display: 'none' }}
+                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '12px' }}>
+                    <img
+                      src="https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=200&q=80"
+                      alt="Quotation Scope"
+                      style={{ width: '56px', height: '56px', borderRadius: '12px', objectFit: 'cover' }}
                     />
-                    <UploadCloud size={24} color="#1D4ED8" style={{ margin: '0 auto 4px auto' }} />
-                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#1D4ED8' }}>
-                      Tap to Take Photo or Upload Image
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>Inspection & Waterproofing Scope</div>
+                      <div style={{ fontSize: '17px', fontWeight: '800', color: '#1D4ED8', marginTop: '2px' }}>
+                        ₹{liveQuotation.grandtotal?.toLocaleString('en-IN') || liveQuotation.grandtotal}
+                      </div>
                     </div>
-                  </label>
-
-                  {/* Uploaded Photos Preview for this specific subservice */}
-                  {currentPatchData.photos && currentPatchData.photos.length > 0 && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginTop: '10px' }}>
-                      {currentPatchData.photos.map((pUrl, pIdx) => (
-                        <div key={pIdx} style={{ position: 'relative', height: '65px', borderRadius: '8px', overflow: 'hidden', border: '1px solid #CBD5E1' }}>
-                          <img src={pUrl} alt="Patch" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                          <button
-                            onClick={() => {
-                              const remaining = currentPatchData.photos.filter((_, i) => i !== pIdx);
-                              setPatchDataBySubId(prev => ({
-                                ...prev,
-                                [currentSubObj.id]: { ...currentPatchData, photos: remaining }
-                              }));
-                            }}
-                            style={{ position: 'absolute', top: '3px', right: '3px', background: 'rgba(0,0,0,0.6)', border: 'none', color: '#fff', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                          >
-                            <X size={10} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* 2. ENTER DETAILS OF THIS SUB-SERVICE */}
-                <div style={{ marginBottom: '24px' }}>
-                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545', marginBottom: '4px' }}>
-                    2. Patch Work Detail / Measurements:
                   </div>
-                  <textarea
-                    rows={3}
-                    value={currentPatchData.notes || ''}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setPatchDataBySubId(prev => ({
-                        ...prev,
-                        [currentSubObj.id]: { ...currentPatchData, notes: val }
-                      }));
-                    }}
-                    placeholder="Enter details like dimensions (e.g. 10x12 ft), depth of crack, wall location..."
-                    style={{ width: '100%', borderRadius: '10px', border: '1px solid #CBD5E1', padding: '10px', fontSize: '12px', outline: 'none' }}
-                  />
-                </div>
-
-                {/* Navigation Buttons: Previous / Next */}
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  {currentSubformIdx > 0 && (
-                    <button
-                      className="btn-hp-secondary"
-                      style={{ flex: 1 }}
-                      onClick={handlePrevSubservice}
-                    >
-                      ← Previous
-                    </button>
-                  )}
                   <button
-                    className="btn-hp-primary"
-                    style={{ flex: 2 }}
-                    onClick={handleNextSubservice}
+                    onClick={() => setCurrentScreen('estimation_review')}
+                    style={{ width: '100%', background: '#1D4ED8', color: '#fff', border: 'none', padding: '10px', borderRadius: '12px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                   >
-                    {currentSubformIdx < selectedSubcategories.length - 1
-                      ? `Next: ${selectedSubcategories[currentSubformIdx + 1]?.name} →`
-                      : 'Next: Select Date & Time →'
-                    }
+                    View Quotation & Scope →
                   </button>
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* ================= 4. DATE & TIME SELECTION SCREEN ================= */}
-          {currentScreen === 'schedule_date_time' && (
-            <div className="app-screen">
-              <div className="subscreen-top-header">
-                <button className="back-btn" onClick={() => setCurrentScreen('subservice_patch_form')}>
-                  <ArrowLeft size={18} />
-                </button>
-                <div className="subscreen-title">Select Date & Time</div>
-                <div style={{ width: '24px' }} />
+            {/* Our Services Grid */}
+            <div style={{ padding: '0 16px 12px 16px' }}>
+              <div style={{ fontSize: '15px', fontWeight: '800', color: '#0B2545', marginBottom: '10px', fontFamily: 'Outfit' }}>
+                Our Services
               </div>
-
-              <div style={{ padding: '16px' }}>
-                {/* Summary of configured sub-services */}
-                <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '10px 12px', borderRadius: '12px', marginBottom: '16px' }}>
-                  <div style={{ fontSize: '10px', color: '#64748B', fontWeight: '700' }}>
-                    CONFIGURED SUB-SERVICES ({selectedSubcategories.length}):
+              <div className="service-grid">
+                {(categoriesList.length > 0 ? categoriesList : CATEGORIES).map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="service-card"
+                    onClick={() => handleCategoryClick(cat)}
+                  >
+                    <div className="card-icon" style={{ background: cat.bg, color: cat.color }}>
+                      <cat.icon size={20} />
+                    </div>
+                    <div className="card-title">{cat.title}</div>
+                    <div className="card-desc">{cat.subtitle}</div>
+                    <div className="card-tag" style={{ background: cat.color, color: '#fff' }}>{cat.shortTitle}</div>
                   </div>
-                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545', marginTop: '2px' }}>
-                    {selectedSubcategories.map(s => s.name).join(' • ')}
-                  </div>
-                </div>
-
-                {/* 1. SELECT DATE */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>1. Select Date</span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>
-                    <span>&lt;</span> Apr 2025 <span>&gt;</span>
-                  </div>
-                </div>
-
-                <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '12px 8px', marginBottom: '18px' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', fontSize: '10px', color: '#94A3B8', fontWeight: '600', marginBottom: '8px' }}>
-                    <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', fontSize: '12px', fontWeight: '600' }}>
-                    {[13, 14, 15, 16, 17, 18, 19].map(date => (
-                      <div
-                        key={date}
-                        onClick={() => setSelectedDate(date)}
-                        style={{
-                          width: '32px',
-                          height: '32px',
-                          borderRadius: '50%',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          margin: '0 auto',
-                          cursor: 'pointer',
-                          background: selectedDate === date ? '#0B2545' : 'transparent',
-                          color: selectedDate === date ? '#fff' : '#0F172A',
-                          fontWeight: selectedDate === date ? '700' : '500'
-                        }}
-                      >
-                        {date}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 2. SELECT TIME */}
-                <div style={{ marginBottom: '16px' }}>
-                  <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545', marginBottom: '6px' }}>
-                    2. Select Time Window:
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px', marginBottom: '10px' }}>
-                    {[
-                      '09:00 AM - 11:00 AM',
-                      '11:30 AM - 01:30 PM',
-                      '02:30 PM - 04:30 PM',
-                      '05:00 PM - 07:00 PM'
-                    ].map(slot => (
-                      <button
-                        key={slot}
-                        onClick={() => setSelectedTimeSlot(slot)}
-                        style={{
-                          padding: '10px 8px',
-                          borderRadius: '10px',
-                          border: `1.5px solid ${selectedTimeSlot === slot ? '#0B2545' : '#E2E8F0'}`,
-                          background: selectedTimeSlot === slot ? '#0B2545' : '#fff',
-                          color: selectedTimeSlot === slot ? '#fff' : '#0F172A',
-                          fontSize: '11px',
-                          fontWeight: '600',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {slot}
-                      </button>
-                    ))}
-                  </div>
-
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
-                    Custom time note (optional):
-                  </label>
-                  <input
-                    type="text"
-                    value={customTimeNote}
-                    onChange={(e) => setCustomTimeNote(e.target.value)}
-                    placeholder="e.g. Please call before arriving"
-                    style={{ width: '100%', borderRadius: '10px', border: '1px solid #CBD5E1', padding: '10px 12px', fontSize: '12px', outline: 'none' }}
-                  />
-                </div>
-
-                <button
-                  className="btn-hp-primary"
-                  disabled={isSubmittingRequest}
-                  onClick={handleSendForQuotation}
-                >
-                  {isSubmittingRequest ? 'Submitting to Engineering Team...' : 'Send for Inspection & Quotation (₹0 Upfront)'}
-                </button>
+                ))}
               </div>
             </div>
-          )}
 
-          {/* ================= 4.5. REQUEST SUBMITTED — UNDER REVIEW BY ESTIMATOR ================= */}
-          {currentScreen === 'request_submitted' && (
-            <div className="app-screen" style={{ padding: '24px 16px', textAlign: 'center' }}>
-              <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#FEF3C7', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
-                <Clock size={36} />
-              </div>
-
-              <span style={{ fontSize: '11px', fontWeight: '800', background: '#FEF3C7', color: '#B45309', padding: '4px 10px', borderRadius: '8px', letterSpacing: '0.5px' }}>
-                🟡 UNDER ESTIMATOR REVIEW (₹0 UPFRONT)
-              </span>
-
-              <h2 style={{ fontSize: '18px', fontWeight: '800', color: '#0B2545', fontFamily: 'Outfit', marginTop: '12px', marginBottom: '6px' }}>
-                Request #{submittedRequest?.requestNumber || 'REQ-2026-0841'} Submitted!
-              </h2>
-
-              <p style={{ fontSize: '12px', color: '#64748B', lineHeight: '1.5', maxWidth: '320px', margin: '0 auto 20px auto' }}>
-                Our civil engineering team in Bhilwara is reviewing your uploaded damage photos & patch work notes.
-              </p>
-
-              {/* Request Details Card */}
-              <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '14px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
-                  <span style={{ fontSize: '11px', color: '#64748B' }}>Category:</span>
-                  <span style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>{activeCategory.title}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
-                  <span style={{ fontSize: '11px', color: '#64748B' }}>Sub-Services:</span>
-                  <span style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>{selectedSubcategories.length} Selected</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '11px', color: '#64748B' }}>Preferred Slot:</span>
-                  <span style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>{selectedDate} Apr 2025 ({selectedTimeSlot})</span>
-                </div>
-              </div>
-
-              {/* Simulate Admin Sending Quote Action */}
-              <div style={{ background: '#EFF6FF', border: '1.5px dashed #93C5FD', borderRadius: '16px', padding: '14px', marginBottom: '14px' }}>
-                <div style={{ fontSize: '12px', fontWeight: '800', color: '#1D4ED8', marginBottom: '4px' }}>
-                  👨‍💼 Admin / Estimator Simulation:
-                </div>
-                <div style={{ fontSize: '11px', color: '#475569', marginBottom: '10px' }}>
-                  As Admin, open the Estimator Desk to prepare custom material & labor pricing for this request.
-                </div>
-                <button
-                  onClick={() => {
-                    loadAdminRequests();
-                    setShowAdminDesk(true);
-                  }}
-                  style={{ width: '100%', background: '#1D4ED8', color: '#fff', border: 'none', padding: '10px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-                >
-                  <FileText size={14} /> Open Estimator Desk & Send Quote →
-                </button>
-              </div>
-
+            {/* Quick Action */}
+            <div style={{ padding: '0 16px 20px 16px' }}>
               <button
-                className="btn-hp-secondary"
-                onClick={() => setCurrentScreen('my_bookings')}
+                className="btn-clean-primary"
+                onClick={() => handleCategoryClick(categoriesList.length > 0 ? categoriesList[0] : CATEGORIES[0])}
               >
-                Track in My Bookings
+                <Wrench size={16} /> Get a Free Quote →
               </button>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* ================= 5. ESTIMATION / QUOTATION REVIEW (USER APPROVES THEN WE START WORKING) ================= */}
-          {currentScreen === 'estimation_review' && (
-            <div className="app-screen">
-              <div className="subscreen-top-header">
-                <button className="back-btn" onClick={() => setCurrentScreen('request_submitted')}>
-                  <ArrowLeft size={18} />
-                </button>
-                <div className="subscreen-title">Work Quotation</div>
-                <div style={{ width: '24px' }} />
+        {/* ================= SERVICES SCREEN: CLEAR SERVICE CATALOG ================= */}
+        {currentScreen === 'services' && (
+          <div className="app-screen">
+            <div className="sub-header">
+              <button className="back-btn" onClick={() => setCurrentScreen('home')}>
+                <ArrowLeft size={18} />
+              </button>
+              <div className="sub-title">All Services</div>
+              <div style={{ width: '24px' }} />
+            </div>
+
+            <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ fontSize: '13px', fontWeight: '800', color: '#0B2545', marginBottom: '8px', fontFamily: 'Outfit' }}>
+                Choose what you need
+              </div>
+              <p style={{ fontSize: '12px', color: '#64748B', marginBottom: '16px', lineHeight: '1.4' }}>
+                Select a service to describe your issue, upload photos of the damaged area, and get a free quotation.
+              </p>
+
+              <div className="service-grid">
+                {(categoriesList.length > 0 ? categoriesList : CATEGORIES).map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="service-card"
+                    onClick={() => handleCategoryClick(cat)}
+                  >
+                    <div className="card-icon" style={{ background: cat.bg, color: cat.color }}>
+                      <cat.icon size={20} />
+                    </div>
+                    <div className="card-title">{cat.title}</div>
+                    <div className="card-desc">{cat.subtitle}</div>
+                    <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748B', marginTop: '6px' }}>
+                      {cat.subcategories.length} sub-services
+                    </div>
+                  </div>
+                ))}
               </div>
 
-              <div style={{ padding: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <div>
-                    <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0B2545' }}>
-                      Quotation #{liveQuotation?.quoteNumber || 'EST-2026-8942'}
-                    </h3>
-                    <div style={{ fontSize: '11px', color: '#64748B' }}>
-                      Scheduled Date: <strong>{selectedDate} Apr 2025</strong> ({selectedTimeSlot})
-                    </div>
-                  </div>
-                  <span style={{ fontSize: '10px', fontWeight: '700', background: '#ECFDF5', color: '#047857', padding: '4px 8px', borderRadius: '6px' }}>
-                    {liveQuotation?.status === 'ACCEPTED' ? 'APPROVED' : 'QUOTATION READY'}
-                  </span>
+              <div style={{ background: '#F1F5F9', borderRadius: '12px', padding: '14px', marginTop: '8px' }}>
+                <div style={{ fontSize: '12px', fontWeight: '800', color: '#0B2545', marginBottom: '6px' }}>
+                  What happens next?
                 </div>
-
-                {/* Dynamic Itemized Line Items from Neon DB */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
-                  {liveQuotation?.lineItem && Array.isArray(liveQuotation.lineItem) && liveQuotation.lineItem.length > 0 ? (
-                    liveQuotation.lineItem.map((item, idx) => (
-                      <div key={idx} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '12px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px', marginBottom: '6px' }}>
-                          <span style={{ fontWeight: '800', fontSize: '12px', color: '#0B2545' }}>{item.item}</span>
-                          <span style={{ fontSize: '12px', fontWeight: '800', color: '#1D4ED8' }}>₹{Number(item.amount).toLocaleString()}</span>
-                        </div>
-                        <div style={{ fontSize: '11px', color: '#475569', background: '#F8FAFC', padding: '6px 8px', borderRadius: '6px' }}>
-                          Qty: {item.qty} {item.unit} @ ₹{item.rate}/{item.unit}
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    selectedSubcategories.map((sub, idx) => {
-                      const cost = 4200 + idx * 1800;
-                      const patch = patchDataBySubId[sub.id] || {};
-                      return (
-                        <div key={sub.id} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '12px' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px', marginBottom: '6px' }}>
-                            <span style={{ fontWeight: '800', fontSize: '12px', color: '#0B2545' }}>{sub.name}</span>
-                            <span style={{ fontSize: '12px', fontWeight: '800', color: '#1D4ED8' }}>₹{cost.toLocaleString()}</span>
-                          </div>
-                          <div style={{ fontSize: '11px', color: '#475569', background: '#F8FAFC', padding: '6px 8px', borderRadius: '6px' }}>
-                            "{patch.notes || 'Patch repair specified.'}"
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
+                <div style={{ fontSize: '11.5px', color: '#64748B', lineHeight: '1.5' }}>
+                  • We review your photos and issue details<br />
+                  • You receive an itemized quotation (materials, labor, GST)<br />
+                  • Approve and pay online — work begins after payment
                 </div>
-
-                {/* Total Summary (Calculated from Backend Quotation) */}
-                <div style={{ background: '#0B2545', color: '#fff', borderRadius: '16px', padding: '14px', marginBottom: '18px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', fontSize: '12px', opacity: 0.8 }}>
-                    <span>Material Cost</span>
-                    <span>₹{Number(liveQuotation?.materialCost || (selectedSubcategories.length * 2400)).toLocaleString()}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', fontSize: '12px', opacity: 0.8 }}>
-                    <span>Labor & Specialist Wages</span>
-                    <span>₹{Number(liveQuotation?.laborCost || (selectedSubcategories.length * 1800)).toLocaleString()}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', fontSize: '12px', opacity: 0.8 }}>
-                    <span>GST (18%)</span>
-                    <span>₹{Number(liveQuotation?.taxGST || 585).toLocaleString()}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: '8px' }}>
-                    <div>
-                      <div style={{ fontSize: '11px', opacity: 0.8 }}>TOTAL PAYABLE</div>
-                      <div style={{ fontSize: '10px', color: '#F59E0B' }}>Includes all materials, labor & GST</div>
-                    </div>
-                    <div style={{ fontSize: '20px', fontWeight: '800', fontFamily: 'Outfit', color: '#F59E0B' }}>
-                      ₹{Number(liveQuotation?.grandtotal || liveQuotation?.totalCost || (selectedSubcategories.length * 4200 + 1800)).toLocaleString()}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Action: Approve Quotation then we start working */}
-                <button
-                  className="btn-hp-primary"
-                  onClick={handleApproveQuotation}
-                >
-                  Approve Quotation & Proceed to Payment
-                </button>
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* ================= 6. PAYMENT SCREEN ================= */}
-          {currentScreen === 'payment' && (
-            <div className="app-screen">
-              <div className="subscreen-top-header">
-                <button className="back-btn" onClick={() => setCurrentScreen('estimation_review')}>
-                  <ArrowLeft size={18} />
-                </button>
-                <div className="subscreen-title">Payment</div>
-                <div style={{ width: '24px' }} />
+        {/* ================= 2. SUBCATEGORY PAGE (USER SELECTS CHECKBOXES & CLICKS NEXT) ================= */}
+        {currentScreen === 'subcategory_selection' && (
+          <div className="app-screen">
+            <div className="subscreen-top-header">
+              <button className="back-btn" onClick={() => setCurrentScreen('home')}>
+                <ArrowLeft size={18} />
+              </button>
+              <div className="subscreen-title">{activeCategory.title}</div>
+              <div style={{ width: '24px' }} />
+            </div>
+
+            <div style={{ padding: '16px' }}>
+              {/* Category Header */}
+              <div style={{ display: 'flex', gap: '12px', alignItems: 'center', background: activeCategory.bg, padding: '14px', borderRadius: '16px', marginBottom: '14px' }}>
+                <div style={{ width: '46px', height: '46px', borderRadius: '12px', background: '#fff', color: activeCategory.color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <activeCategory.icon size={24} />
+                </div>
+                <div>
+                  <h2 style={{ fontSize: '16px', fontWeight: '800', color: '#0B2545' }}>{activeCategory.title}</h2>
+                  <div style={{ fontSize: '11px', color: '#64748B' }}>{activeCategory.subtitle}</div>
+                </div>
               </div>
 
-              <div style={{ padding: '16px' }}>
-                <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '14px', marginBottom: '18px' }}>
-                  <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>Approved Quotation Amount</div>
-                  <div style={{ fontSize: '24px', fontWeight: '800', color: '#0B2545', fontFamily: 'Outfit' }}>
-                    ₹{Number(liveQuotation?.grandtotal || liveQuotation?.totalCost || (selectedSubcategories.length * 4200 + 1800)).toLocaleString()}
-                  </div>
-                </div>
+              <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545', marginBottom: '6px' }}>
+                Select Sub-Services (Checkboxes):
+              </div>
+              <p style={{ fontSize: '11px', color: '#64748B', marginBottom: '14px' }}>
+                Check all the services you need. For each checked service, a sub-form will open next to upload patch photos.
+              </p>
 
-                <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545', marginBottom: '10px' }}>
-                  Select Payment Method
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px' }}>
-                  {[
-                    { id: 'upi', label: 'UPI (Google Pay, PhonePe, Paytm)' },
-                    { id: 'card', label: 'Card (Visa, MasterCard, RuPay)' },
-                    { id: 'wallet', label: 'Wallet (Paytm, PhonePe)' },
-                    { id: 'netbanking', label: 'Net Banking' },
-                    { id: 'cod', label: 'Milestone / Post-Service Payment' }
-                  ].map(method => (
+              {/* Subcategory Checkbox List */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '24px' }}>
+                {activeCategory.subcategories.map((sub) => {
+                  const isChecked = selectedSubcategories.some(item => item.id === sub.id);
+                  return (
                     <div
-                      key={method.id}
-                      onClick={() => setSelectedPaymentMethod(method.id)}
+                      key={sub.id}
+                      onClick={() => toggleSubcategoryCheck(sub)}
                       style={{
-                        background: '#fff',
-                        border: `1.5px solid ${selectedPaymentMethod === method.id ? '#1D4ED8' : '#E2E8F0'}`,
-                        borderRadius: '12px',
+                        background: isChecked ? '#EFF6FF' : '#fff',
+                        border: `1.5px solid ${isChecked ? '#1D4ED8' : '#E2E8F0'}`,
+                        borderRadius: '14px',
                         padding: '12px 14px',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
-                        cursor: 'pointer'
+                        gap: '12px',
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease'
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <div style={{ width: '18px', height: '18px', borderRadius: '50%', border: `2px solid ${selectedPaymentMethod === method.id ? '#1D4ED8' : '#CBD5E1'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          {selectedPaymentMethod === method.id && (
-                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#1D4ED8' }} />
-                          )}
-                        </div>
-                        <span style={{ fontSize: '12px', fontWeight: '600', color: '#0F172A' }}>{method.label}</span>
+                      {/* Interactive Checkbox */}
+                      <div style={{
+                        width: '20px',
+                        height: '20px',
+                        borderRadius: '5px',
+                        border: `2px solid ${isChecked ? '#1D4ED8' : '#CBD5E1'}`,
+                        background: isChecked ? '#1D4ED8' : '#fff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}>
+                        {isChecked && <Check size={14} color="#fff" />}
                       </div>
-                      <ChevronRight size={14} color="#94A3B8" />
+
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>{sub.name}</div>
+                        <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>{sub.desc}</div>
+                      </div>
                     </div>
+                  );
+                })}
+              </div>
+
+              {/* NEXT BUTTON */}
+              <button
+                className="btn-hp-primary"
+                onClick={handleStartSubforms}
+                disabled={selectedSubcategories.length === 0}
+                style={{ opacity: selectedSubcategories.length === 0 ? 0.6 : 1 }}
+              >
+                Next ({selectedSubcategories.length} {selectedSubcategories.length === 1 ? 'Service' : 'Services'} Selected) →
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ================= 3. SUB-FORM FOR EACH SUB-SERVICE INDIVIDUALLY (PATCH WORK & IMAGES) ================= */}
+        {currentScreen === 'subservice_patch_form' && (
+          <div className="app-screen">
+            <div className="subscreen-top-header">
+              <button className="back-btn" onClick={handlePrevSubservice}>
+                <ArrowLeft size={18} />
+              </button>
+              <div className="subscreen-title">
+                Sub-Service {currentSubformIdx + 1} of {selectedSubcategories.length}
+              </div>
+              <div style={{ width: '24px' }} />
+            </div>
+
+            <div style={{ padding: '16px' }}>
+              {/* Wizard Progress Indicator */}
+              <div className="wizard-progress-bar">
+                <div style={{ fontSize: '11px', fontWeight: '700', color: '#0B2545' }}>
+                  SERVICE {currentSubformIdx + 1} OF {selectedSubcategories.length}
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  {selectedSubcategories.map((_, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        width: idx === currentSubformIdx ? '20px' : '8px',
+                        height: '8px',
+                        borderRadius: '4px',
+                        background: idx <= currentSubformIdx ? '#0B2545' : '#CBD5E1',
+                        transition: 'all 0.2s ease'
+                      }}
+                    />
                   ))}
                 </div>
+              </div>
 
+              {/* Active Sub-Service Title Badge */}
+              <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '12px 14px', borderRadius: '14px', marginBottom: '16px' }}>
+                <span style={{ fontSize: '10px', fontWeight: '800', color: '#1D4ED8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  {activeCategory.title}
+                </span>
+                <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0B2545', marginTop: '2px' }}>
+                  {currentSubObj.name}
+                </h3>
+                <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                  {currentSubObj.desc}
+                </div>
+              </div>
+
+              {/* 1. UPLOAD IMAGES FOR THIS SUB-SERVICE */}
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545', marginBottom: '4px' }}>
+                  1. Upload Images of Patch Work Area:
+                </div>
+                <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '8px' }}>
+                  Upload clear photos of this specific damaged spot or crack.
+                </div>
+
+                {/* Photo Upload Zone */}
+                <label style={{ display: 'block', border: '2px dashed #93C5FD', background: '#EFF6FF', borderRadius: '12px', padding: '14px', textAlign: 'center', cursor: 'pointer' }}>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleUploadPhoto}
+                    style={{ display: 'none' }}
+                  />
+                  <UploadCloud size={24} color="#1D4ED8" style={{ margin: '0 auto 4px auto' }} />
+                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#1D4ED8' }}>
+                    Tap to Take Photo or Upload Image
+                  </div>
+                </label>
+
+                {/* Uploaded Photos Preview for this specific subservice */}
+                {currentPatchData.photos && currentPatchData.photos.length > 0 && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginTop: '10px' }}>
+                    {currentPatchData.photos.map((pUrl, pIdx) => (
+                      <div key={pIdx} style={{ position: 'relative', height: '65px', borderRadius: '8px', overflow: 'hidden', border: '1px solid #CBD5E1' }}>
+                        <img src={pUrl} alt="Patch" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <button
+                          onClick={() => {
+                            const remaining = currentPatchData.photos.filter((_, i) => i !== pIdx);
+                            setPatchDataBySubId(prev => ({
+                              ...prev,
+                              [currentSubObj.id]: { ...currentPatchData, photos: remaining }
+                            }));
+                          }}
+                          style={{ position: 'absolute', top: '3px', right: '3px', background: 'rgba(0,0,0,0.6)', border: 'none', color: '#fff', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                        >
+                          <X size={10} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 2. ENTER DETAILS OF THIS SUB-SERVICE */}
+              <div style={{ marginBottom: '24px' }}>
+                <div style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545', marginBottom: '4px' }}>
+                  2. Patch Work Detail / Measurements:
+                </div>
+                <textarea
+                  rows={3}
+                  value={currentPatchData.notes || ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setPatchDataBySubId(prev => ({
+                      ...prev,
+                      [currentSubObj.id]: { ...currentPatchData, notes: val }
+                    }));
+                  }}
+                  placeholder="Enter details like dimensions (e.g. 10x12 ft), depth of crack, wall location..."
+                  style={{ width: '100%', borderRadius: '10px', border: '1px solid #CBD5E1', padding: '10px', fontSize: '12px', outline: 'none' }}
+                />
+              </div>
+
+              {/* Navigation Buttons: Previous / Next */}
+              <div style={{ display: 'flex', gap: '10px' }}>
+                {currentSubformIdx > 0 && (
+                  <button
+                    className="btn-hp-secondary"
+                    style={{ flex: 1 }}
+                    onClick={handlePrevSubservice}
+                  >
+                    ← Previous
+                  </button>
+                )}
                 <button
                   className="btn-hp-primary"
-                  onClick={() => setCurrentScreen('confirmation')}
+                  style={{ flex: 2 }}
+                  onClick={handleNextSubservice}
                 >
-                  Pay Now & Start Work
+                  {currentSubformIdx < selectedSubcategories.length - 1
+                    ? `Next: ${selectedSubcategories[currentSubformIdx + 1]?.name} →`
+                    : 'Next: Select Date & Time →'
+                  }
                 </button>
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* ================= 7. CONFIRMATION & WORK STARTED ================= */}
-          {currentScreen === 'confirmation' && (
-            <div className="app-screen" style={{ padding: '24px 20px', textAlign: 'center', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-              <div style={{ width: '70px', height: '70px', borderRadius: '50%', background: '#ECFDF5', color: '#10B981', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
-                <CheckCircle2 size={42} />
+        {/* ================= 4. DATE & TIME SELECTION SCREEN ================= */}
+        {currentScreen === 'schedule_date_time' && (
+          <div className="app-screen">
+            <div className="subscreen-top-header">
+              <button className="back-btn" onClick={() => setCurrentScreen('subservice_patch_form')}>
+                <ArrowLeft size={18} />
+              </button>
+              <div className="subscreen-title">Select Date & Time</div>
+              <div style={{ width: '24px' }} />
+            </div>
+
+            <div style={{ padding: '16px' }}>
+              {/* Summary of configured sub-services */}
+              <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '10px 12px', borderRadius: '12px', marginBottom: '16px' }}>
+                <div style={{ fontSize: '10px', color: '#64748B', fontWeight: '700' }}>
+                  CONFIGURED SUB-SERVICES ({selectedSubcategories.length}):
+                </div>
+                <div style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545', marginTop: '2px' }}>
+                  {selectedSubcategories.map(s => s.name).join(' • ')}
+                </div>
               </div>
 
-              <h1 style={{ fontSize: '20px', fontWeight: '800', color: '#0B2545', fontFamily: 'Outfit' }}>
-                Quotation Approved & Work Started!
-              </h1>
-              <p style={{ fontSize: '12px', color: '#64748B', marginTop: '4px', marginBottom: '20px' }}>
-                Scheduled for <strong>{selectedDate} Apr 2025</strong> ({selectedTimeSlot}). Our team has started working!
-              </p>
+              {/* 1. SELECT DATE */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <span style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>1. Select Date</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>
+                  <span>&lt;</span> Apr 2025 <span>&gt;</span>
+                </div>
+              </div>
 
-              <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '16px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '24px' }}>
-                <div>
-                  <div style={{ fontSize: '10px', color: '#94A3B8', fontWeight: '600' }}>SCHEDULED DATE & TIME</div>
-                  <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>{selectedDate} Apr 2025 • {selectedTimeSlot}</div>
+              <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '12px 8px', marginBottom: '18px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', fontSize: '10px', color: '#94A3B8', fontWeight: '600', marginBottom: '8px' }}>
+                  <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
                 </div>
-                <div>
-                  <div style={{ fontSize: '10px', color: '#94A3B8', fontWeight: '600' }}>SERVICES APPROVED ({selectedSubcategories.length})</div>
-                  <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>
-                    {selectedSubcategories.map(s => s.name).join(', ')}
-                  </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', fontSize: '12px', fontWeight: '600' }}>
+                  {[13, 14, 15, 16, 17, 18, 19].map(date => (
+                    <div
+                      key={date}
+                      onClick={() => setSelectedDate(date)}
+                      style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: '50%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        margin: '0 auto',
+                        cursor: 'pointer',
+                        background: selectedDate === date ? '#0B2545' : 'transparent',
+                        color: selectedDate === date ? '#fff' : '#0F172A',
+                        fontWeight: selectedDate === date ? '700' : '500'
+                      }}
+                    >
+                      {date}
+                    </div>
+                  ))}
                 </div>
-                <div>
-                  <div style={{ fontSize: '10px', color: '#94A3B8', fontWeight: '600' }}>SERVICE EXECUTION</div>
-                  <div style={{ fontSize: '13px', fontWeight: '700', color: '#10B981' }}>Standard Engineering Quality</div>
+              </div>
+
+              {/* 2. SELECT TIME */}
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545', marginBottom: '6px' }}>
+                  2. Select Time Window:
                 </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px', marginBottom: '10px' }}>
+                  {[
+                    '09:00 AM - 11:00 AM',
+                    '11:30 AM - 01:30 PM',
+                    '02:30 PM - 04:30 PM',
+                    '05:00 PM - 07:00 PM'
+                  ].map(slot => (
+                    <button
+                      key={slot}
+                      onClick={() => setSelectedTimeSlot(slot)}
+                      style={{
+                        padding: '10px 8px',
+                        borderRadius: '10px',
+                        border: `1.5px solid ${selectedTimeSlot === slot ? '#0B2545' : '#E2E8F0'}`,
+                        background: selectedTimeSlot === slot ? '#0B2545' : '#fff',
+                        color: selectedTimeSlot === slot ? '#fff' : '#0F172A',
+                        fontSize: '11px',
+                        fontWeight: '600',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {slot}
+                    </button>
+                  ))}
+                </div>
+
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                  Custom time note (optional):
+                </label>
+                <input
+                  type="text"
+                  value={customTimeNote}
+                  onChange={(e) => setCustomTimeNote(e.target.value)}
+                  placeholder="e.g. Please call before arriving"
+                  style={{ width: '100%', borderRadius: '10px', border: '1px solid #CBD5E1', padding: '10px 12px', fontSize: '12px', outline: 'none' }}
+                />
               </div>
 
               <button
                 className="btn-hp-primary"
-                style={{ marginBottom: '10px' }}
-                onClick={() => setCurrentScreen('my_bookings')}
+                disabled={isSubmittingRequest}
+                onClick={handleSendForQuotation}
               >
-                Track Work Progress
+                {isSubmittingRequest ? 'Submitting to Engineering Team...' : 'Send for Inspection & Quotation (₹0 Upfront)'}
               </button>
+            </div>
+          </div>
+        )}
 
+        {/* ================= 4.5. REQUEST SUBMITTED — UNDER REVIEW BY ESTIMATOR ================= */}
+        {currentScreen === 'request_submitted' && (
+          <div className="app-screen" style={{ padding: '24px 16px', textAlign: 'center' }}>
+            <div style={{ width: '64px', height: '64px', borderRadius: '50%', background: '#FEF3C7', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
+              <Clock size={36} />
+            </div>
+
+            <span style={{ fontSize: '11px', fontWeight: '800', background: '#FEF3C7', color: '#B45309', padding: '4px 10px', borderRadius: '8px', letterSpacing: '0.5px' }}>
+              🟡 UNDER ESTIMATOR REVIEW (₹0 UPFRONT)
+            </span>
+
+            <h2 style={{ fontSize: '18px', fontWeight: '800', color: '#0B2545', fontFamily: 'Outfit', marginTop: '12px', marginBottom: '6px' }}>
+              Request #{submittedRequest?.requestNumber || 'REQ-2026-0841'} Submitted!
+            </h2>
+
+            <p style={{ fontSize: '12px', color: '#64748B', lineHeight: '1.5', maxWidth: '320px', margin: '0 auto 20px auto' }}>
+              Our civil engineering team in Bhilwara is reviewing your uploaded damage photos & patch work notes.
+            </p>
+
+            {/* Request Details Card */}
+            <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '14px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
+                <span style={{ fontSize: '11px', color: '#64748B' }}>Category:</span>
+                <span style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>{activeCategory.title}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
+                <span style={{ fontSize: '11px', color: '#64748B' }}>Sub-Services:</span>
+                <span style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>{selectedSubcategories.length} Selected</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: '11px', color: '#64748B' }}>Preferred Slot:</span>
+                <span style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>{selectedDate} Apr 2025 ({selectedTimeSlot})</span>
+              </div>
+            </div>
+
+            {/* Simulate Admin Sending Quote Action */}
+            <div style={{ background: '#EFF6FF', border: '1.5px dashed #93C5FD', borderRadius: '16px', padding: '14px', marginBottom: '14px' }}>
+              <div style={{ fontSize: '12px', fontWeight: '800', color: '#1D4ED8', marginBottom: '4px' }}>
+                👨‍💼 Admin / Estimator Simulation:
+              </div>
+              <div style={{ fontSize: '11px', color: '#475569', marginBottom: '10px' }}>
+                As Admin, open the Estimator Desk to prepare custom material & labor pricing for this request.
+              </div>
               <button
-                className="btn-hp-secondary"
-                onClick={() => setCurrentScreen('home')}
+                onClick={() => {
+                  loadAdminRequests();
+                  setShowAdminDesk(true);
+                }}
+                style={{ width: '100%', background: '#1D4ED8', color: '#fff', border: 'none', padding: '10px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
               >
-                Back to Home
+                <FileText size={14} /> Open Estimator Desk & Send Quote →
               </button>
             </div>
-          )}
 
-          {/* ================= 8. REQUESTS & QUOTATIONS ================= */}
-          {currentScreen === 'my_bookings' && (
-            <div className="app-screen">
-              <div className="subscreen-top-header">
-                <button className="back-btn" onClick={() => setCurrentScreen('home')}>
-                  <ArrowLeft size={18} />
-                </button>
-                <div className="subscreen-title">Requests & Quotations</div>
-                <button
-                  onClick={() => openChatModal({ title: 'Support Desk', type: 'GENERAL' })}
-                  style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#1864E8' }}
-                >
-                  <MessageSquare size={18} />
-                </button>
-              </div>
+            <button
+              className="btn-hp-secondary"
+              onClick={() => setCurrentScreen('my_bookings')}
+            >
+              Track in My Bookings
+            </button>
+          </div>
+        )}
 
-              {/* 3-Section Switcher: [ Requests ] & [ Direct Bookings ] & [ Quotations ] */}
-              <div style={{ padding: '8px 16px', background: '#fff', borderBottom: '1px solid #F1F5F9' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', background: '#F1F5F9', borderRadius: '12px', padding: '3px', gap: '2px' }}>
-                  <button
-                    onClick={() => setRequestsTab('requests')}
-                    style={{
-                      background: requestsTab === 'requests' ? '#fff' : 'transparent',
-                      color: requestsTab === 'requests' ? '#0B2545' : '#64748B',
-                      border: 'none',
-                      borderRadius: '10px',
-                      padding: '8px 4px',
-                      fontSize: '11px',
-                      fontWeight: requestsTab === 'requests' ? '700' : '600',
-                      cursor: 'pointer',
-                      boxShadow: requestsTab === 'requests' ? '0 1px 4px rgba(0,0,0,0.06)' : 'none',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    📋 Requests ({allBackendRequests.length})
-                  </button>
-                  <button
-                    onClick={() => setRequestsTab('direct_bookings')}
-                    style={{
-                      background: requestsTab === 'direct_bookings' ? '#fff' : 'transparent',
-                      color: requestsTab === 'direct_bookings' ? '#0B2545' : '#64748B',
-                      border: 'none',
-                      borderRadius: '10px',
-                      padding: '8px 4px',
-                      fontSize: '11px',
-                      fontWeight: requestsTab === 'direct_bookings' ? '700' : '600',
-                      cursor: 'pointer',
-                      boxShadow: requestsTab === 'direct_bookings' ? '0 1px 4px rgba(0,0,0,0.06)' : 'none',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    ⚡ Bookings ({customerBookings.length})
-                  </button>
-                  <button
-                    onClick={() => setRequestsTab('quotations')}
-                    style={{
-                      background: requestsTab === 'quotations' ? '#fff' : 'transparent',
-                      color: requestsTab === 'quotations' ? '#0B2545' : '#64748B',
-                      border: 'none',
-                      borderRadius: '10px',
-                      padding: '8px 4px',
-                      fontSize: '11px',
-                      fontWeight: requestsTab === 'quotations' ? '700' : '600',
-                      cursor: 'pointer',
-                      boxShadow: requestsTab === 'quotations' ? '0 1px 4px rgba(0,0,0,0.06)' : 'none',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    🧾 Quotes ({liveQuotation ? 1 : 0})
-                  </button>
-                </div>
-              </div>
-
-              <div style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {requestsTab === 'requests' && (
-                  // REQUESTS SECTION
-                  <>
-                    {allBackendRequests.length === 0 ? (
-                      <div style={{ textAlign: 'center', padding: '30px 16px', color: '#64748B' }}>
-                        <p style={{ fontSize: '13px', fontWeight: '600' }}>No Inspection Requests Yet</p>
-                        <p style={{ fontSize: '11.5px', marginTop: '4px' }}>Submit an inspection request from Home to book repairs.</p>
-                      </div>
-                    ) : (
-                      allBackendRequests.map((reqItem) => {
-                        const isCompleted = (reqItem.status || '').toUpperCase() === 'COMPLETED' || (reqItem.status || '').toUpperCase() === 'WORK_DONE';
-                        const hasRated = reqItem.customerRating !== null && reqItem.customerRating !== undefined;
-                        const currentRatingInput = ratingInputs[reqItem.id] || { rating: 5, review: '' };
-
-                        return (
-                          <div key={reqItem.id} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '14px', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                              <div>
-                                <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>
-                                  {reqItem.subServiceCode || reqItem.servicecode || 'Inspection Request'}
-                                </div>
-                                <div style={{ fontSize: '11px', color: '#64748B' }}>
-                                  #{reqItem.requestNumber || reqItem.id?.slice(0, 8)} • {reqItem.preferredDate || 'Scheduled'} {reqItem.preferredTime ? `(${reqItem.preferredTime})` : ''}
-                                </div>
-                              </div>
-                              <span style={{
-                                fontSize: '10px',
-                                fontWeight: '700',
-                                background: isCompleted ? '#ECFDF5' : '#EFF6FF',
-                                color: isCompleted ? '#047857' : '#1D4ED8',
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                border: isCompleted ? '1px solid #A7F3D0' : '1px solid #BFDBFE'
-                              }}>
-                                {reqItem.status}
-                              </span>
-                            </div>
-
-                            {reqItem.addressline && (
-                              <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '6px' }}>
-                                📍 {reqItem.addressline} {reqItem.location ? `• ${reqItem.location}` : ''}
-                              </div>
-                            )}
-
-                            {reqItem.assignedVendorName && (
-                              <div style={{ fontSize: '11px', color: '#0F172A', background: '#F8FAFC', padding: '6px 10px', borderRadius: '8px', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                <span>👷 Contractor: <strong>{reqItem.assignedVendorName}</strong></span>
-                                {isCompleted && <span style={{ fontSize: '10px', color: '#16A34A', fontWeight: '700' }}>✓ Handover Done</span>}
-                              </div>
-                            )}
-
-                            {/* RATING SECTION WHEN SERVICE IS COMPLETED */}
-                            {isCompleted && (
-                              <div style={{ marginTop: '8px', padding: '12px', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '12px' }}>
-                                {hasRated ? (
-                                  <div>
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                                      <span style={{ fontSize: '11px', fontWeight: '700', color: '#92400E' }}>Your Service Rating & Review</span>
-                                      <span style={{ fontSize: '13px', fontWeight: '800', color: '#D97706' }}>
-                                        {'★'.repeat(Math.round(reqItem.customerRating))}
-                                        <span style={{ fontSize: '11px', marginLeft: '4px', color: '#78350F' }}>({reqItem.customerRating.toFixed(1)} / 5.0)</span>
-                                      </span>
-                                    </div>
-                                    {reqItem.customerReview && (
-                                      <div style={{ fontSize: '11.5px', color: '#78350F', fontStyle: 'italic', background: '#FEF3C7', padding: '6px 8px', borderRadius: '6px', marginTop: '4px' }}>
-                                        "{reqItem.customerReview}"
-                                      </div>
-                                    )}
-                                    <div style={{ fontSize: '10px', color: '#B45309', marginTop: '6px' }}>
-                                      ✓ Rating stored in contractor profile
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div>
-                                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#92400E', marginBottom: '4px' }}>
-                                      ⭐ Service Completed! How was your experience?
-                                    </div>
-                                    <div style={{ fontSize: '11px', color: '#B45309', marginBottom: '8px' }}>
-                                      Please rate {reqItem.assignedVendorName || 'the assigned contractor'} to complete your feedback:
-                                    </div>
-
-                                    {/* Star Selector */}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
-                                      {[1, 2, 3, 4, 5].map((star) => (
-                                        <button
-                                          key={star}
-                                          type="button"
-                                          onClick={() => handleRatingStarClick(reqItem.id, star)}
-                                          style={{
-                                            background: 'transparent',
-                                            border: 'none',
-                                            cursor: 'pointer',
-                                            fontSize: '22px',
-                                            color: star <= (currentRatingInput.rating || 5) ? '#F59E0B' : '#D1D5DB',
-                                            padding: '0 2px'
-                                          }}
-                                        >
-                                          ★
-                                        </button>
-                                      ))}
-                                      <span style={{ fontSize: '12px', fontWeight: '700', color: '#92400E', marginLeft: '6px' }}>
-                                        ({currentRatingInput.rating || 5} Stars)
-                                      </span>
-                                    </div>
-
-                                    {/* Review Text */}
-                                    <textarea
-                                      rows={2}
-                                      placeholder="Share your experience (e.g. Work quality, punctuality, professionalism)..."
-                                      value={currentRatingInput.review || ''}
-                                      onChange={(e) => handleRatingReviewChange(reqItem.id, e.target.value)}
-                                      style={{
-                                        width: '100%',
-                                        boxSizing: 'border-box',
-                                        borderRadius: '8px',
-                                        border: '1px solid #FCD34D',
-                                        padding: '8px',
-                                        fontSize: '11.5px',
-                                        outline: 'none',
-                                        fontFamily: 'inherit',
-                                        background: '#fff',
-                                        resize: 'none'
-                                      }}
-                                    />
-
-                                    <button
-                                      type="button"
-                                      disabled={currentRatingInput.isSubmitting}
-                                      onClick={() => handleSubmitRequestRating(reqItem.id)}
-                                      style={{
-                                        marginTop: '8px',
-                                        width: '100%',
-                                        background: '#D97706',
-                                        color: '#fff',
-                                        border: 'none',
-                                        borderRadius: '8px',
-                                        padding: '8px',
-                                        fontSize: '12px',
-                                        fontWeight: '700',
-                                        cursor: 'pointer'
-                                      }}
-                                    >
-                                      {currentRatingInput.isSubmitting ? 'Submitting Rating...' : 'Submit Rating & Feedback'}
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-
-                            <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
-                              <button
-                                onClick={() => openChatModal({ title: 'Inspection Support', type: 'REQUEST', tag: reqItem.servicecode, requestId: reqItem.id })}
-                                style={{ flex: 1, background: '#EFF6FF', color: '#1864E8', border: '1px solid #BFDBFE', padding: '8px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
-                              >
-                                💬 Chat with Engineer
-                              </button>
-                              {liveQuotation && (
-                                <button
-                                  onClick={() => setCurrentScreen('estimation_review')}
-                                  style={{ flex: 1, background: '#10B981', color: '#fff', border: 'none', padding: '8px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer' }}
-                                >
-                                  View Quotation
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                  </>
-                )}
-
-                {requestsTab === 'direct_bookings' && (
-                  // DIRECT BOOKINGS SECTION
-                  <>
-                    {customerBookings.length === 0 ? (
-                      <div style={{ textAlign: 'center', padding: '30px 16px', color: '#64748B' }}>
-                        <p style={{ fontSize: '13px', fontWeight: '600' }}>No Direct Maintenance Bookings Yet</p>
-                        <p style={{ fontSize: '11.5px', marginTop: '4px' }}>Book instant home repair or maintenance service anytime.</p>
-                      </div>
-                    ) : (
-                      customerBookings.map((b) => {
-                        const isCompleted = (b.status || '').toUpperCase() === 'COMPLETED';
-                        const hasRated = b.customerRating !== null && b.customerRating !== undefined;
-                        const currentRatingInput = ratingInputs[b.id] || { rating: 5, review: '' };
-
-                        return (
-                          <div key={b.id} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '14px', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                              <div>
-                                <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>
-                                  {b.subServiceName || b.serviceName || 'Direct Service Booking'}
-                                </div>
-                                <div style={{ fontSize: '11px', color: '#64748B' }}>
-                                  #{b.bookingNumber} • {b.scheduledDate || 'Date TBD'} ({b.scheduledSlot || 'Slot TBD'})
-                                </div>
-                              </div>
-                              <span style={{
-                                fontSize: '10px',
-                                fontWeight: '700',
-                                background: isCompleted ? '#ECFDF5' : '#EFF6FF',
-                                color: isCompleted ? '#047857' : '#1D4ED8',
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                border: isCompleted ? '1px solid #A7F3D0' : '1px solid #BFDBFE'
-                              }}>
-                                {b.status}
-                              </span>
-                            </div>
-
-                            {b.technicianName && (
-                              <div style={{ fontSize: '11px', color: '#0F172A', background: '#F8FAFC', padding: '6px 10px', borderRadius: '8px', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                <span>👷 Assigned Specialist: <strong>{b.technicianName}</strong></span>
-                                {b.technicianPhone && <span style={{ fontSize: '10px', color: '#64748B' }}>{b.technicianPhone}</span>}
-                              </div>
-                            )}
-
-                            {/* RATING SECTION FOR DIRECT BOOKING WHEN COMPLETED */}
-                            {isCompleted && (
-                              <div style={{ marginTop: '8px', padding: '12px', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '12px' }}>
-                                {hasRated ? (
-                                  <div>
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                                      <span style={{ fontSize: '11px', fontWeight: '700', color: '#92400E' }}>Your Service Rating & Review</span>
-                                      <span style={{ fontSize: '13px', fontWeight: '800', color: '#D97706' }}>
-                                        {'★'.repeat(Math.round(b.customerRating))}
-                                        <span style={{ fontSize: '11px', marginLeft: '4px', color: '#78350F' }}>({b.customerRating.toFixed(1)} / 5.0)</span>
-                                      </span>
-                                    </div>
-                                    {b.customerReview && (
-                                      <div style={{ fontSize: '11.5px', color: '#78350F', fontStyle: 'italic', background: '#FEF3C7', padding: '6px 8px', borderRadius: '6px', marginTop: '4px' }}>
-                                        "{b.customerReview}"
-                                      </div>
-                                    )}
-                                    <div style={{ fontSize: '10px', color: '#B45309', marginTop: '6px' }}>
-                                      ✓ Rating stored in contractor profile
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div>
-                                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#92400E', marginBottom: '4px' }}>
-                                      ⭐ Service Completed! How was your experience?
-                                    </div>
-                                    <div style={{ fontSize: '11px', color: '#B45309', marginBottom: '8px' }}>
-                                      Please rate {b.technicianName || 'the assigned contractor'} for this maintenance service:
-                                    </div>
-
-                                    {/* Star Selector */}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
-                                      {[1, 2, 3, 4, 5].map((star) => (
-                                        <button
-                                          key={star}
-                                          type="button"
-                                          onClick={() => handleRatingStarClick(b.id, star)}
-                                          style={{
-                                            background: 'transparent',
-                                            border: 'none',
-                                            cursor: 'pointer',
-                                            fontSize: '22px',
-                                            color: star <= (currentRatingInput.rating || 5) ? '#F59E0B' : '#D1D5DB',
-                                            padding: '0 2px'
-                                          }}
-                                        >
-                                          ★
-                                        </button>
-                                      ))}
-                                      <span style={{ fontSize: '12px', fontWeight: '700', color: '#92400E', marginLeft: '6px' }}>
-                                        ({currentRatingInput.rating || 5} Stars)
-                                      </span>
-                                    </div>
-
-                                    {/* Review Text */}
-                                    <textarea
-                                      rows={2}
-                                      placeholder="Share your experience (e.g. Quick arrival, neat work, highly recommended)..."
-                                      value={currentRatingInput.review || ''}
-                                      onChange={(e) => handleRatingReviewChange(b.id, e.target.value)}
-                                      style={{
-                                        width: '100%',
-                                        boxSizing: 'border-box',
-                                        borderRadius: '8px',
-                                        border: '1px solid #FCD34D',
-                                        padding: '8px',
-                                        fontSize: '11.5px',
-                                        outline: 'none',
-                                        fontFamily: 'inherit',
-                                        background: '#fff',
-                                        resize: 'none'
-                                      }}
-                                    />
-
-                                    <button
-                                      type="button"
-                                      disabled={currentRatingInput.isSubmitting}
-                                      onClick={() => handleSubmitBookingRating(b.id)}
-                                      style={{
-                                        marginTop: '8px',
-                                        width: '100%',
-                                        background: '#D97706',
-                                        color: '#fff',
-                                        border: 'none',
-                                        borderRadius: '8px',
-                                        padding: '8px',
-                                        fontSize: '12px',
-                                        fontWeight: '700',
-                                        cursor: 'pointer'
-                                      }}
-                                    >
-                                      {currentRatingInput.isSubmitting ? 'Submitting Rating...' : 'Submit Rating & Feedback'}
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-
-                            <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
-                              <button
-                                onClick={() => openChatModal({ title: 'Maintenance Support', type: 'GENERAL', tag: b.subServiceName })}
-                                style={{ flex: 1, background: '#EFF6FF', color: '#1864E8', border: '1px solid #BFDBFE', padding: '8px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
-                              >
-                                💬 Support Chat
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                  </>
-                )}
-
-                {requestsTab === 'quotations' && (
-                  // QUOTATIONS SECTION
-                  <>
-                    {liveQuotation ? (
-                      <div style={{ background: '#fff', border: '1px solid #3B82F6', borderRadius: '16px', padding: '14px', boxShadow: '0 4px 14px rgba(59,130,246,0.1)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                          <span style={{ fontSize: '12px', fontWeight: '800', color: '#1D4ED8', fontFamily: 'monospace' }}>
-                            #{liveQuotation.quoteNumber}
-                          </span>
-                          <span style={{ fontSize: '10px', fontWeight: '700', background: '#FEF3C7', color: '#D97706', padding: '3px 8px', borderRadius: '6px' }}>
-                            Pending Decision
-                          </span>
-                        </div>
-                        <div style={{ fontSize: '14px', fontWeight: '700', color: '#0B2545', marginBottom: '4px' }}>
-                          Inspection & Waterproofing Scope
-                        </div>
-                        <div style={{ fontSize: '18px', fontWeight: '800', color: '#1D4ED8', marginBottom: '12px' }}>
-                          ₹{liveQuotation.grandtotal?.toLocaleString('en-IN') || liveQuotation.grandtotal}
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <button
-                            onClick={() => setCurrentScreen('estimation_review')}
-                            style={{ flex: 1, background: '#1864E8', color: '#fff', border: 'none', padding: '9px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
-                          >
-                            Review Scope →
-                          </button>
-                          <button
-                            onClick={() => openChatModal({ title: 'Quotation Discussion', type: 'QUOTATION', quoteNumber: liveQuotation.quoteNumber, amount: liveQuotation.grandtotal })}
-                            style={{ flex: 1, background: '#F8FAFC', color: '#1864E8', border: '1px solid #CBD5E1', padding: '9px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
-                          >
-                            💬 Discuss Quote
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div style={{ textAlign: 'center', padding: '30px 16px', color: '#64748B' }}>
-                        <p style={{ fontSize: '13px', fontWeight: '600' }}>No Quotations Issued Yet</p>
-                        <p style={{ fontSize: '11.5px', marginTop: '4px' }}>Once admin inspects your site, quotations will be listed here.</p>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
+        {/* ================= 5. ESTIMATION / QUOTATION REVIEW (USER APPROVES THEN WE START WORKING) ================= */}
+        {currentScreen === 'estimation_review' && (
+          <div className="app-screen">
+            <div className="subscreen-top-header">
+              <button className="back-btn" onClick={() => setCurrentScreen('request_submitted')}>
+                <ArrowLeft size={18} />
+              </button>
+              <div className="subscreen-title">Work Quotation</div>
+              <div style={{ width: '24px' }} />
             </div>
-          )}
 
-          {/* ================= 9. PROJECTS ================= */}
-          {currentScreen === 'projects' && (
-            <div className="app-screen">
-              <div className="subscreen-top-header">
-                <button className="back-btn" onClick={() => setCurrentScreen('home')}>
-                  <ArrowLeft size={18} />
-                </button>
-                <div className="subscreen-title">Our Projects</div>
-                <div style={{ width: '24px' }} />
-              </div>
-
-              <div style={{ padding: '8px 16px 20px 16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
-                  <div style={{ height: '140px', width: '100%', position: 'relative' }}>
-                    <img
-                      src="/images/hero_villa.jpg"
-                      alt="Modern Villa"
-                      onError={(e) => { e.target.src = '/images/construction_site.svg'; }}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                    <span style={{ position: 'absolute', top: '10px', right: '10px', background: '#EFF6FF', color: '#1D4ED8', fontSize: '10px', fontWeight: '700', padding: '3px 8px', borderRadius: '6px' }}>
-                      Residential
-                    </span>
-                  </div>
-                  <div style={{ padding: '12px' }}>
-                    <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0B2545' }}>Modern Residential Villa</h3>
-                    <p style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>Bhilwara • 2024</p>
-                  </div>
-                </div>
-
-                <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
-                  <div style={{ height: '140px', width: '100%', position: 'relative' }}>
-                    <img
-                      src="/images/warehouse.svg"
-                      alt="Warehouse"
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                    <span style={{ position: 'absolute', top: '10px', right: '10px', background: '#F0FDF4', color: '#15803D', fontSize: '10px', fontWeight: '700', padding: '3px 8px', borderRadius: '6px' }}>
-                      Industrial
-                    </span>
-                  </div>
-                  <div style={{ padding: '12px' }}>
-                    <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0B2545' }}>Industrial Warehouse</h3>
-                    <p style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>Bhilwara • 2023</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ================= 10. PROFILE ================= */}
-          {currentScreen === 'profile' && (
-            <div className="app-screen">
-              <div className="subscreen-top-header">
-                <button className="back-btn" onClick={() => setCurrentScreen('home')}>
-                  <ArrowLeft size={18} />
-                </button>
-                <div className="subscreen-title">Profile</div>
-                <div style={{ width: '24px' }} />
-              </div>
-
-              <div style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: '14px', background: '#fff', borderBottom: '1px solid #E2E8F0' }}>
-                <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: '#0B2545', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px', fontWeight: '800' }}>
-                  PK
-                </div>
+            <div style={{ padding: '16px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                 <div>
-                  <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#0B2545' }}>Piyush Kumar</h3>
-                  <div style={{ fontSize: '12px', color: '#64748B' }}>piyush@gmail.com</div>
+                  <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0B2545' }}>
+                    Quotation #{liveQuotation?.quoteNumber || 'EST-2026-8942'}
+                  </h3>
+                  <div style={{ fontSize: '11px', color: '#64748B' }}>
+                    Scheduled Date: <strong>{selectedDate} Apr 2025</strong> ({selectedTimeSlot})
+                  </div>
+                </div>
+                <span style={{ fontSize: '10px', fontWeight: '700', background: '#ECFDF5', color: '#047857', padding: '4px 8px', borderRadius: '6px' }}>
+                  {liveQuotation?.status === 'ACCEPTED' ? 'APPROVED' : 'QUOTATION READY'}
+                </span>
+              </div>
+
+              {/* Dynamic Itemized Line Items from Neon DB */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
+                {liveQuotation?.lineItem && Array.isArray(liveQuotation.lineItem) && liveQuotation.lineItem.length > 0 ? (
+                  liveQuotation.lineItem.map((item, idx) => (
+                    <div key={idx} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px', marginBottom: '6px' }}>
+                        <span style={{ fontWeight: '800', fontSize: '12px', color: '#0B2545' }}>{item.item}</span>
+                        <span style={{ fontSize: '12px', fontWeight: '800', color: '#1D4ED8' }}>₹{Number(item.amount).toLocaleString()}</span>
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#475569', background: '#F8FAFC', padding: '6px 8px', borderRadius: '6px' }}>
+                        Qty: {item.qty} {item.unit} @ ₹{item.rate}/{item.unit}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  selectedSubcategories.map((sub, idx) => {
+                    const cost = 4200 + idx * 1800;
+                    const patch = patchDataBySubId[sub.id] || {};
+                    return (
+                      <div key={sub.id} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '12px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px', marginBottom: '6px' }}>
+                          <span style={{ fontWeight: '800', fontSize: '12px', color: '#0B2545' }}>{sub.name}</span>
+                          <span style={{ fontSize: '12px', fontWeight: '800', color: '#1D4ED8' }}>₹{cost.toLocaleString()}</span>
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#475569', background: '#F8FAFC', padding: '6px 8px', borderRadius: '6px' }}>
+                          "{patch.notes || 'Patch repair specified.'}"
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Total Summary (Calculated from Backend Quotation) */}
+              <div style={{ background: '#0B2545', color: '#fff', borderRadius: '16px', padding: '14px', marginBottom: '18px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', fontSize: '12px', opacity: 0.8 }}>
+                  <span>Material Cost</span>
+                  <span>₹{Number(liveQuotation?.materialCost || (selectedSubcategories.length * 2400)).toLocaleString()}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', fontSize: '12px', opacity: 0.8 }}>
+                  <span>Labor & Specialist Wages</span>
+                  <span>₹{Number(liveQuotation?.laborCost || (selectedSubcategories.length * 1800)).toLocaleString()}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', fontSize: '12px', opacity: 0.8 }}>
+                  <span>GST (18%)</span>
+                  <span>₹{Number(liveQuotation?.taxGST || 585).toLocaleString()}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: '8px' }}>
+                  <div>
+                    <div style={{ fontSize: '11px', opacity: 0.8 }}>TOTAL PAYABLE</div>
+                    <div style={{ fontSize: '10px', color: '#F59E0B' }}>Includes all materials, labor & GST</div>
+                  </div>
+                  <div style={{ fontSize: '20px', fontWeight: '800', fontFamily: 'Outfit', color: '#F59E0B' }}>
+                    ₹{Number(liveQuotation?.grandtotal || liveQuotation?.totalCost || (selectedSubcategories.length * 4200 + 1800)).toLocaleString()}
+                  </div>
                 </div>
               </div>
 
-              <div style={{ padding: '12px 16px 24px 16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              {/* Action: Approve Quotation then we start working */}
+              <button
+                className="btn-hp-primary"
+                onClick={handleApproveQuotation}
+              >
+                Approve Quotation & Proceed to Payment
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ================= 6. PAYMENT SCREEN ================= */}
+        {currentScreen === 'payment' && (
+          <div className="app-screen">
+            <div className="subscreen-top-header">
+              <button className="back-btn" onClick={() => setCurrentScreen('estimation_review')}>
+                <ArrowLeft size={18} />
+              </button>
+              <div className="subscreen-title">Payment</div>
+              <div style={{ width: '24px' }} />
+            </div>
+
+            <div style={{ padding: '16px' }}>
+              <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '14px', marginBottom: '18px' }}>
+                <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>Approved Quotation Amount</div>
+                <div style={{ fontSize: '24px', fontWeight: '800', color: '#0B2545', fontFamily: 'Outfit' }}>
+                  ₹{Number(liveQuotation?.grandtotal || liveQuotation?.totalCost || (selectedSubcategories.length * 4200 + 1800)).toLocaleString()}
+                </div>
+              </div>
+
+              <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545', marginBottom: '10px' }}>
+                Select Payment Method
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px' }}>
                 {[
-                  { label: 'My Requests', icon: Calendar, action: () => setCurrentScreen('my_bookings') },
-                  { label: 'My Addresses', icon: MapPin },
-                  { label: 'Payment Methods', icon: CreditCard, action: () => setCurrentScreen('payment') },
-                  { label: 'Notifications', icon: Bell },
-                  { label: 'Help & Support', icon: PhoneCall },
-                  { label: 'About Us', icon: Info },
-                  { label: 'Log Out', icon: LogOut, color: '#EF4444' }
-                ].map((item, idx) => (
+                  { id: 'upi', label: 'UPI (Google Pay, PhonePe, Paytm)' },
+                  { id: 'card', label: 'Card (Visa, MasterCard, RuPay)' },
+                  { id: 'wallet', label: 'Wallet (Paytm, PhonePe)' },
+                  { id: 'netbanking', label: 'Net Banking' },
+                  { id: 'cod', label: 'Milestone / Post-Service Payment' }
+                ].map(method => (
                   <div
-                    key={idx}
-                    onClick={item.action}
+                    key={method.id}
+                    onClick={() => setSelectedPaymentMethod(method.id)}
                     style={{
                       background: '#fff',
-                      border: '1px solid #F1F5F9',
+                      border: `1.5px solid ${selectedPaymentMethod === method.id ? '#1D4ED8' : '#E2E8F0'}`,
                       borderRadius: '12px',
                       padding: '12px 14px',
                       display: 'flex',
@@ -2238,67 +1652,683 @@ export default function App() {
                       cursor: 'pointer'
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <item.icon size={16} color={item.color || '#0B2545'} />
-                      <span style={{ fontSize: '13px', fontWeight: '600', color: item.color || '#0F172A' }}>
-                        {item.label}
-                      </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div style={{ width: '18px', height: '18px', borderRadius: '50%', border: `2px solid ${selectedPaymentMethod === method.id ? '#1D4ED8' : '#CBD5E1'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        {selectedPaymentMethod === method.id && (
+                          <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#1D4ED8' }} />
+                        )}
+                      </div>
+                      <span style={{ fontSize: '12px', fontWeight: '600', color: '#0F172A' }}>{method.label}</span>
                     </div>
                     <ChevronRight size={14} color="#94A3B8" />
                   </div>
                 ))}
               </div>
+
+              <button
+                className="btn-hp-primary"
+                onClick={() => setCurrentScreen('confirmation')}
+              >
+                Pay Now & Start Work
+              </button>
             </div>
-          )}
+          </div>
+        )}
 
-        </div>
+        {/* ================= 7. CONFIRMATION & WORK STARTED ================= */}
+        {currentScreen === 'confirmation' && (
+          <div className="app-screen" style={{ padding: '24px 20px', textAlign: 'center', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            <div style={{ width: '70px', height: '70px', borderRadius: '50%', background: '#ECFDF5', color: '#10B981', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
+              <CheckCircle2 size={42} />
+            </div>
 
-        {/* 5-Tab Bottom Navigation Bar */}
-        {showBottomNav && (
-          <div className="app-bottom-nav">
+            <h1 style={{ fontSize: '20px', fontWeight: '800', color: '#0B2545', fontFamily: 'Outfit' }}>
+              Quotation Approved & Work Started!
+            </h1>
+            <p style={{ fontSize: '12px', color: '#64748B', marginTop: '4px', marginBottom: '20px' }}>
+              Scheduled for <strong>{selectedDate} Apr 2025</strong> ({selectedTimeSlot}). Our team has started working!
+            </p>
+
+            <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '16px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '24px' }}>
+              <div>
+                <div style={{ fontSize: '10px', color: '#94A3B8', fontWeight: '600' }}>SCHEDULED DATE & TIME</div>
+                <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>{selectedDate} Apr 2025 • {selectedTimeSlot}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: '10px', color: '#94A3B8', fontWeight: '600' }}>SERVICES APPROVED ({selectedSubcategories.length})</div>
+                <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>
+                  {selectedSubcategories.map(s => s.name).join(', ')}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '10px', color: '#94A3B8', fontWeight: '600' }}>SERVICE EXECUTION</div>
+                <div style={{ fontSize: '13px', fontWeight: '700', color: '#10B981' }}>Standard Engineering Quality</div>
+              </div>
+            </div>
+
             <button
-              className={`nav-tab ${activeTab === 'home' ? 'active' : ''}`}
-              onClick={() => navigateToTab('home')}
+              className="btn-hp-primary"
+              style={{ marginBottom: '10px' }}
+              onClick={() => setCurrentScreen('my_bookings')}
             >
-              <Home size={19} className="nav-icon" />
-              <span>Home</span>
+              Track Work Progress
             </button>
 
             <button
-              className={`nav-tab ${activeTab === 'services' ? 'active' : ''}`}
-              onClick={() => navigateToTab('services')}
+              className="btn-hp-secondary"
+              onClick={() => setCurrentScreen('home')}
             >
-              <Grid size={19} className="nav-icon" />
-              <span>Services</span>
-            </button>
-
-            <button
-              className={`nav-tab ${activeTab === 'bookings' ? 'active' : ''}`}
-              onClick={() => navigateToTab('bookings')}
-            >
-              <Calendar size={19} className="nav-icon" />
-              <span>My Bookings</span>
-            </button>
-
-            <button
-              className={`nav-tab ${activeTab === 'projects' ? 'active' : ''}`}
-              onClick={() => navigateToTab('projects')}
-            >
-              <Briefcase size={19} className="nav-icon" />
-              <span>Projects</span>
-            </button>
-
-            <button
-              className={`nav-tab ${activeTab === 'profile' ? 'active' : ''}`}
-              onClick={() => navigateToTab('profile')}
-            >
-              <User size={19} className="nav-icon" />
-              <span>Profile</span>
+              Back to Home
             </button>
           </div>
         )}
 
-  {/* ================= 💬 EXPERT CHAT BOTTOM SHEET / MODAL ================= */}
+        {/* ================= 8. REQUESTS & QUOTATIONS ================= */}
+        {currentScreen === 'my_bookings' && (
+          <div className="app-screen">
+            <div className="subscreen-top-header">
+              <button className="back-btn" onClick={() => setCurrentScreen('home')}>
+                <ArrowLeft size={18} />
+              </button>
+              <div className="subscreen-title">Requests & Quotations</div>
+              <button
+                onClick={() => openChatModal({ title: 'Support Desk', type: 'GENERAL' })}
+                style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#1864E8' }}
+              >
+                <MessageSquare size={18} />
+              </button>
+            </div>
+
+            {/* 3-Section Switcher: [ Requests ] & [ Direct Bookings ] & [ Quotations ] */}
+            <div style={{ padding: '8px 16px', background: '#fff', borderBottom: '1px solid #F1F5F9' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', background: '#F1F5F9', borderRadius: '12px', padding: '3px', gap: '2px' }}>
+                <button
+                  onClick={() => setRequestsTab('requests')}
+                  style={{
+                    background: requestsTab === 'requests' ? '#fff' : 'transparent',
+                    color: requestsTab === 'requests' ? '#0B2545' : '#64748B',
+                    border: 'none',
+                    borderRadius: '10px',
+                    padding: '8px 4px',
+                    fontSize: '11px',
+                    fontWeight: requestsTab === 'requests' ? '700' : '600',
+                    cursor: 'pointer',
+                    boxShadow: requestsTab === 'requests' ? '0 1px 4px rgba(0,0,0,0.06)' : 'none',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  📋 Requests ({allBackendRequests.length})
+                </button>
+                <button
+                  onClick={() => setRequestsTab('direct_bookings')}
+                  style={{
+                    background: requestsTab === 'direct_bookings' ? '#fff' : 'transparent',
+                    color: requestsTab === 'direct_bookings' ? '#0B2545' : '#64748B',
+                    border: 'none',
+                    borderRadius: '10px',
+                    padding: '8px 4px',
+                    fontSize: '11px',
+                    fontWeight: requestsTab === 'direct_bookings' ? '700' : '600',
+                    cursor: 'pointer',
+                    boxShadow: requestsTab === 'direct_bookings' ? '0 1px 4px rgba(0,0,0,0.06)' : 'none',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  ⚡ Bookings ({customerBookings.length})
+                </button>
+                <button
+                  onClick={() => setRequestsTab('quotations')}
+                  style={{
+                    background: requestsTab === 'quotations' ? '#fff' : 'transparent',
+                    color: requestsTab === 'quotations' ? '#0B2545' : '#64748B',
+                    border: 'none',
+                    borderRadius: '10px',
+                    padding: '8px 4px',
+                    fontSize: '11px',
+                    fontWeight: requestsTab === 'quotations' ? '700' : '600',
+                    cursor: 'pointer',
+                    boxShadow: requestsTab === 'quotations' ? '0 1px 4px rgba(0,0,0,0.06)' : 'none',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  🧾 Quotes ({liveQuotation ? 1 : 0})
+                </button>
+              </div>
+            </div>
+
+            <div style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {requestsTab === 'requests' && (
+                // REQUESTS SECTION
+                <>
+                  {allBackendRequests.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '30px 16px', color: '#64748B' }}>
+                      <p style={{ fontSize: '13px', fontWeight: '600' }}>No Inspection Requests Yet</p>
+                      <p style={{ fontSize: '11.5px', marginTop: '4px' }}>Submit an inspection request from Home to book repairs.</p>
+                    </div>
+                  ) : (
+                    allBackendRequests.map((reqItem) => {
+                      const isCompleted = (reqItem.status || '').toUpperCase() === 'COMPLETED' || (reqItem.status || '').toUpperCase() === 'WORK_DONE';
+                      const hasRated = reqItem.customerRating !== null && reqItem.customerRating !== undefined;
+                      const currentRatingInput = ratingInputs[reqItem.id] || { rating: 5, review: '' };
+
+                      return (
+                        <div key={reqItem.id} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '14px', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                            <div>
+                              <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>
+                                {reqItem.subServiceCode || reqItem.servicecode || 'Inspection Request'}
+                              </div>
+                              <div style={{ fontSize: '11px', color: '#64748B' }}>
+                                #{reqItem.requestNumber || reqItem.id?.slice(0, 8)} • {reqItem.preferredDate || 'Scheduled'} {reqItem.preferredTime ? `(${reqItem.preferredTime})` : ''}
+                              </div>
+                            </div>
+                            <span style={{
+                              fontSize: '10px',
+                              fontWeight: '700',
+                              background: isCompleted ? '#ECFDF5' : '#EFF6FF',
+                              color: isCompleted ? '#047857' : '#1D4ED8',
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              border: isCompleted ? '1px solid #A7F3D0' : '1px solid #BFDBFE'
+                            }}>
+                              {reqItem.status}
+                            </span>
+                          </div>
+
+                          {reqItem.addressline && (
+                            <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '6px' }}>
+                              📍 {reqItem.addressline} {reqItem.location ? `• ${reqItem.location}` : ''}
+                            </div>
+                          )}
+
+                          {reqItem.assignedVendorName && (
+                            <div style={{ fontSize: '11px', color: '#0F172A', background: '#F8FAFC', padding: '6px 10px', borderRadius: '8px', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <span>👷 Contractor: <strong>{reqItem.assignedVendorName}</strong></span>
+                              {isCompleted && <span style={{ fontSize: '10px', color: '#16A34A', fontWeight: '700' }}>✓ Handover Done</span>}
+                            </div>
+                          )}
+
+                          {/* RATING SECTION WHEN SERVICE IS COMPLETED */}
+                          {isCompleted && (
+                            <div style={{ marginTop: '8px', padding: '12px', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '12px' }}>
+                              {hasRated ? (
+                                <div>
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                    <span style={{ fontSize: '11px', fontWeight: '700', color: '#92400E' }}>Your Service Rating & Review</span>
+                                    <span style={{ fontSize: '13px', fontWeight: '800', color: '#D97706' }}>
+                                      {'★'.repeat(Math.round(reqItem.customerRating))}
+                                      <span style={{ fontSize: '11px', marginLeft: '4px', color: '#78350F' }}>({reqItem.customerRating.toFixed(1)} / 5.0)</span>
+                                    </span>
+                                  </div>
+                                  {reqItem.customerReview && (
+                                    <div style={{ fontSize: '11.5px', color: '#78350F', fontStyle: 'italic', background: '#FEF3C7', padding: '6px 8px', borderRadius: '6px', marginTop: '4px' }}>
+                                      "{reqItem.customerReview}"
+                                    </div>
+                                  )}
+                                  <div style={{ fontSize: '10px', color: '#B45309', marginTop: '6px' }}>
+                                    ✓ Rating stored in contractor profile
+                                  </div>
+                                </div>
+                              ) : (
+                                <div>
+                                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#92400E', marginBottom: '4px' }}>
+                                    ⭐ Service Completed! How was your experience?
+                                  </div>
+                                  <div style={{ fontSize: '11px', color: '#B45309', marginBottom: '8px' }}>
+                                    Please rate {reqItem.assignedVendorName || 'the assigned contractor'} to complete your feedback:
+                                  </div>
+
+                                  {/* Star Selector */}
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
+                                    {[1, 2, 3, 4, 5].map((star) => (
+                                      <button
+                                        key={star}
+                                        type="button"
+                                        onClick={() => handleRatingStarClick(reqItem.id, star)}
+                                        style={{
+                                          background: 'transparent',
+                                          border: 'none',
+                                          cursor: 'pointer',
+                                          fontSize: '22px',
+                                          color: star <= (currentRatingInput.rating || 5) ? '#F59E0B' : '#D1D5DB',
+                                          padding: '0 2px'
+                                        }}
+                                      >
+                                        ★
+                                      </button>
+                                    ))}
+                                    <span style={{ fontSize: '12px', fontWeight: '700', color: '#92400E', marginLeft: '6px' }}>
+                                      ({currentRatingInput.rating || 5} Stars)
+                                    </span>
+                                  </div>
+
+                                  {/* Review Text */}
+                                  <textarea
+                                    rows={2}
+                                    placeholder="Share your experience (e.g. Work quality, punctuality, professionalism)..."
+                                    value={currentRatingInput.review || ''}
+                                    onChange={(e) => handleRatingReviewChange(reqItem.id, e.target.value)}
+                                    style={{
+                                      width: '100%',
+                                      boxSizing: 'border-box',
+                                      borderRadius: '8px',
+                                      border: '1px solid #FCD34D',
+                                      padding: '8px',
+                                      fontSize: '11.5px',
+                                      outline: 'none',
+                                      fontFamily: 'inherit',
+                                      background: '#fff',
+                                      resize: 'none'
+                                    }}
+                                  />
+
+                                  <button
+                                    type="button"
+                                    disabled={currentRatingInput.isSubmitting}
+                                    onClick={() => handleSubmitRequestRating(reqItem.id)}
+                                    style={{
+                                      marginTop: '8px',
+                                      width: '100%',
+                                      background: '#D97706',
+                                      color: '#fff',
+                                      border: 'none',
+                                      borderRadius: '8px',
+                                      padding: '8px',
+                                      fontSize: '12px',
+                                      fontWeight: '700',
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    {currentRatingInput.isSubmitting ? 'Submitting Rating...' : 'Submit Rating & Feedback'}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+                            <button
+                              onClick={() => openChatModal({ title: 'Inspection Support', type: 'REQUEST', tag: reqItem.servicecode, requestId: reqItem.id })}
+                              style={{ flex: 1, background: '#EFF6FF', color: '#1864E8', border: '1px solid #BFDBFE', padding: '8px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                            >
+                              💬 Chat with Engineer
+                            </button>
+                            {liveQuotation && (
+                              <button
+                                onClick={() => setCurrentScreen('estimation_review')}
+                                style={{ flex: 1, background: '#10B981', color: '#fff', border: 'none', padding: '8px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer' }}
+                              >
+                                View Quotation
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </>
+              )}
+
+              {requestsTab === 'direct_bookings' && (
+                // DIRECT BOOKINGS SECTION
+                <>
+                  {customerBookings.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '30px 16px', color: '#64748B' }}>
+                      <p style={{ fontSize: '13px', fontWeight: '600' }}>No Direct Maintenance Bookings Yet</p>
+                      <p style={{ fontSize: '11.5px', marginTop: '4px' }}>Book instant home repair or maintenance service anytime.</p>
+                    </div>
+                  ) : (
+                    customerBookings.map((b) => {
+                      const isCompleted = (b.status || '').toUpperCase() === 'COMPLETED';
+                      const hasRated = b.customerRating !== null && b.customerRating !== undefined;
+                      const currentRatingInput = ratingInputs[b.id] || { rating: 5, review: '' };
+
+                      return (
+                        <div key={b.id} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '14px', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                            <div>
+                              <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>
+                                {b.subServiceName || b.serviceName || 'Direct Service Booking'}
+                              </div>
+                              <div style={{ fontSize: '11px', color: '#64748B' }}>
+                                #{b.bookingNumber} • {b.scheduledDate || 'Date TBD'} ({b.scheduledSlot || 'Slot TBD'})
+                              </div>
+                            </div>
+                            <span style={{
+                              fontSize: '10px',
+                              fontWeight: '700',
+                              background: isCompleted ? '#ECFDF5' : '#EFF6FF',
+                              color: isCompleted ? '#047857' : '#1D4ED8',
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              border: isCompleted ? '1px solid #A7F3D0' : '1px solid #BFDBFE'
+                            }}>
+                              {b.status}
+                            </span>
+                          </div>
+
+                          {b.technicianName && (
+                            <div style={{ fontSize: '11px', color: '#0F172A', background: '#F8FAFC', padding: '6px 10px', borderRadius: '8px', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <span>👷 Assigned Specialist: <strong>{b.technicianName}</strong></span>
+                              {b.technicianPhone && <span style={{ fontSize: '10px', color: '#64748B' }}>{b.technicianPhone}</span>}
+                            </div>
+                          )}
+
+                          {/* RATING SECTION FOR DIRECT BOOKING WHEN COMPLETED */}
+                          {isCompleted && (
+                            <div style={{ marginTop: '8px', padding: '12px', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '12px' }}>
+                              {hasRated ? (
+                                <div>
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                    <span style={{ fontSize: '11px', fontWeight: '700', color: '#92400E' }}>Your Service Rating & Review</span>
+                                    <span style={{ fontSize: '13px', fontWeight: '800', color: '#D97706' }}>
+                                      {'★'.repeat(Math.round(b.customerRating))}
+                                      <span style={{ fontSize: '11px', marginLeft: '4px', color: '#78350F' }}>({b.customerRating.toFixed(1)} / 5.0)</span>
+                                    </span>
+                                  </div>
+                                  {b.customerReview && (
+                                    <div style={{ fontSize: '11.5px', color: '#78350F', fontStyle: 'italic', background: '#FEF3C7', padding: '6px 8px', borderRadius: '6px', marginTop: '4px' }}>
+                                      "{b.customerReview}"
+                                    </div>
+                                  )}
+                                  <div style={{ fontSize: '10px', color: '#B45309', marginTop: '6px' }}>
+                                    ✓ Rating stored in contractor profile
+                                  </div>
+                                </div>
+                              ) : (
+                                <div>
+                                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#92400E', marginBottom: '4px' }}>
+                                    ⭐ Service Completed! How was your experience?
+                                  </div>
+                                  <div style={{ fontSize: '11px', color: '#B45309', marginBottom: '8px' }}>
+                                    Please rate {b.technicianName || 'the assigned contractor'} for this maintenance service:
+                                  </div>
+
+                                  {/* Star Selector */}
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
+                                    {[1, 2, 3, 4, 5].map((star) => (
+                                      <button
+                                        key={star}
+                                        type="button"
+                                        onClick={() => handleRatingStarClick(b.id, star)}
+                                        style={{
+                                          background: 'transparent',
+                                          border: 'none',
+                                          cursor: 'pointer',
+                                          fontSize: '22px',
+                                          color: star <= (currentRatingInput.rating || 5) ? '#F59E0B' : '#D1D5DB',
+                                          padding: '0 2px'
+                                        }}
+                                      >
+                                        ★
+                                      </button>
+                                    ))}
+                                    <span style={{ fontSize: '12px', fontWeight: '700', color: '#92400E', marginLeft: '6px' }}>
+                                      ({currentRatingInput.rating || 5} Stars)
+                                    </span>
+                                  </div>
+
+                                  {/* Review Text */}
+                                  <textarea
+                                    rows={2}
+                                    placeholder="Share your experience (e.g. Quick arrival, neat work, highly recommended)..."
+                                    value={currentRatingInput.review || ''}
+                                    onChange={(e) => handleRatingReviewChange(b.id, e.target.value)}
+                                    style={{
+                                      width: '100%',
+                                      boxSizing: 'border-box',
+                                      borderRadius: '8px',
+                                      border: '1px solid #FCD34D',
+                                      padding: '8px',
+                                      fontSize: '11.5px',
+                                      outline: 'none',
+                                      fontFamily: 'inherit',
+                                      background: '#fff',
+                                      resize: 'none'
+                                    }}
+                                  />
+
+                                  <button
+                                    type="button"
+                                    disabled={currentRatingInput.isSubmitting}
+                                    onClick={() => handleSubmitBookingRating(b.id)}
+                                    style={{
+                                      marginTop: '8px',
+                                      width: '100%',
+                                      background: '#D97706',
+                                      color: '#fff',
+                                      border: 'none',
+                                      borderRadius: '8px',
+                                      padding: '8px',
+                                      fontSize: '12px',
+                                      fontWeight: '700',
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    {currentRatingInput.isSubmitting ? 'Submitting Rating...' : 'Submit Rating & Feedback'}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+                            <button
+                              onClick={() => openChatModal({ title: 'Maintenance Support', type: 'GENERAL', tag: b.subServiceName })}
+                              style={{ flex: 1, background: '#EFF6FF', color: '#1864E8', border: '1px solid #BFDBFE', padding: '8px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                            >
+                              💬 Support Chat
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </>
+              )}
+
+              {requestsTab === 'quotations' && (
+                // QUOTATIONS SECTION
+                <>
+                  {liveQuotation ? (
+                    <div style={{ background: '#fff', border: '1px solid #3B82F6', borderRadius: '16px', padding: '14px', boxShadow: '0 4px 14px rgba(59,130,246,0.1)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: '800', color: '#1D4ED8', fontFamily: 'monospace' }}>
+                          #{liveQuotation.quoteNumber}
+                        </span>
+                        <span style={{ fontSize: '10px', fontWeight: '700', background: '#FEF3C7', color: '#D97706', padding: '3px 8px', borderRadius: '6px' }}>
+                          Pending Decision
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '14px', fontWeight: '700', color: '#0B2545', marginBottom: '4px' }}>
+                        Inspection & Waterproofing Scope
+                      </div>
+                      <div style={{ fontSize: '18px', fontWeight: '800', color: '#1D4ED8', marginBottom: '12px' }}>
+                        ₹{liveQuotation.grandtotal?.toLocaleString('en-IN') || liveQuotation.grandtotal}
+                      </div>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button
+                          onClick={() => setCurrentScreen('estimation_review')}
+                          style={{ flex: 1, background: '#1864E8', color: '#fff', border: 'none', padding: '9px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
+                        >
+                          Review Scope →
+                        </button>
+                        <button
+                          onClick={() => openChatModal({ title: 'Quotation Discussion', type: 'QUOTATION', quoteNumber: liveQuotation.quoteNumber, amount: liveQuotation.grandtotal })}
+                          style={{ flex: 1, background: '#F8FAFC', color: '#1864E8', border: '1px solid #CBD5E1', padding: '9px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
+                        >
+                          💬 Discuss Quote
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ textAlign: 'center', padding: '30px 16px', color: '#64748B' }}>
+                      <p style={{ fontSize: '13px', fontWeight: '600' }}>No Quotations Issued Yet</p>
+                      <p style={{ fontSize: '11.5px', marginTop: '4px' }}>Once admin inspects your site, quotations will be listed here.</p>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ================= 9. PROJECTS ================= */}
+        {currentScreen === 'projects' && (
+          <div className="app-screen">
+            <div className="subscreen-top-header">
+              <button className="back-btn" onClick={() => setCurrentScreen('home')}>
+                <ArrowLeft size={18} />
+              </button>
+              <div className="subscreen-title">Our Projects</div>
+              <div style={{ width: '24px' }} />
+            </div>
+
+            <div style={{ padding: '8px 16px 20px 16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
+                <div style={{ height: '140px', width: '100%', position: 'relative' }}>
+                  <img
+                    src="/images/hero_villa.jpg"
+                    alt="Modern Villa"
+                    onError={(e) => { e.target.src = '/images/construction_site.svg'; }}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                  <span style={{ position: 'absolute', top: '10px', right: '10px', background: '#EFF6FF', color: '#1D4ED8', fontSize: '10px', fontWeight: '700', padding: '3px 8px', borderRadius: '6px' }}>
+                    Residential
+                  </span>
+                </div>
+                <div style={{ padding: '12px' }}>
+                  <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0B2545' }}>Modern Residential Villa</h3>
+                  <p style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>Bhilwara • 2024</p>
+                </div>
+              </div>
+
+              <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
+                <div style={{ height: '140px', width: '100%', position: 'relative' }}>
+                  <img
+                    src="/images/warehouse.svg"
+                    alt="Warehouse"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                  <span style={{ position: 'absolute', top: '10px', right: '10px', background: '#F0FDF4', color: '#15803D', fontSize: '10px', fontWeight: '700', padding: '3px 8px', borderRadius: '6px' }}>
+                    Industrial
+                  </span>
+                </div>
+                <div style={{ padding: '12px' }}>
+                  <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0B2545' }}>Industrial Warehouse</h3>
+                  <p style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>Bhilwara • 2023</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= 10. PROFILE ================= */}
+        {currentScreen === 'profile' && (
+          <div className="app-screen">
+            <div className="subscreen-top-header">
+              <button className="back-btn" onClick={() => setCurrentScreen('home')}>
+                <ArrowLeft size={18} />
+              </button>
+              <div className="subscreen-title">Profile</div>
+              <div style={{ width: '24px' }} />
+            </div>
+
+            <div style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: '14px', background: '#fff', borderBottom: '1px solid #E2E8F0' }}>
+              <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: '#0B2545', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px', fontWeight: '800' }}>
+                PK
+              </div>
+              <div>
+                <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#0B2545' }}>Piyush Kumar</h3>
+                <div style={{ fontSize: '12px', color: '#64748B' }}>piyush@gmail.com</div>
+              </div>
+            </div>
+
+            <div style={{ padding: '12px 16px 24px 16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              {[
+                { label: 'My Requests', icon: Calendar, action: () => setCurrentScreen('my_bookings') },
+                { label: 'My Addresses', icon: MapPin },
+                { label: 'Payment Methods', icon: CreditCard, action: () => setCurrentScreen('payment') },
+                { label: 'Notifications', icon: Bell },
+                { label: 'Help & Support', icon: PhoneCall },
+                { label: 'About Us', icon: Info },
+                { label: 'Log Out', icon: LogOut, color: '#EF4444' }
+              ].map((item, idx) => (
+                <div
+                  key={idx}
+                  onClick={item.action}
+                  style={{
+                    background: '#fff',
+                    border: '1px solid #F1F5F9',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <item.icon size={16} color={item.color || '#0B2545'} />
+                    <span style={{ fontSize: '13px', fontWeight: '600', color: item.color || '#0F172A' }}>
+                      {item.label}
+                    </span>
+                  </div>
+                  <ChevronRight size={14} color="#94A3B8" />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+      </div>
+
+      {/* 5-Tab Bottom Navigation Bar */}
+      {showBottomNav && (
+        <div className="app-bottom-nav">
+          <button
+            className={`nav-tab ${activeTab === 'home' ? 'active' : ''}`}
+            onClick={() => navigateToTab('home')}
+          >
+            <Home size={19} className="nav-icon" />
+            <span>Home</span>
+          </button>
+
+          <button
+            className={`nav-tab ${activeTab === 'services' ? 'active' : ''}`}
+            onClick={() => navigateToTab('services')}
+          >
+            <Grid size={19} className="nav-icon" />
+            <span>Services</span>
+          </button>
+
+          <button
+            className={`nav-tab ${activeTab === 'bookings' ? 'active' : ''}`}
+            onClick={() => navigateToTab('bookings')}
+          >
+            <Calendar size={19} className="nav-icon" />
+            <span>My Bookings</span>
+          </button>
+
+          <button
+            className={`nav-tab ${activeTab === 'projects' ? 'active' : ''}`}
+            onClick={() => navigateToTab('projects')}
+          >
+            <Briefcase size={19} className="nav-icon" />
+            <span>Projects</span>
+          </button>
+
+          <button
+            className={`nav-tab ${activeTab === 'profile' ? 'active' : ''}`}
+            onClick={() => navigateToTab('profile')}
+          >
+            <User size={19} className="nav-icon" />
+            <span>Profile</span>
+          </button>
+        </div>
+      )}
+
+      {/* ================= 💬 EXPERT CHAT BOTTOM SHEET / MODAL ================= */}
       {activeChat && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(7, 25, 48, 0.75)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
           <div style={{ background: '#fff', borderRadius: '24px 24px 0 0', maxWidth: '420px', width: '100%', height: '75vh', display: 'flex', flexDirection: 'column', boxShadow: '0 -10px 40px rgba(0,0,0,0.3)' }}>

@@ -537,10 +537,7 @@ export default function QuotationsSection(props) {
   return (
     <div className="space-y-4">
       <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">Quotations Desk</h2>
-          <p className="text-xs text-slate-500">Manage customer BOQ estimates, advance adjustments, and vendor contractor bids.</p>
-        </div>
+        <h2 className="text-base font-semibold text-slate-900">Quotations</h2>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="bg-slate-100 p-1 rounded-lg flex items-center gap-1">
@@ -567,7 +564,7 @@ export default function QuotationsSection(props) {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg"
           >
             <Calculator className="w-3.5 h-3.5" />
-            <span>New Customer Quote</span>
+            <span>New Quote</span>
           </button>
         </div>
       </div>
@@ -631,7 +628,11 @@ export default function QuotationsSection(props) {
                     const lineItemsCount = Array.isArray(q.lineItem) ? q.lineItem.length : 0;
                     const advanceAmt = getQuoteAdvanceAmount(q);
                     return (
-                      <tr key={q.id} className="hover:bg-slate-50">
+                      <tr
+                        key={q.id}
+                        onClick={() => { setActiveQuote(q); setIsEditingAdvance(false); setAdvanceInput(String(advanceAmt)); }}
+                        className="hover:bg-slate-50 cursor-pointer transition-colors"
+                      >
                         <td className="py-3 px-4 align-top">
                           <div className="font-mono font-semibold text-blue-600">{q.quoteNumber}</div>
                           <div className="font-mono text-slate-500">{q.request?.requestNumber || '—'}</div>
@@ -653,7 +654,7 @@ export default function QuotationsSection(props) {
                             {q.status || 'PENDING'}
                           </span>
                         </td>
-                        <td className="py-3 px-4 align-top text-right whitespace-nowrap space-x-1.5">
+                        <td className="py-3 px-4 align-top text-right whitespace-nowrap space-x-1.5" onClick={(e) => e.stopPropagation()}>
                           <button type="button" onClick={() => { setActiveQuote(q); setIsEditingAdvance(false); setAdvanceInput(String(advanceAmt)); }} className="px-2.5 py-1 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-md inline-flex items-center gap-1">
                             <Eye className="w-3.5 h-3.5" /> Details
                           </button>
@@ -740,7 +741,11 @@ export default function QuotationsSection(props) {
                     const linkedReq = requests.find(r => r.id === q.requestId) || q.request;
                     const isAssigned = linkedReq?.vendorId === q.vendorId || q.status === 'accepted' || q.status === 'assigned';
                     return (
-                      <tr key={q.id} className="hover:bg-slate-50">
+                      <tr
+                        key={q.id}
+                        onClick={() => linkedReq && handleOpenVendorQuotesModal(linkedReq)}
+                        className={`hover:bg-slate-50 transition-colors ${linkedReq ? 'cursor-pointer' : ''}`}
+                      >
                         <td className="py-3 px-4 font-mono font-semibold text-blue-600">{linkedReq?.requestNumber || 'REQ-Job'}</td>
                         <td className="py-3 px-4">
                           <div className="font-medium text-slate-900">{q.vendorBusiness || q.vendorName || 'Contractor'}</div>
@@ -757,7 +762,7 @@ export default function QuotationsSection(props) {
                             {isAssigned ? 'Awarded' : 'Under Review'}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-right">
+                        <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                           {linkedReq ? (
                             <button type="button" onClick={() => handleOpenVendorQuotesModal(linkedReq)} className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg">
                               Review & Award

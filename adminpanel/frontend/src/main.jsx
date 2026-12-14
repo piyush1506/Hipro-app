@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import AdminApp from './AdminApp.jsx';
 import VendorPanel from './VendorPanel.jsx';
 import LoginPage from './LoginPage.jsx';
+import AdventureLoginPage from './AdventureLoginPage.jsx';
 import AdminLoginPage from './AdminLoginPage.jsx';
 import VendorRegisterPage from './VendorRegisterPage.jsx';
 import {
@@ -155,12 +156,13 @@ function AppRoot() {
         if (search.includes('redirect=')) {
           try {
             window.history.replaceState(null, '', ADMIN_ROUTE);
-          } catch (e) {}
+          } catch (e) { }
         }
         return 'admin';
       }
 
       if (path.includes('/register') || hash.includes('register')) return 'register';
+      if (path.includes('/adventure-login') || hash.includes('adventure-login')) return 'adventure_login';
     }
     return 'vendor';
   });
@@ -178,6 +180,8 @@ function AppRoot() {
         setTargetPortal('admin');
       } else if (path.includes('/register') || hash.includes('register')) {
         setTargetPortal('register');
+      } else if (path.includes('/adventure-login') || hash.includes('adventure-login')) {
+        setTargetPortal('adventure_login');
       } else {
         setTargetPortal('vendor');
       }
@@ -195,9 +199,10 @@ function AppRoot() {
     if (typeof window !== 'undefined') {
       try {
         if (portal === 'register') window.history.pushState(null, '', '/register');
+        else if (portal === 'adventure_login') window.history.pushState(null, '', '/adventure-login');
         else if (portal === 'admin') window.history.pushState(null, '', ADMIN_ROUTE);
         else window.history.pushState(null, '', '/');
-      } catch (e) {}
+      } catch (e) { }
     }
     setTargetPortal(portal);
   };
@@ -231,14 +236,14 @@ function AppRoot() {
       if (typeof window !== 'undefined') {
         try {
           window.history.replaceState(null, '', ADMIN_ROUTE);
-        } catch (e) {}
+        } catch (e) { }
       }
     } else if (normalizedRole === 'VENDOR') {
       setTargetPortal('vendor');
       if (typeof window !== 'undefined') {
         try {
           window.history.replaceState(null, '', '/');
-        } catch (e) {}
+        } catch (e) { }
       }
     }
   };
@@ -247,8 +252,9 @@ function AppRoot() {
     clearStoredSession();
     if (typeof window !== 'undefined') {
       try {
-        window.history.replaceState(null, '', nextView === 'admin' ? ADMIN_ROUTE : '/');
-      } catch (e) {}
+        const nextPath = nextView === 'admin' ? ADMIN_ROUTE : nextView === 'adventure_login' ? '/adventure-login' : '/';
+        window.history.replaceState(null, '', nextPath);
+      } catch (e) { }
     }
     setAuthState({
       isAuthenticated: false,
@@ -292,20 +298,33 @@ function AppRoot() {
     );
   }
 
-  // Root & Vendor Routes (`/`, `/vendor`, `/login`, `/register`)
+  // Root & Vendor Routes (`/`, `/vendor`, `/login`, `/adventure-login`, `/register`)
   if (!authState.isAuthenticated || authState.role !== 'VENDOR') {
     if (targetPortal === 'register') {
       return (
         <VendorRegisterPage
           initialCategory={selectedRegisterCategory}
           onRegisterSuccess={handleLoginSuccess}
-          onSwitchToLogin={() => navigatePortal('vendor')}
+          onSwitchToLogin={() => navigatePortal(selectedRegisterCategory === 'Adventure' ? 'adventure_login' : 'vendor')}
+        />
+      );
+    }
+    if (targetPortal === 'adventure_login') {
+      return (
+        <AdventureLoginPage
+          onLoginSuccess={handleLoginSuccess}
+          onSwitchToConstructionLogin={() => navigatePortal('vendor')}
+          onSwitchToRegister={(cat) => {
+            setSelectedRegisterCategory(cat || 'Adventure');
+            navigatePortal('register');
+          }}
         />
       );
     }
     return (
       <LoginPage
         onLoginSuccess={handleLoginSuccess}
+        onSwitchToAdventureLogin={() => navigatePortal('adventure_login')}
         onSwitchToRegister={(cat) => {
           if (cat) setSelectedRegisterCategory(cat);
           navigatePortal('register');
@@ -317,7 +336,7 @@ function AppRoot() {
   // Authenticated: Render Vendor & Operator Portal
   return (
     <VendorPanel
-      onLogout={() => handleLogout('vendor')}
+      onLogout={(next) => handleLogout(next === 'adventure_login' ? 'adventure_login' : 'vendor')}
     />
   );
 }

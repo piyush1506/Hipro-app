@@ -12,7 +12,7 @@ import {
   MessageCircle, CheckCheck, TrendingUp, HardHat, CheckCircle, ChevronDown,
   Filter, UserCheck, AlertTriangle, ArrowUpRight, Award, Shield, UserPlus, ShoppingCart, Compass,
   Edit, Edit2, Edit3, LogOut, CreditCard, Banknote, Briefcase, Package,
-  FolderOpen, Building2, Languages
+  FolderOpen, Building2, Languages, Lock
 } from 'lucide-react';
 import {
   HiproSmartCardModal,
@@ -21,7 +21,12 @@ import {
   HiproDocumentVaultTab,
   HiproCompanyProfileTab,
   HiproActivityTimelineTab,
+  ProfileVerificationCard,
 } from './components/sections/HiproVendorPortalSections.jsx';
+import {
+  AdventureVendorDashboardOverview,
+  AdventureExperiencesCatalogTab,
+} from './components/sections/AdventureVendorSections.jsx';
 
 const API_BASE = (typeof window !== 'undefined' && (
   window.location.hostname === 'localhost' || 
@@ -132,6 +137,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             status: v.status || null,
             rating: v.rating || null,
             minCharge: v.minCharge || null,
+            imageUrl: v.imageUrl || null,
             empanelmentTrackingId: v.empanelmentTrackingId || null,
             empanelmentStatus: v.empanelmentStatus || null,
             empanelmentTier: v.empanelmentTier || null,
@@ -164,12 +170,15 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
     return null;
   })();
 
-  // Build dynamic vendor list: registered profile first, then all vendors from backend
+  // Build dynamic vendor list: merge live DB vendor fields into registeredVendor so backend approval updates immediately
   const availableVendors = React.useMemo(() => {
+    if (!registeredVendor) return vendors;
+    const liveMatch = vendors.find(v => v.id === registeredVendor.id || (registeredVendor.phone && v.phone === registeredVendor.phone));
+    const mergedRegistered = liveMatch ? { ...registeredVendor, ...liveMatch } : registeredVendor;
     const fetched = vendors.filter(v =>
-      !registeredVendor || (v.id !== registeredVendor.id && v.phone !== registeredVendor.phone)
+      v.id !== mergedRegistered.id && v.phone !== mergedRegistered.phone
     );
-    return registeredVendor ? [registeredVendor, ...fetched] : fetched;
+    return [mergedRegistered, ...fetched];
   }, [vendors, registeredVendor]);
 
   const [selectedVendorId, setSelectedVendorId] = useState(() => {
@@ -178,6 +187,15 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   });
 
   const vendorProfile = availableVendors.find(v => v.id === selectedVendorId) || registeredVendor || availableVendors[0] || null;
+
+  const isVendorApproved = React.useMemo(() => {
+    if (!vendorProfile) return false;
+    const status = String(vendorProfile.status || '').toLowerCase();
+    if (['inactive', 'blocked', 'suspended'].includes(status)) return false;
+    const empStatus = String(vendorProfile.empanelmentStatus || '').toUpperCase();
+    if (['REJECTED', 'BLACKLISTED'].includes(empStatus)) return false;
+    return empStatus === 'APPROVED' || Boolean(vendorProfile.documentsVerified);
+  }, [vendorProfile]);
   const isAdventure = !!vendorProfile && (vendorProfile.category || '').toLowerCase().includes('adventure');
 
   // Guard: render loading state until vendor profile is available
@@ -193,6 +211,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   }
 
   const [adventureBookings, setAdventureBookings] = useState([]);
+  const [adventureExperiences, setAdventureExperiences] = useState([]);
   const [adventureSearch, setAdventureSearch] = useState('');
   const [adventureStatusFilter, setAdventureStatusFilter] = useState('ALL');
 
@@ -333,12 +352,23 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   }, [selectedVendorId]);
 
   useEffect(() => {
-    if (isAdventure && (activeTab === 'requests' || activeTab === 'quotes' || activeTab === 'assigned')) {
-      setActiveTab('adventure');
-    } else if (!isAdventure && activeTab === 'adventure') {
-      setActiveTab('requests');
+    if (isAdventure && (activeTab === 'requests' || activeTab === 'quotes' || activeTab === 'assigned' || activeTab === 'builder' || activeTab === 'rfqs')) {
+      setActiveTab('dashboard');
+    } else if (!isAdventure && (activeTab === 'adventure' || activeTab === 'experiences')) {
+      setActiveTab('dashboard');
     }
   }, [selectedVendorId, isAdventure]);
+
+  const fetchAdventureExperiences = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/ent/experiences`);
+      const data = await res.json();
+      const list = data?.experiences || data?.items || data?.data || (Array.isArray(data) ? data : []);
+      if (Array.isArray(list)) {
+        setAdventureExperiences(list);
+      }
+    } catch (_) {}
+  };
 
   const fetchAdventureBookings = async () => {
     if (!selectedVendorId) return;
@@ -400,6 +430,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
         fetchVendorRFQs(),
         fetchAssignedJobs(),
         fetchAdventureBookings(),
+        fetchAdventureExperiences(),
       ]);
     } catch (e) {
       console.error('Failed to fetch vendor data:', e);
@@ -806,8 +837,22 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
     }
   };
 
+  const handleVendorProfileUpdated = (updatedVendor) => {
+    if (!updatedVendor) return;
+    setVendors((prev) => prev.map((v) => (v.id === updatedVendor.id ? { ...v, ...updatedVendor } : v)));
+    try {
+      const saved = localStorage.getItem('hipro_vendor');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && (parsed.id === updatedVendor.id || parsed.phone === updatedVendor.phone)) {
+          localStorage.setItem('hipro_vendor', JSON.stringify({ ...parsed, ...updatedVendor }));
+        }
+      }
+    } catch (_) {}
+  };
+
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900 font-sans text-[14px] font-[500] antialiased tracking-[-0.01em] selection:bg-red-100 selection:text-red-900">
+    <div className="min-h-[100dvh] overflow-x-hidden flex bg-slate-50 text-slate-900 font-sans text-[14px] font-[500] antialiased tracking-[-0.01em] selection:bg-red-100 selection:text-red-900">
 
       {/* Mobile Drawer Backdrop */}
       {sidebarOpen && (
@@ -822,15 +867,16 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
         {/* Brand Header + EN/HI Toggle */}
         <div className="px-5 py-4 flex items-center justify-between border-b border-slate-100 gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#dc2626] text-white flex items-center justify-center shadow-xs shrink-0">
-              <ShieldCheck className="w-5 h-5" />
+            <div className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shadow-xs shrink-0 ${isAdventure ? 'bg-[#0F766E]' : 'bg-[#dc2626]'}`}>
+              {isAdventure ? <Compass className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
             </div>
             <div className="min-w-0">
               <div className="font-black text-sm lg:text-base tracking-tight text-slate-950 leading-tight">
-                HiPRO <span className="text-[#dc2626]">VENDOR</span>
-              </div>
-              <div className="text-[9px] font-bold tracking-wider text-slate-400 uppercase truncate">
-                {t('Vendor Partner System', 'वेंडर पार्टनर सिस्टम')}
+                {isAdventure ? (
+                  <>HiPRO <span className="text-[#0F766E]">ADVENTURE</span></>
+                ) : (
+                  <>HiPRO <span className="text-[#dc2626]">VENDOR</span></>
+                )}
               </div>
             </div>
           </div>
@@ -841,7 +887,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               className="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-[10px] font-black text-slate-700 hover:bg-slate-100 flex items-center gap-1 transition-colors"
               title="Switch Language / भाषा बदलें"
             >
-              <Languages className="w-3 h-3 text-[#dc2626]" />
+              <Languages className={`w-3 h-3 ${isAdventure ? 'text-[#0F766E]' : 'text-[#dc2626]'}`} />
               <span>{lang === 'en' ? 'हिं' : 'EN'}</span>
             </button>
             <button
@@ -854,56 +900,26 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           </div>
         </div>
 
-        {/* Dark Vendor Enterprise Card (from Hipro-Web Portal Sidebar) */}
-        <div className="px-4 pt-4">
-          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 text-white space-y-2 shadow-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] text-amber-300 font-bold uppercase tracking-wider truncate max-w-[140px]">
-                {vendorProfile.empanelmentTrackingId || `HP-${String(vendorProfile.id || 'VENDOR').slice(0, 8).toUpperCase()}`}
-              </span>
-              <span
-                className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase ${
-                  String(vendorProfile.empanelmentStatus || vendorProfile.status || 'ACTIVE').toUpperCase() === 'APPROVED' ||
-                  String(vendorProfile.status || '').toLowerCase() === 'active'
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                    : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                }`}
-              >
-                {vendorProfile.empanelmentStatus || vendorProfile.status || 'ACTIVE'}
-              </span>
-            </div>
-            <p className="font-bold text-xs text-white line-clamp-1">
-              {vendorProfile.businessName || vendorProfile.name}
-            </p>
-            <div className="pt-1 flex items-center justify-between text-[10px] text-slate-300 border-t border-slate-800">
-              <span className="font-medium truncate max-w-[115px]">{vendorProfile.specialization || vendorProfile.category}</span>
-              <span className="font-bold text-amber-400">
-                {(vendorProfile.empanelmentTier || vendorProfile.capacity || 'CLASS C').replace(/_/g, ' ')}
-              </span>
-            </div>
-          </div>
-        </div>
-
         <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto text-xs">
           {/* ADVENTURE & SPORTS OPERATOR MENU */}
           {isAdventure ? (
             <div className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold text-[#dc2626] uppercase tracking-wider flex items-center justify-between">
-                <span>{t('Adventure Portal', 'एडवेंचर पोर्टल')}</span>
-                <span className="w-2 h-2 rounded-full bg-[#dc2626] animate-pulse"></span>
+              <div className="px-3 pb-1 text-[10px] font-bold text-[#0F766E] uppercase tracking-wider flex items-center justify-between">
+                <span>{t('Adventure Operations', 'एडवेंचर पोर्टल')}</span>
+                <span className="w-2 h-2 rounded-full bg-[#0F766E]"></span>
               </div>
 
               <button
                 onClick={() => { setActiveTab('dashboard'); setSidebarOpen(false); }}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                   activeTab === 'dashboard'
-                    ? 'bg-[#dc2626] text-white shadow-xs shadow-red-600/20'
+                    ? 'bg-[#0F766E] text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <Compass className="w-4 h-4 shrink-0" />
-                  <span>{t('Dashboard', 'डैशबोर्ड')}</span>
+                  <LayoutDashboard className="w-4 h-4 shrink-0" />
+                  <span>{t('Adventure Dashboard', 'एडवेंचर डैशबोर्ड')}</span>
                 </div>
               </button>
 
@@ -911,18 +927,37 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                 onClick={() => { setActiveTab('adventure'); setSidebarOpen(false); }}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                   activeTab === 'adventure'
-                    ? 'bg-[#dc2626] text-white shadow-xs shadow-red-600/20'
+                    ? 'bg-[#0F766E] text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <Ticket className="w-4 h-4 shrink-0" />
-                  <span>{t('Passes & Leads', 'पास और बुकिंग')}</span>
+                  <span>{t('Passes & Check-Ins', 'पास और चेक-इन')}</span>
                 </div>
                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                  activeTab === 'adventure' ? 'bg-white/25 text-white' : 'bg-red-100 text-[#dc2626]'
+                  activeTab === 'adventure' ? 'bg-white/25 text-white' : 'bg-teal-50 text-[#0F766E]'
                 }`}>
-                  {adventureBookings.length}
+                  {!isVendorApproved ? t('Locked', 'लॉक') : adventureBookings.length}
+                </span>
+              </button>
+
+              <button
+                onClick={() => { setActiveTab('experiences'); setSidebarOpen(false); fetchAdventureExperiences(); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                  activeTab === 'experiences'
+                    ? 'bg-[#0F766E] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <Compass className="w-4 h-4 shrink-0" />
+                  <span>{t('Activity Catalog', 'एक्टिविटी कैटलॉग')}</span>
+                </div>
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  activeTab === 'experiences' ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-600'
+                }`}>
+                  {adventureExperiences.length}
                 </span>
               </button>
             </div>
@@ -930,7 +965,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             /* HOME & CIVIL SERVICES CONTRACTOR MENU */
             <div className="space-y-1">
               <div className="px-3 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                {t('Vendor Workspace', 'कार्य और टेंडर')}
+                {t('Work & Quotes', 'कार्य और कोटेशन')}
               </div>
 
               <button
@@ -959,10 +994,11 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   <ClipboardList className="w-4 h-4 shrink-0" />
                   <span>{t('Quotation Requests', 'कोटेशन अनुरोध')}</span>
                 </div>
-                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
                   activeTab === 'requests' ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-600'
                 }`}>
-                  {empanelmentDispatches.length + vendorRequests.length}
+                  {!isVendorApproved && <Lock className="w-2.5 h-2.5 text-amber-500" />}
+                  {isVendorApproved ? (empanelmentDispatches.length + vendorRequests.length) : t('Locked', 'लॉक')}
                 </span>
               </button>
 
@@ -976,11 +1012,12 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               >
                 <div className="flex items-center gap-3">
                   <Calculator className="w-4 h-4 shrink-0" />
-                  <span>{t('Build Quotation', 'BOQ कोटेशन बनाएं')}</span>
+                  <span>{t('Create Quotation', 'कोटेशन बनाएं')}</span>
                 </div>
-                <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
+                <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider flex items-center gap-1 ${
                   activeTab === 'builder' ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800'
                 }`}>
+                  {!isVendorApproved && <Lock className="w-2.5 h-2.5" />}
                   BOQ
                 </span>
               </button>
@@ -995,12 +1032,13 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               >
                 <div className="flex items-center gap-3">
                   <Receipt className="w-4 h-4 shrink-0" />
-                  <span>{t('Submitted Bids', 'मेरी बोलियां')}</span>
+                  <span>{t('My Quotations', 'मेरे कोटेशन')}</span>
                 </div>
-                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
                   activeTab === 'quotes' ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-600'
                 }`}>
-                  {vendorQuotes.length}
+                  {!isVendorApproved && <Lock className="w-2.5 h-2.5 text-amber-500" />}
+                  {isVendorApproved ? (vendorQuotes.length + empanelmentDispatches.length + vendorRFQs.length) : t('Locked', 'लॉक')}
                 </span>
               </button>
 
@@ -1014,9 +1052,16 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               >
                 <div className="flex items-center gap-3">
                   <Package className="w-4 h-4 shrink-0" />
-                  <span>{t('Procurement RFQs', 'खरीद RFQ')}</span>
+                  <span>{t('Material & Labor RFQs', 'सामग्री व लेबर RFQ')}</span>
                 </div>
-                {vendorRFQs.filter(r => r.status === 'SENT').length > 0 ? (
+                {!isVendorApproved ? (
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
+                    activeTab === 'rfqs' ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}>
+                    <Lock className="w-2.5 h-2.5 text-amber-500" />
+                    {t('Locked', 'लॉक')}
+                  </span>
+                ) : vendorRFQs.filter(r => r.status === 'SENT').length > 0 ? (
                   <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white animate-pulse">
                     {vendorRFQs.filter(r => r.status === 'SENT').length} New
                   </span>
@@ -1050,50 +1095,68 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             </div>
           )}
 
-          {/* Portal Credentials & Help Menu (from Hipro-Web Portal Layout) */}
+          {/* Profile, Documents & Support Sidebar Section */}
           <div className="space-y-1">
             <div className="px-3 pb-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-              {t('Empanelment & Support', 'दस्तावेज़ और सहायता')}
+              {t('Profile & Documents', 'प्रोफ़ाइल और दस्तावेज़')}
             </div>
-            <button
-              onClick={() => { setActiveTab('documents'); setSidebarOpen(false); }}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                activeTab === 'documents'
-                  ? 'bg-[#dc2626] text-white shadow-xs shadow-red-600/20'
-                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <FolderOpen className="w-4 h-4 shrink-0" />
-                <span>{t('Document Vault', 'दस्तावेज़ वॉल्ट')}</span>
-              </div>
-            </button>
 
             <button
               onClick={() => { setActiveTab('profile'); setSidebarOpen(false); }}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 activeTab === 'profile'
-                  ? 'bg-[#dc2626] text-white shadow-xs shadow-red-600/20'
+                  ? (isAdventure ? 'bg-[#0F766E] text-white shadow-xs' : 'bg-[#dc2626] text-white shadow-xs shadow-red-600/20')
                   : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
               }`}
             >
               <div className="flex items-center gap-3">
                 <Building2 className="w-4 h-4 shrink-0" />
-                <span>{t('Company Profile', 'कंपनी प्रोफ़ाइल')}</span>
+                <span>{t('Profile & KYC', 'प्रोफ़ाइल और KYC')}</span>
               </div>
+              <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
+                activeTab === 'profile'
+                  ? 'bg-white/25 text-white'
+                  : isVendorApproved ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+              }`}>
+                {isVendorApproved ? t('Verified', 'सत्यापित') : t('Pending', 'लंबित')}
+              </span>
+            </button>
+
+            <button
+              onClick={() => { setActiveTab('documents'); setSidebarOpen(false); }}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                activeTab === 'documents'
+                  ? (isAdventure ? 'bg-[#0F766E] text-white shadow-xs' : 'bg-[#dc2626] text-white shadow-xs shadow-red-600/20')
+                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <FolderOpen className="w-4 h-4 shrink-0" />
+                <span>{t('Documents & KYC', 'दस्तावेज़ और KYC')}</span>
+              </div>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                activeTab === 'documents' ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-600'
+              }`}>
+                {[
+                  vendorProfile?.aadhaarNumber || vendorProfile?.aadhaarUrl,
+                  vendorProfile?.panNumber || vendorProfile?.panUrl,
+                  vendorProfile?.gstinNumber || vendorProfile?.gstCertificateUrl,
+                  vendorProfile?.accountNumber || vendorProfile?.bankPassbookUrl,
+                ].filter(Boolean).length}/4
+              </span>
             </button>
 
             <button
               onClick={() => { setActiveTab('activity'); setSidebarOpen(false); }}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 activeTab === 'activity'
-                  ? 'bg-[#dc2626] text-white shadow-xs shadow-red-600/20'
+                  ? (isAdventure ? 'bg-[#0F766E] text-white shadow-xs' : 'bg-[#dc2626] text-white shadow-xs shadow-red-600/20')
                   : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
               }`}
             >
               <div className="flex items-center gap-3">
                 <Clock className="w-4 h-4 shrink-0" />
-                <span>{t('Audit Timeline', 'गतिविधि इतिहास')}</span>
+                <span>{t('Activity History', 'गतिविधि इतिहास')}</span>
               </div>
             </button>
 
@@ -1101,7 +1164,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               onClick={() => { setActiveTab('support'); setSidebarOpen(false); }}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 activeTab === 'support'
-                  ? 'bg-[#dc2626] text-white shadow-xs shadow-red-600/20'
+                  ? (isAdventure ? 'bg-[#0F766E] text-white shadow-xs' : 'bg-[#dc2626] text-white shadow-xs shadow-red-600/20')
                   : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
               }`}
             >
@@ -1114,16 +1177,6 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
         </nav>
 
         <div className="p-3.5 border-t border-slate-100 bg-white space-y-2 text-xs">
-          <a
-            href="https://www.hindustanprojects.in/empanelment"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-colors"
-          >
-            <span>{t('Empanelment Public Site', 'पब्लिक वेबसाइट')}</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-
           <div className="flex items-center justify-between gap-2 pt-1">
             {onSwitchToSuperAdmin && (
               <button
@@ -1136,7 +1189,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             )}
             {onLogout && (
               <button
-                onClick={onLogout}
+                onClick={() => onLogout(isAdventure ? 'adventure_login' : 'vendor')}
                 className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-red-50 text-slate-700 hover:text-[#dc2626] text-xs font-bold transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -1156,20 +1209,21 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             </button>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider bg-red-50 text-[#dc2626] border border-red-200 hidden sm:inline-block">
-                  {isAdventure ? 'Adventure Partner' : 'HiPRO Partner'}
+                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider border hidden sm:inline-block ${isAdventure ? 'bg-teal-50 text-[#0F766E] border-teal-200' : 'bg-red-50 text-[#dc2626] border-red-200'}`}>
+                  {isAdventure ? 'Adventure Operator' : 'Construction Partner'}
                 </span>
                 <h1 className="font-black text-sm sm:text-base text-slate-950 truncate">
-                  {activeTab === 'dashboard' ? t('Vendor Dashboard', 'वेंडर डैशबोर्ड') :
-                    activeTab === 'requests' ? t('Quotation Requests & Leads', 'कोटेशन अनुरोध') :
-                    activeTab === 'builder' ? t('Build Quotation (BOQ)', 'BOQ कोटेशन बिल्डर') :
-                    activeTab === 'quotes' ? t('My Submitted Bids', 'मेरी बोलियां') :
-                    activeTab === 'rfqs' ? t('Procurement RFQs', 'खरीद RFQ') :
+                  {activeTab === 'dashboard' ? (isAdventure ? t('Adventure Dashboard', 'एडवेंचर डैशबोर्ड') : t('Dashboard', 'डैशबोर्ड')) :
+                    activeTab === 'requests' ? t('Quotation Requests', 'कोटेशन अनुरोध') :
+                    activeTab === 'builder' ? t('Create Quotation', 'कोटेशन बनाएं') :
+                    activeTab === 'quotes' ? t('My Quotations', 'मेरे कोटेशन') :
+                    activeTab === 'rfqs' ? t('Material & Labor RFQs', 'सामग्री व लेबर RFQ') :
                     activeTab === 'assigned' ? t('Assigned Jobs', 'सौंपे गए कार्य') :
-                    activeTab === 'documents' ? t('Document Vault', 'दस्तावेज़ वॉल्ट') :
+                    activeTab === 'experiences' ? t('Activity Catalog & Slots', 'एक्टिविटी कैटलॉग और स्लॉट') :
+                    activeTab === 'documents' ? t('Documents & KYC', 'दस्तावेज़ और KYC') :
                     activeTab === 'profile' ? t('Company Profile', 'कंपनी प्रोफ़ाइल') :
-                    activeTab === 'activity' ? t('Audit Timeline', 'गतिविधि इतिहास') :
-                    activeTab === 'adventure' ? t('Adventure Bookings & Passes', 'एडवेंचर बुकिंग और पास') : t('Help & Support Desk', 'सहायता डेस्क')}
+                    activeTab === 'activity' ? t('Activity History', 'गतिविधि इतिहास') :
+                    activeTab === 'adventure' ? t('Adventure Bookings & Passes', 'एडवेंचर बुकिंग और पास') : t('Help & Support', 'सहायता और सपोर्ट')}
                 </h1>
               </div>
             </div>
@@ -1197,20 +1251,20 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                 className="text-xs font-semibold text-slate-800 bg-white px-2.5 py-1 rounded-lg border-0 focus:outline-none focus:ring-1 focus:ring-[#dc2626] max-w-[180px]"
               >
                 {registeredVendor && (
-                  <optgroup label="⭐ My Registered Partner Profile">
+                  <optgroup label="My Profile">
                     <option value={registeredVendor.id}>
                       {registeredVendor.businessName || registeredVendor.name}
                     </option>
                   </optgroup>
                 )}
-                <optgroup label="🪂 Adventure & Sports Operators">
+                <optgroup label="Adventure Partners">
                   {availableVendors.filter(v => v.id !== registeredVendor?.id && v.category === 'Adventure').map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.name} ({v.businessName})
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="🛠️ Service & Empanelled Partners">
+                <optgroup label="Construction Partners">
                   {availableVendors.filter(v => v.id !== registeredVendor?.id && v.category !== 'Adventure').map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.businessName || v.name}
@@ -1231,28 +1285,138 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 space-y-6 max-w-7xl w-full mx-auto">
+        {/* Mobile Partner Switcher Strip (< sm) */}
+        {availableVendors.length > 1 && (
+          <div className="sm:hidden bg-white border-b border-slate-200/80 px-3 py-2 flex items-center gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 shrink-0">
+              {t('Partner:', 'पार्टनर:')}
+            </span>
+            <select
+              value={selectedVendorId}
+              onChange={(e) => {
+                setSelectedVendorId(e.target.value);
+                const found = availableVendors.find(v => v.id === e.target.value);
+                showToastMsg(`Switched to ${found?.businessName || found?.name}`, 'info');
+              }}
+              className="flex-1 min-w-0 text-xs font-semibold text-slate-800 bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-[#dc2626]"
+            >
+              {registeredVendor && (
+                <optgroup label="My Profile">
+                  <option value={registeredVendor.id}>
+                    {registeredVendor.businessName || registeredVendor.name}
+                  </option>
+                </optgroup>
+              )}
+              <optgroup label="Adventure Partners">
+                {availableVendors.filter(v => v.id !== registeredVendor?.id && v.category === 'Adventure').map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name} ({v.businessName})
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Construction Partners">
+                {availableVendors.filter(v => v.id !== registeredVendor?.id && v.category !== 'Adventure').map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.businessName || v.name}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </div>
+        )}
 
-          {/* HIPRO-WEB PORTAL DASHBOARD OVERVIEW */}
+        <main className="flex-1 p-3 sm:p-6 lg:p-8 pb-24 md:pb-8 space-y-5 sm:space-y-6 max-w-7xl w-full mx-auto min-w-0">
+
+          {/* SEPARATE ADVENTURE vs CONSTRUCTION DASHBOARDS */}
           {activeTab === 'dashboard' && (
-            <HiproVendorDashboardOverview
-              vendorProfile={vendorProfile}
-              isAdventure={isAdventure}
-              empanelmentDispatches={empanelmentDispatches}
-              vendorRequests={vendorRequests}
-              vendorQuotes={vendorQuotes}
-              vendorRFQs={vendorRFQs}
-              assignedJobs={assignedJobs}
-              adventureBookings={adventureBookings}
-              onSelectTab={setActiveTab}
-              onOpenSmartCard={() => setSmartCardOpen(true)}
-              onOpenDispatchQuote={handleOpenDispatchQuote}
-              t={t}
-            />
+            isAdventure ? (
+              <AdventureVendorDashboardOverview
+                vendorProfile={vendorProfile}
+                adventureBookings={adventureBookings}
+                adventureExperiences={adventureExperiences}
+                apiBase={API_BASE}
+                onSelectTab={setActiveTab}
+                onOpenSmartCard={() => setSmartCardOpen(true)}
+                onRefreshProfile={() => { fetchVendors(); fetchVendorData(); showToastMsg(t('Checking latest verification status...', 'सत्यापन स्थिति जांची जा रही है...'), 'info'); }}
+                onProfileUpdated={handleVendorProfileUpdated}
+                onUpdateBookingStatus={handleUpdateAdventureStatus}
+                onOpenWhatsAppTraveler={openWhatsAppTraveler}
+                showToastMsg={showToastMsg}
+                t={t}
+              />
+            ) : (
+              <HiproVendorDashboardOverview
+                vendorProfile={vendorProfile}
+                isAdventure={false}
+                empanelmentDispatches={empanelmentDispatches}
+                vendorRequests={vendorRequests}
+                vendorQuotes={vendorQuotes}
+                vendorRFQs={vendorRFQs}
+                assignedJobs={assignedJobs}
+                adventureBookings={adventureBookings}
+                apiBase={API_BASE}
+                onSelectTab={setActiveTab}
+                onOpenSmartCard={() => setSmartCardOpen(true)}
+                onOpenDispatchQuote={handleOpenDispatchQuote}
+                onRefreshProfile={() => { fetchVendors(); fetchVendorData(); showToastMsg(t('Checking latest approval status...', 'स्वीकृति स्थिति जांची जा रही है...'), 'info'); }}
+                onProfileUpdated={handleVendorProfileUpdated}
+                showToastMsg={showToastMsg}
+                t={t}
+              />
+            )
+          )}
+
+          {/* PROFILE APPROVAL GATE FOR PROCUREMENT & QUOTATION TABS */}
+          {!isVendorApproved && ['requests', 'builder', 'quotes', 'rfqs', 'assigned', 'adventure'].includes(activeTab) && (
+            <div className="bg-white rounded-3xl border border-amber-200 p-6 sm:p-10 text-center max-w-2xl mx-auto shadow-xs space-y-5">
+              <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto text-amber-600">
+                <Lock className="w-8 h-8" />
+              </div>
+              <div className="space-y-2">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold uppercase tracking-wider">
+                  <span>{String(vendorProfile?.empanelmentStatus || 'PENDING VERIFICATION').replace(/_/g, ' ')}</span>
+                </div>
+                <h2 className="text-xl font-black text-slate-950">
+                  {t('Account Verification Pending', 'प्रोफ़ाइल सत्यापन बाकी है')}
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-xl mx-auto">
+                  {t(
+                    'Your profile and KYC documents are under review. Requests and quotations will unlock once approved.',
+                    'आपका प्रोफ़ाइल और KYC दस्तावेज़ जांच के अधीन हैं। स्वीकृति के बाद अनुरोध और कोटेशन अनलॉक हो जाएंगे।'
+                  )}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => { fetchVendors(); fetchVendorData(); showToastMsg(t('Refreshing status...', 'स्थिति रिफ्रेश हो रही है...'), 'info'); }}
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold inline-flex items-center gap-2 transition-colors"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>{t('Check Status', 'स्थिति जांचें')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('documents')}
+                  className="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold inline-flex items-center gap-2 transition-colors"
+                >
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  <span>{t('Documents', 'दस्तावेज़')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('profile')}
+                  className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold inline-flex items-center gap-2 transition-colors"
+                >
+                  <Building2 className="w-3.5 h-3.5" />
+                  <span>{t('Profile', 'प्रोफ़ाइल')}</span>
+                </button>
+              </div>
+            </div>
           )}
 
           {/* REQUESTS TAB (Admin Quotation Dispatches + Customer Requests) */}
-          {activeTab === 'requests' && (
+          {isVendorApproved && activeTab === 'requests' && (
             <div className="space-y-6">
               <AdminQuotationDispatchesBlock
                 dispatches={empanelmentDispatches}
@@ -1261,11 +1425,8 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                 t={t}
               />
 
-              <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-heading font-semibold text-base text-slate-800">{t('Customer Requests Shared with You', 'ग्राहक सेवा अनुरोध')}</h2>
-                  <p className="text-[11px] text-slate-400">{t('Review damage requirements and submit your quotation for each request.', 'साइट विवरण और फ़ोटो देखकर अपना कोटेशन भेजें।')}</p>
-                </div>
+              <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-3">
+                <h2 className="font-heading font-semibold text-base text-slate-800">{t('Customer Requests', 'ग्राहक अनुरोध')}</h2>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-6">
@@ -1296,14 +1457,14 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                         </div>
 
                         <div className="p-3.5 sm:p-4 bg-slate-50/90 rounded-xl text-sm text-slate-700 leading-relaxed border border-slate-200 font-normal">
-                          <span className="font-bold text-slate-900">Customer Requirement:</span> {req.issueDescription}
+                          <span className="font-bold text-slate-900">Details:</span> {req.issueDescription}
                         </div>
 
                         {media.length > 0 ? (
                           <div className="space-y-1.5">
                             <div className="text-xs font-semibold text-slate-500 flex items-center justify-between">
-                              <span>Site Evidence ({media.length} items):</span>
-                              <span className="text-[11px] text-brand-600 font-medium">Click to inspect</span>
+                              <span>Site Photos & Videos ({media.length}):</span>
+                              <span className="text-[11px] text-brand-600 font-medium">Tap to view</span>
                             </div>
                             <div className="flex gap-2.5 overflow-x-auto pb-1.5 no-scrollbar">
                               {media.map((itemUrl, i) => {
@@ -1336,7 +1497,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                             </div>
                           </div>
                         ) : (
-                          <div className="p-3 bg-slate-50/50 rounded-lg border border-dashed border-slate-200 text-xs sm:text-sm text-slate-400 italic">No site photos or videos uploaded</div>
+                          <div className="p-3 bg-slate-50/50 rounded-lg border border-dashed border-slate-200 text-xs sm:text-sm text-slate-400">No site photos uploaded</div>
                         )}
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm pt-3 border-t border-slate-100 text-slate-600">
@@ -1383,8 +1544,8 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                 {vendorRequests.length === 0 && (
                   <div className="col-span-full py-16 text-center">
                     <ClipboardList className="w-10 h-10 mx-auto text-slate-300 mb-4" />
-                    <p className="font-semibold text-sm text-slate-600">No customer requests shared yet</p>
-                    <p className="text-xs text-slate-400">The Super Admin will share customer repair requests with you here. Once shared, you can view damage photos, requirements, and submit quotations.</p>
+                    <p className="font-semibold text-sm text-slate-600">No customer requests yet</p>
+                    <p className="text-xs text-slate-400 mt-1">Customer requests assigned to your area will appear here.</p>
                   </div>
                 )}
               </div>
@@ -1392,7 +1553,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           )}
 
           {/* BUILD QUOTATION (BOQ) TAB */}
-          {activeTab === 'builder' && (
+          {isVendorApproved && activeTab === 'builder' && (
             <div className="space-y-6 animate-in fade-in duration-200">
               {/* 1. Header & Mode Switcher */}
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1402,14 +1563,8 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="font-heading font-bold text-base sm:text-lg text-slate-900">Build Quotation & BOQ Specification</h2>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                        Vendor Desk
-                      </span>
+                      <h2 className="font-heading font-bold text-base sm:text-lg text-slate-900">Create Quotation</h2>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Create itemized Bill of Quantities (BOQ), material and labour estimates, and submit your official quote.
-                    </p>
                   </div>
                 </div>
 
@@ -1444,7 +1599,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                 <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-2">
                     <span className="w-6 h-6 rounded-full bg-brand-600 text-white text-xs font-bold flex items-center justify-center">1</span>
-                    <h3 className="font-heading font-bold text-sm text-slate-900">Select Customer Service Request to Quote On</h3>
+                    <h3 className="font-heading font-bold text-sm text-slate-900">Select a Request</h3>
                   </div>
                   {builderRequestId && (
                     <span className="text-xs font-medium text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200 flex items-center gap-1">
@@ -1474,7 +1629,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                         </div>
 
                         <p className="text-xs sm:text-sm text-slate-700 font-normal leading-relaxed">
-                          <strong className="text-slate-900">Customer Issue:</strong> {selectedBuilderRequest.issueDescription}
+                          <strong className="text-slate-900">Requirement:</strong> {selectedBuilderRequest.issueDescription}
                         </p>
 
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-slate-600 pt-2 border-t border-slate-200/80">
@@ -1547,7 +1702,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                 ) : (
                   <div className="space-y-3">
                     <p className="text-xs text-slate-500">
-                      Choose an open customer request from your city ({vendorProfile?.city || 'Hub'}) to start building your quote:
+                      Select a request below to prepare your quotation:
                     </p>
                     {vendorRequests.length > 0 ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-80 overflow-y-auto pr-1">
@@ -1848,7 +2003,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                         className="w-full pl-8 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
                       />
                     </div>
-                    <p className="text-[11px] text-slate-400">Enter a single consolidated package amount for this repair job.</p>
+                    <p className="text-[11px] text-slate-400">Enter your total lump-sum price for this job.</p>
                   </div>
                 )}
               </div>
@@ -1937,10 +2092,10 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                         onChange={(e) => setBuilderGstRate(parseInt(e.target.value) || 0)}
                         className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-500"
                       >
-                        <option value={18}>18% GST (Standard Services / Works Contract)</option>
-                        <option value={12}>12% GST (Composite Works)</option>
-                        <option value={5}>5% GST (Concessional)</option>
-                        <option value={0}>0% GST (Inclusive / Composition / Exempt)</option>
+                        <option value={18}>18% GST (Standard)</option>
+                        <option value={12}>12% GST</option>
+                        <option value={5}>5% GST</option>
+                        <option value={0}>0% GST / Exempt</option>
                       </select>
                     </div>
                   </div>
@@ -1954,13 +2109,13 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Notes / Scope Clarification for Super Admin & Customer
+                      Work Details & Notes
                     </label>
                     <textarea
                       rows={5}
                       value={builderNotes}
                       onChange={(e) => setBuilderNotes(e.target.value)}
-                      placeholder="e.g. Quotation includes Dr. Fixit chemical waterproofing, surface grinding, primer coat and scaffolding. Debris will be cleared upon handover."
+                      placeholder="e.g. Material brand, surface preparation, and work timeline."
                       className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-500 leading-relaxed font-normal"
                     />
                   </div>
@@ -1970,7 +2125,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               {/* 5. Summary & Submission Card */}
               <div className="bg-[#0F2C59] text-white p-5 sm:p-6 rounded-3xl shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-5">
                 <div className="space-y-1">
-                  <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">Final Quotation Commercials</span>
+                  <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">Total Quotation</span>
                   <div className="flex items-baseline gap-2.5 flex-wrap">
                     <span className="text-2xl sm:text-3xl font-mono font-bold tracking-tight">₹{builderGrandTotal.toLocaleString('en-IN')}</span>
                     {builderGstRate > 0 && (
@@ -2020,7 +2175,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                     ) : (
                       <>
                         <Send className="w-4 h-4" />
-                        <span>Submit Official Quotation</span>
+                        <span>Submit Quotation</span>
                       </>
                     )}
                   </button>
@@ -2029,30 +2184,78 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             </div>
           )}
 
-          {/* QUOTATIONS TAB */}
-          {activeTab === 'quotes' && (
+          {/* QUOTATIONS TAB (Unified View: Customer/BOQ Bids + Admin Dispatches + Procurement RFQs) */}
+          {isVendorApproved && activeTab === 'quotes' && (
             <div className="space-y-5">
-              <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-heading font-semibold text-base text-slate-800">My Submitted Quotations</h2>
-                  <p className="text-[11px] text-slate-400">Track quotations you have submitted to customers via Super Admin.</p>
+                  <h2 className="font-heading font-bold text-base text-slate-900">{t('My Quotations', 'मेरे कोटेशन')}</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {t('Track your customer quotes, direct requests, and material or labor RFQs.', 'ग्राहक कोटेशन, सीधे अनुरोध और सामग्री/लेबर RFQ यहाँ देखें।')}
+                  </p>
                 </div>
-                <button
-                  onClick={() => setActiveTab('builder')}
-                  className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl transition-all inline-flex items-center gap-1.5 shadow-xs"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Build New Quotation
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => { fetchVendorQuotes(); fetchEmpanelmentDispatches(); fetchVendorRFQs(); }}
+                    className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all inline-flex items-center gap-1.5"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{t('Refresh', 'रिफ्रेश')}</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('builder')}
+                    className="px-4 py-2 bg-[#dc2626] hover:bg-[#b91c1c] text-white text-xs font-bold rounded-xl transition-all inline-flex items-center gap-1.5 shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> {t('Create Quotation', 'नया कोटेशन बनाएं')}
+                  </button>
+                </div>
               </div>
 
+              {/* 3-Stream Quotation Summary Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('Customer Quotes', 'ग्राहक कोटेशन')}</p>
+                    <p className="text-2xl font-black text-slate-950 mt-0.5">{vendorQuotes.length}</p>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-red-50 text-[#dc2626] flex items-center justify-center">
+                    <Receipt className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('Direct Requests', 'सीधे अनुरोध')}</p>
+                    <p className="text-2xl font-black text-slate-950 mt-0.5">{empanelmentDispatches.length}</p>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#0F2C59] flex items-center justify-center">
+                    <ClipboardList className="w-5 h-5" />
+                  </div>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('Material & Labor RFQs', 'खरीद RFQ बोलियाँ')}</p>
+                    <p className="text-2xl font-black text-slate-950 mt-0.5">{vendorRFQs.length}</p>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                    <Package className="w-5 h-5" />
+                  </div>
+                </div>
+              </div>
+
+              {/* 1. Customer & BOQ Quotations */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                  <h3 className="font-bold text-xs uppercase tracking-wider text-slate-700">
+                    {t('1. Customer Quotes', '1. ग्राहक कोटेशन')} ({vendorQuotes.length})
+                  </h3>
+                </div>
                 {/* Mobile Stacked Quote Cards (< md) */}
                 <div className="md:hidden divide-y divide-slate-100">
                   {vendorQuotes.length === 0 ? (
-                    <div className="py-12 px-4 text-center text-slate-400">
-                      <Receipt className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-                      <p className="font-semibold text-sm text-slate-600">No quotations submitted yet</p>
-                      <p className="text-xs text-slate-400 mt-0.5">Go to Quotation Requests and submit your first quotation.</p>
+                    <div className="py-10 px-4 text-center text-slate-400">
+                      <Receipt className="w-7 h-7 mx-auto text-slate-300 mb-2" />
+                      <p className="font-semibold text-sm text-slate-600">{t('No customer quotes yet', 'अभी कोई ग्राहक कोटेशन नहीं')}</p>
+                      <p className="text-xs text-slate-400 mt-0.5">{t('Open Requests to send your first quote.', 'कोटेशन अनुरोध टैब से अपना पहला कोटेशन भेजें।')}</p>
                     </div>
                   ) : (
                     vendorQuotes.map((q) => (
@@ -2065,6 +2268,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                           <div className="min-w-0">
                             <p className="font-bold text-sm text-slate-900 truncate">{q.serviceName || 'Repair Service'}</p>
                             <p className="text-xs text-slate-500 truncate">{q.customerName || 'Customer'} • {q.estimatedTimeline || '1-2 Days'}</p>
+                            {q.notes && <p className="text-[11px] text-slate-400 truncate mt-0.5">{q.notes}</p>}
                           </div>
                           <span className="font-mono font-black text-sm text-slate-950 shrink-0">
                             ₹{(q.quotePrice || 0).toLocaleString('en-IN')}
@@ -2091,25 +2295,28 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                     <tbody className="divide-y divide-slate-100">
                       {vendorQuotes.length === 0 ? (
                         <tr>
-                          <td colSpan="6" className="py-12 text-center text-slate-400">
-                            <Receipt className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-                            <p className="font-semibold text-sm text-slate-600">No quotations submitted yet</p>
-                            <p className="text-xs text-slate-400">Go to Customer Requests and submit your first quotation.</p>
+                          <td colSpan="6" className="py-10 text-center text-slate-400">
+                            <Receipt className="w-7 h-7 mx-auto text-slate-300 mb-2" />
+                            <p className="font-semibold text-sm text-slate-600">{t('No customer quotes yet', 'अभी कोई कोटेशन नहीं भेजा गया')}</p>
+                            <p className="text-xs text-slate-400">{t('Open Requests to send your first quote.', 'कोटेशन अनुरोध में जाकर कोटेशन भेजें।')}</p>
                           </td>
                         </tr>
                       ) : (
                         vendorQuotes.map(q => (
                           <tr key={q.id} className="hover:bg-slate-50/80 transition-all">
-                            <td className="py-4 px-4 font-mono font-bold text-slate-800">{q.requestNumber || q.requestId}</td>
-                            <td className="py-4 px-4 font-medium text-slate-900">{q.customerName || 'Customer'}</td>
-                            <td className="py-4 px-4 text-slate-700">{q.serviceName || 'Repair Service'}</td>
-                            <td className="py-4 px-4 font-mono text-right">
+                            <td className="py-3.5 px-4 font-mono font-bold text-slate-800">{q.requestNumber || q.requestId}</td>
+                            <td className="py-3.5 px-4 font-medium text-slate-900">{q.customerName || 'Customer'}</td>
+                            <td className="py-3.5 px-4 text-slate-700">
+                              <div>{q.serviceName || 'Repair Service'}</div>
+                              {q.notes && <div className="text-[11px] text-slate-400 truncate max-w-xs">{q.notes}</div>}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-right">
                               <span className={`font-bold ${q.status === 'ASSIGNED' ? 'text-success-700' : 'text-brand-700'}`}>
                                 ₹{(q.quotePrice || 0).toLocaleString('en-IN')}
                               </span>
                             </td>
-                            <td className="py-4 px-4 text-slate-600">{q.estimatedTimeline || '1-2 Days'}</td>
-                            <td className="py-4 px-4 text-right">
+                            <td className="py-3.5 px-4 text-slate-600">{q.estimatedTimeline || '1-2 Days'}</td>
+                            <td className="py-3.5 px-4 text-right">
                               <span className={`px-2.5 py-0.5 rounded text-[9.5px] font-bold border ${getStatusColor(q.status)}`}>{q.status}</span>
                             </td>
                           </tr>
@@ -2119,29 +2326,139 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   </table>
                 </div>
               </div>
+
+              {/* 2. Admin Work Dispatches & Quotations */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                  <h3 className="font-bold text-xs uppercase tracking-wider text-slate-700">
+                    {t('2. Direct Requests', '2. सीधे कार्य अनुरोध')} ({empanelmentDispatches.length})
+                  </h3>
+                </div>
+                {empanelmentDispatches.length === 0 ? (
+                  <div className="py-8 px-4 text-center text-xs text-slate-400">
+                    {t('No direct requests received yet.', 'अभी कोई सीधा कार्य अनुरोध नहीं आया है।')}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {empanelmentDispatches.map((disp) => (
+                      <div key={disp.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/60">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-[#0F2C59]">{disp.requirementCode || disp.id}</span>
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${getStatusColor(disp.status)}`}>
+                              {disp.status || 'ASSIGNED'}
+                            </span>
+                            {disp.workCategory && (
+                              <span className="text-[11px] font-semibold text-slate-500">{disp.workCategory}</span>
+                            )}
+                          </div>
+                          <p className="font-bold text-sm text-slate-900">{disp.title || disp.requirementTitle || 'Project Requirement'}</p>
+                          <p className="text-xs text-slate-500">
+                            {[disp.location || disp.city, disp.notes].filter(Boolean).join(' • ') || 'Sent from Hindustan Projects Desk'}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0 justify-between sm:justify-end">
+                          <div className="text-right">
+                            <p className="text-[10px] uppercase font-bold text-slate-400">{t('Quoted / Budget', 'कोटेशन / बजट')}</p>
+                            <p className="font-mono font-black text-sm text-slate-950">
+                              {disp.budgetAmount ? `₹${Number(disp.budgetAmount).toLocaleString('en-IN')}` : '—'}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDispatchQuote(disp)}
+                            className="px-3.5 py-2 rounded-xl bg-[#0F2C59] hover:bg-slate-900 text-white text-xs font-bold transition-colors"
+                          >
+                            {disp.status === 'QUOTED' ? t('Update Quote', 'कोटेशन बदलें') : t('Submit Quote', 'कोटेशन भेजें')}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 3. Material & Labor Procurement RFQs */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                  <h3 className="font-bold text-xs uppercase tracking-wider text-slate-700">
+                    {t('3. Material & Labor RFQs', '3. सामग्री व लेबर RFQ')} ({vendorRFQs.length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('rfqs')}
+                    className="text-xs font-bold text-[#dc2626] hover:underline"
+                  >
+                    {t('View All RFQs →', 'सभी RFQ देखें →')}
+                  </button>
+                </div>
+                {vendorRFQs.length === 0 ? (
+                  <div className="py-8 px-4 text-center text-xs text-slate-400">
+                    {t('No material or labor RFQs received yet.', 'अभी कोई मटेरियल या लेबर RFQ प्राप्त नहीं हुआ है।')}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {vendorRFQs.map((rfq) => {
+                      const isMat = rfq.type === 'MATERIAL';
+                      const mat = rfq.materialRequirement;
+                      const lab = rfq.laborRequirement;
+                      return (
+                        <div key={rfq.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/60">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs font-bold text-slate-800">{rfq.rfqNumber || rfq.id}</span>
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${getStatusColor(rfq.status)}`}>
+                                {rfq.status === 'ASSIGNED' ? 'AWARDED' : rfq.status}
+                              </span>
+                              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                                {isMat ? 'MATERIAL' : 'LABOR'}
+                              </span>
+                            </div>
+                            <p className="font-bold text-sm text-slate-900">
+                              {isMat ? (mat?.materialName || 'Material Requirement') : (lab?.laborType || 'Labor Contract')}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {isMat
+                                ? `${mat?.quantity || 0} ${mat?.unit || ''}${mat?.specification ? ` • ${mat.specification}` : ''}`
+                                : `${lab?.workerCount || 0} Workers • ${lab?.durationDays || 0} Days`}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-3 shrink-0 justify-between sm:justify-end">
+                            <div className="text-right">
+                              <p className="text-[10px] uppercase font-bold text-slate-400">{t('Your Quote', 'आपकी बोली')}</p>
+                              <p className="font-mono font-black text-sm text-slate-950">
+                                {rfq.quotedPrice ? `₹${Number(rfq.quotedPrice).toLocaleString('en-IN')}` : t('Awaiting Quote', 'कोटेशन बकाया')}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('rfqs')}
+                              className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-800"
+                            >
+                              {rfq.status === 'SENT' ? t('Quote Now', 'कोटेशन दें') : t('View RFQ', 'RFQ देखें')}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
           {/* PROCUREMENT RFQS TAB */}
-          {activeTab === 'rfqs' && (
+          {isVendorApproved && activeTab === 'rfqs' && (
             <div className="space-y-5">
               <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                      PROCUREMENT NETWORK
-                    </span>
-                    <h2 className="font-heading font-semibold text-base text-slate-800">Procurement RFQs (Material & Labor)</h2>
-                  </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Requests for Quotation sent by Hipro Civil Engineers and Purchase Managers for material supply and specialized labor contracts.
-                  </p>
-                </div>
+                  <h2 className="font-heading font-semibold text-base text-slate-800">Material &amp; Labor RFQs</h2>
                 <button
                   onClick={fetchVendorRFQs}
                   className="px-3.5 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 transition-all inline-flex items-center gap-1.5 shadow-xs"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" /> Refresh RFQs
+                  <RefreshCw className="w-3.5 h-3.5" /> Refresh
                 </button>
               </div>
 
@@ -2150,9 +2467,9 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-400">
                     <Package className="w-6 h-6" />
                   </div>
-                  <h3 className="font-bold text-slate-700 text-sm">No RFQs in your inbox</h3>
+                  <h3 className="font-bold text-slate-700 text-sm">No RFQs right now</h3>
                   <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                    When the purchase person or civil engineer creates a material or labor requirement matching your category, the RFQ will appear here.
+                    Material or labor requirements matching your work category will appear here.
                   </p>
                 </div>
               ) : (
@@ -2201,53 +2518,53 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                           <div className="bg-slate-50 rounded-lg p-3 text-xs space-y-1.5 border border-slate-100">
                             {isMaterial ? (
                               <>
-                                <div className="flex justify-between">
-                                  <span className="text-slate-500">Requested Quantity:</span>
-                                  <span className="font-bold text-slate-800">{mat?.quantity} {mat?.unit}</span>
+                                <div className="flex justify-between gap-2">
+                                  <span className="text-slate-500 shrink-0">Requested Quantity:</span>
+                                  <span className="font-bold text-slate-800 text-right">{mat?.quantity} {mat?.unit}</span>
                                 </div>
                                 {mat?.specification && (
-                                  <div className="flex justify-between">
-                                    <span className="text-slate-500">Specifications:</span>
-                                    <span className="font-medium text-slate-700">{mat?.specification}</span>
+                                  <div className="flex justify-between gap-2">
+                                    <span className="text-slate-500 shrink-0">Specifications:</span>
+                                    <span className="font-medium text-slate-700 text-right break-words">{mat?.specification}</span>
                                   </div>
                                 )}
                               </>
                             ) : (
                               <>
-                                <div className="flex justify-between">
-                                  <span className="text-slate-500">Required Workers:</span>
-                                  <span className="font-bold text-slate-800">{lab?.numberOfWorkers} workers</span>
+                                <div className="flex justify-between gap-2">
+                                  <span className="text-slate-500 shrink-0">Required Workers:</span>
+                                  <span className="font-bold text-slate-800 text-right">{lab?.numberOfWorkers} workers</span>
                                 </div>
-                                <div className="flex justify-between">
-                                  <span className="text-slate-500">Duration:</span>
-                                  <span className="font-medium text-slate-700">{lab?.durationDays} days</span>
+                                <div className="flex justify-between gap-2">
+                                  <span className="text-slate-500 shrink-0">Duration:</span>
+                                  <span className="font-medium text-slate-700 text-right">{lab?.durationDays} days</span>
                                 </div>
-                                <div className="flex justify-between">
-                                  <span className="text-slate-500">Skill Level:</span>
-                                  <span className="font-medium text-slate-700">{lab?.skillLevel}</span>
+                                <div className="flex justify-between gap-2">
+                                  <span className="text-slate-500 shrink-0">Skill Level:</span>
+                                  <span className="font-medium text-slate-700 text-right">{lab?.skillLevel}</span>
                                 </div>
                               </>
                             )}
                             {lead && (
-                              <div className="flex justify-between pt-1 border-t border-slate-200/60">
-                                <span className="text-slate-500">Project / City:</span>
-                                <span className="font-medium text-slate-700">{lead.city || 'Standard Hub'}</span>
+                              <div className="flex justify-between gap-2 pt-1 border-t border-slate-200/60">
+                                <span className="text-slate-500 shrink-0">Project / City:</span>
+                                <span className="font-medium text-slate-700 text-right">{lead.city || 'Standard Hub'}</span>
                               </div>
                             )}
                           </div>
 
                           {rfq.status !== 'SENT' && (
                             <div className="bg-emerald-50/60 border border-emerald-200 rounded-lg p-3 text-xs space-y-1">
-                              <div className="flex justify-between items-center">
+                              <div className="flex justify-between items-center gap-2">
                                 <span className="text-emerald-700 font-medium">Your Quoted Price:</span>
                                 <span className="font-bold text-emerald-900 font-mono text-sm">
                                   ₹{rfq.quotedPrice?.toLocaleString('en-IN')}
                                 </span>
                               </div>
                               {rfq.quotedTimeline && (
-                                <div className="flex justify-between text-[11px] text-emerald-700">
+                                <div className="flex justify-between gap-2 text-[11px] text-emerald-700">
                                   <span>Timeline:</span>
-                                  <span className="font-medium">{rfq.quotedTimeline}</span>
+                                  <span className="font-medium text-right">{rfq.quotedTimeline}</span>
                                 </div>
                               )}
                               {rfq.qualityDetails && (
@@ -2259,7 +2576,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                           )}
                         </div>
 
-                        <div className="pt-4 mt-3 border-t border-slate-100 flex items-center justify-between">
+                        <div className="pt-4 mt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[10px] text-slate-400">
                             Sent: {new Date(rfq.sentAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                           </span>
@@ -2291,12 +2608,12 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           )}
 
           {/* ASSIGNED JOBS TAB */}
-          {activeTab === 'assigned' && (
+          {isVendorApproved && activeTab === 'assigned' && (
             <div className="space-y-5">
               <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="font-heading font-semibold text-base text-slate-800">Assigned Jobs</h2>
-                  <p className="text-[11px] text-slate-400">Jobs assigned to you by the Super Admin.</p>
+                  <p className="text-[11px] text-slate-400">Jobs confirmed and assigned to you.</p>
                 </div>
               </div>
 
@@ -2305,19 +2622,19 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   <div className="col-span-full py-16 text-center bg-white rounded-xl border border-slate-200/80 shadow-xs">
                     <Award className="w-12 h-12 mx-auto text-slate-300 mb-4" />
                     <p className="font-semibold text-sm text-slate-600">No assigned jobs yet</p>
-                    <p className="text-xs text-slate-400">When the Super Admin assigns a job to you, it will appear here.</p>
+                    <p className="text-xs text-slate-400">When a job is assigned to you, it will appear here.</p>
                   </div>
                 ) : (
                   assignedJobs.map(job => (
                     <div key={job.id} className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-sm">
-                      <div className="flex items-start justify-between mb-4">
-                        <div>
+                      <div className="flex items-start justify-between gap-2 mb-4">
+                        <div className="min-w-0">
                           <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-success-100 text-success-700 border border-success-200 mb-2 inline-block">Assigned</span>
-                          <h3 className="font-heading font-bold text-base text-slate-900">{job.serviceName || 'Repair Job'}</h3>
-                          <div className="text-xs sm:text-sm text-slate-500 font-mono mt-0.5">Request #{job.requestNumber || job.requestId}</div>
+                          <h3 className="font-heading font-bold text-base text-slate-900 break-words">{job.serviceName || 'Repair Job'}</h3>
+                          <div className="text-xs sm:text-sm text-slate-500 font-mono mt-0.5 truncate">Request #{job.requestNumber || job.requestId}</div>
                         </div>
-                        <div className="text-right">
-                          <div className="font-mono font-bold text-xl text-success-700">₹{(job.quotePrice || 0).toLocaleString('en-IN')}</div>
+                        <div className="text-right shrink-0">
+                          <div className="font-mono font-bold text-lg sm:text-xl text-success-700">₹{(job.quotePrice || 0).toLocaleString('en-IN')}</div>
                           <div className="text-[10px] text-success-600 font-medium">Assigned Price</div>
                         </div>
                       </div>
@@ -2328,12 +2645,24 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                         <div className="flex items-center gap-2"><Calendar className="w-3.5 h-3.5 text-slate-400" /><span className="text-sm text-slate-700">{job.preferredDate || 'TBD'}</span></div>
                       </div>
                       <div className="mt-5 pt-4 border-t border-slate-100">
-                        <button
-                          className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2"
-                        >
-                          <Phone className="w-3.5 h-3.5" />
-                          <span>Contact Customer to Start Work</span>
-                        </button>
+                        {job.customerPhone ? (
+                          <a
+                            href={`tel:${job.customerPhone}`}
+                            className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            <span>Call Customer</span>
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('support')}
+                            className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>Ask Support for Contact</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))
@@ -2349,10 +2678,10 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                 <div>
                   <h2 className="font-heading font-semibold text-base text-slate-800 flex items-center gap-2">
                     <MessageCircle className={`w-5 h-5 ${isAdventure ? 'text-rose-600' : 'text-brand-600'}`} />
-                    <span>{isAdventure ? 'Adventure Operations Desk' : 'Vendor Partner Support Desk'}</span>
+                    <span>{isAdventure ? 'Adventure Support' : 'Partner Support'}</span>
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Live direct communication between {vendorProfile.businessName || vendorProfile.name} and Super Admin Technical Desk.
+                    Chat directly with our support team for help with requests, quotes, or payments.
                   </p>
                 </div>
                 <button
@@ -2361,29 +2690,29 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all self-start sm:self-auto"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${chatLoading ? 'animate-spin text-brand-600' : 'text-slate-500'}`} />
-                  <span>Refresh Chat</span>
+                  <span>Refresh</span>
                 </button>
               </div>
 
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col h-[620px] overflow-hidden">
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col h-[calc(100dvh-230px)] min-h-[380px] sm:h-[600px] overflow-hidden">
                 {/* Header */}
-                <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                <div className="p-3 sm:p-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-white shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
                       <Shield className="w-4 h-4 text-emerald-400" />
                     </div>
-                    <div>
-                      <div className="font-bold text-slate-900 text-xs sm:text-sm">
-                        {isAdventure ? 'Hipro Adventure Central Control Desk' : 'Hipro Super Admin Operations Desk'}
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 text-xs sm:text-sm truncate">
+                        {isAdventure ? 'Hipro Adventure Support' : 'Hipro Partner Support'}
                       </div>
-                      <div className="text-[11px] text-slate-400">
-                        Official Partner Dispatch • Room: {`thread_vendor_${vendorProfile.id}`}
+                      <div className="text-[11px] text-slate-400 truncate">
+                        {vendorProfile.businessName || vendorProfile.name}
                       </div>
                     </div>
                   </div>
-                  <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1.5 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                  <span className="text-[10px] sm:text-[11px] font-bold text-emerald-600 flex items-center gap-1.5 bg-emerald-50 px-2 sm:px-2.5 py-1 rounded-full border border-emerald-200 shrink-0 whitespace-nowrap">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Admin Online
+                    Support Online
                   </span>
                 </div>
 
@@ -2394,10 +2723,10 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                     <div className="bg-white border border-slate-200/90 text-slate-800 p-3.5 rounded-2xl rounded-tl-xs text-xs max-w-[85%] sm:max-w-[75%] shadow-xs space-y-1">
                       <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                         <Shield className="w-3 h-3 text-emerald-600" />
-                        <span>Hipro Official Desk</span>
+                        <span>Hipro Support</span>
                       </div>
                       <p className="leading-relaxed">
-                        Hello <strong>{vendorProfile.name}</strong>! Welcome to the Super Admin Desk for <strong>{vendorProfile.businessName}</strong>. You can message us here anytime regarding customer job allocations, BOQ quote clarification, site inspections, or payments.
+                        Hello <strong>{vendorProfile.name}</strong>! Message us here anytime for help with work requests, quotations, site visits, or payments.
                       </p>
                     </div>
                   </div>
@@ -2411,7 +2740,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                         className={`flex flex-col ${isFromVendor ? 'items-end' : 'items-start'}`}
                       >
                         <div className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-400 mb-1 px-1">
-                          <span>{isFromVendor ? 'You (Partner Desk)' : (msg.senderName || 'Super Admin Desk')}</span>
+                          <span>{isFromVendor ? 'You' : (msg.senderName || 'Support Team')}</span>
                           <span>•</span>
                           <span>{msg.createdAt ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Now'}</span>
                         </div>
@@ -2426,7 +2755,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                           {isFromVendor && (
                             <div className="flex items-center justify-end gap-1 mt-1 text-[10px] text-white/80">
                               <CheckCheck className="w-3 h-3" />
-                              <span>Delivered to Admin</span>
+                              <span>Sent</span>
                             </div>
                           )}
                         </div>
@@ -2443,8 +2772,8 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                       type="text"
                       value={chatInputText}
                       onChange={(e) => setChatInputText(e.target.value)}
-                      placeholder={isAdventure ? "Message Adventure Central Desk..." : "Message Super Admin Technical Desk..."}
-                      className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-medium"
+                      placeholder={isAdventure ? "Message Adventure Support..." : "Type your message..."}
+                      className="flex-1 min-w-0 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all font-medium"
                       disabled={isSendingChat}
                     />
                     <button
@@ -2470,7 +2799,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           )}
 
           {/* ADVENTURE & SPORTS PASSES TAB */}
-          {activeTab === 'adventure' && (
+          {isVendorApproved && activeTab === 'adventure' && (
             <div className="space-y-5">
               <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
@@ -2714,18 +3043,47 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             </div>
           )}
 
-          {/* DOCUMENT VAULT TAB (matching Hipro-Web /empanelment/portal/documents) */}
-          {activeTab === 'documents' && (
-            <HiproDocumentVaultTab vendorProfile={vendorProfile} t={t} />
-          )}
-
-          {/* COMPANY PROFILE TAB (matching Hipro-Web /empanelment/portal/profile) */}
-          {activeTab === 'profile' && (
-            <HiproCompanyProfileTab
+          {/* ADVENTURE ACTIVITY CATALOG TAB */}
+          {isAdventure && activeTab === 'experiences' && (
+            <AdventureExperiencesCatalogTab
               vendorProfile={vendorProfile}
-              onOpenSmartCard={() => setSmartCardOpen(true)}
+              adventureExperiences={adventureExperiences}
+              adventureBookings={adventureBookings}
+              onRefreshExperiences={fetchAdventureExperiences}
               t={t}
             />
+          )}
+
+          {/* DOCUMENT VAULT TAB (matching Hipro-Web /empanelment/portal/documents) */}
+          {activeTab === 'documents' && (
+            <HiproDocumentVaultTab
+              vendorProfile={vendorProfile}
+              apiBase={API_BASE}
+              showToastMsg={showToastMsg}
+              onProfileUpdated={handleVendorProfileUpdated}
+              t={t}
+            />
+          )}
+
+          {/* COMPANY PROFILE & LIVE VERIFICATION STATUS TAB */}
+          {activeTab === 'profile' && (
+            <div className="space-y-5">
+              <ProfileVerificationCard
+                vendorProfile={vendorProfile}
+                onSelectTab={setActiveTab}
+                onRefreshProfile={() => { fetchVendors(); fetchVendorData(); showToastMsg(t('Verification status updated', 'सत्यापन स्थिति अपडेट की गई'), 'success'); }}
+                accent={isAdventure ? 'adventure' : 'construction'}
+                t={t}
+              />
+              <HiproCompanyProfileTab
+                vendorProfile={vendorProfile}
+                apiBase={API_BASE}
+                onOpenSmartCard={() => setSmartCardOpen(true)}
+                onProfileUpdated={handleVendorProfileUpdated}
+                showToastMsg={showToastMsg}
+                t={t}
+              />
+            </div>
           )}
 
           {/* AUDIT TIMELINE TAB (matching Hipro-Web /empanelment/portal/activity) */}
@@ -2801,9 +3159,9 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
       {/* Quotation Submission Modal */}
       {quoteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
           <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setQuoteModalOpen(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md animate-in fade-in zoom-in duration-200">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[92dvh] overflow-y-auto animate-in fade-in zoom-in duration-200">
             <div className="p-5 border-b border-slate-200/50 flex items-center justify-between">
               <h3 className="font-heading font-bold text-lg text-slate-900">Submit Quotation</h3>
               <button onClick={() => setQuoteModalOpen(false)} className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-all">
@@ -2878,9 +3236,9 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
       {/* RFQ RESPONSE MODAL */}
       {rfqModalOpen && respondingRFQ && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
           <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setRfqModalOpen(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+          <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92dvh] overflow-y-auto border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-brand-600">
@@ -2988,7 +3346,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   disabled={submittingRFQQuote}
                   className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition-all disabled:opacity-50"
                 >
-                  {submittingRFQQuote ? 'Submitting Quote...' : 'Submit to Purchase Manager'}
+                  {submittingRFQQuote ? 'Submitting...' : 'Submit Quotation'}
                 </button>
               </div>
             </form>
@@ -2998,14 +3356,14 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
       {/* ADMIN QUOTATION DISPATCH RESPONSE MODAL */}
       {dispatchQuoteTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setDispatchQuoteTarget(null)}>
-          <div className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4" onClick={() => setDispatchQuoteTarget(null)}>
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 shadow-2xl border border-slate-200 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#dc2626]">
                   {dispatchQuoteTarget.dispatchNumber}
                 </span>
-                <h3 className="font-black text-base text-slate-950">{t('Submit Admin Quotation', 'कोटेशन मूल्य भेजें')}</h3>
+                <h3 className="font-black text-base text-slate-950">{t('Send Quotation', 'कोटेशन भेजें')}</h3>
               </div>
               <button onClick={() => setDispatchQuoteTarget(null)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
                 <X className="w-5 h-5" />
@@ -3076,12 +3434,12 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
         t={t}
       />
 
-      {/* Mobile Bottom Navigation Bar (matching Hipro-Web Portal 5-tab bar) */}
+      {/* Mobile Bottom Navigation Bar (separated for Adventure vs Construction) */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-sm border-t border-slate-200 px-1.5 py-1.5 grid grid-cols-5 gap-1 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
         {[
           { key: 'dashboard', label: t('Home', 'होम'), icon: LayoutDashboard },
           { key: isAdventure ? 'adventure' : 'requests', label: isAdventure ? t('Passes', 'पास') : t('Requests', 'अनुरोध'), icon: isAdventure ? Ticket : ClipboardList },
-          { key: isAdventure ? 'activity' : 'builder', label: isAdventure ? t('Timeline', 'इतिहास') : 'BOQ', icon: isAdventure ? Clock : Calculator },
+          { key: isAdventure ? 'experiences' : 'builder', label: isAdventure ? t('Catalog', 'कैटलॉग') : 'BOQ', icon: isAdventure ? Compass : Calculator },
           { key: 'documents', label: t('Docs', 'दस्तावेज़'), icon: FolderOpen },
           { key: 'profile', label: t('Profile', 'प्रोफ़ाइल'), icon: Building2 },
         ].map((item) => {
@@ -3093,7 +3451,9 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               type="button"
               onClick={() => setActiveTab(item.key)}
               className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-bold transition-colors ${
-                active ? 'text-[#dc2626] bg-red-50/80' : 'text-slate-500 hover:text-slate-900'
+                active
+                  ? (isAdventure ? 'text-[#0F766E] bg-teal-50/90' : 'text-[#dc2626] bg-red-50/80')
+                  : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -3105,7 +3465,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
       {/* Toast */}
       {toast && (
-        <div className={`fixed top-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border transform transition-all duration-300 ${
+        <div className={`fixed top-4 left-3 right-3 sm:left-auto sm:right-5 sm:max-w-sm z-50 px-4 py-3 rounded-xl shadow-lg border transform transition-all duration-300 ${
           toast.type === 'success' ? 'bg-success-50 text-success-800 border-success-200' :
           toast.type === 'error' ? 'bg-danger-50 text-danger-800 border-danger-200' :
           'bg-brand-50 text-brand-800 border-brand-200'

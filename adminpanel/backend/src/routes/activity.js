@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const prisma = require('../prisma');
-const { authenticate, requireAdmin } = require('../middleware/auth');
+const { authenticate, requireAdmin, requirePermission } = require('../middleware/auth');
 
 /**
  * POST /api/v1/activity/track
@@ -247,7 +247,7 @@ router.get('/admin/stream', authenticate, requireAdmin, async (req, res) => {
  * GET /api/v1/activity/admin/leads
  * Aggregates exploration logs into customer leads with active carts and recently explored services.
  */
-router.get('/admin/leads', authenticate, requireAdmin, async (req, res) => {
+router.get('/admin/leads', authenticate, requirePermission('leads.view'), async (req, res) => {
   try {
     const { city, search } = req.query;
 

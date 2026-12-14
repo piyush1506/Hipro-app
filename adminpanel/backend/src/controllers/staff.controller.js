@@ -2,7 +2,39 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const prisma = require('../prisma');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your_super_secret_jwt_key_here';
+const getJwtSecret = () => process.env.JWT_SECRET || 'your_super_secret_jwt_key_here';
+
+const normalizePhone10 = (val) => {
+  const digits = String(val || '').replace(/\D/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : '';
+};
+
+const verifyStaffPassword = async (plainPassword, storedPassword) => {
+  if (!storedPassword) return false;
+  if (storedPassword.startsWith('$2a$') || storedPassword.startsWith('$2b$')) {
+    return bcrypt.compare(plainPassword, storedPassword);
+  }
+  return storedPassword === plainPassword;
+};
+
+const buildPhoneOrConditions = (rawContact, phone10, includeEmail = true) => {
+  const conditions = [];
+  if (phone10) {
+    const spaced5 = `${phone10.slice(0, 5)} ${phone10.slice(5)}`;
+    conditions.push(
+      { phone: phone10 },
+      { phone: `+91${phone10}` },
+      { phone: `+91 ${spaced5}` },
+      { phone: spaced5 },
+      { phone: { endsWith: phone10 } },
+      { phone: { endsWith: spaced5 } }
+    );
+  }
+  if (includeEmail && rawContact && (rawContact.includes('@') || !phone10)) {
+    conditions.push({ email: { equals: rawContact.toLowerCase(), mode: 'insensitive' } });
+  }
+  return conditions;
+};
 
 /**
  * Unified Staff Login
@@ -11,30 +43,61 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your_super_secret_jwt_key_here';
  */
 async function loginStaff(req, res) {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
+    const { phone, mobile, phoneNumber, email, identifier, password } = req.body || {};
+    const rawContact = String(phone || mobile || phoneNumber || email || identifier || '').trim();
+    const rawPassword = String(password || '');
+    if (!rawContact || !rawPassword) {
       return res.status(400).json({
         success: false,
-        message: 'Email and password are required'
+        message: 'Mobile number (or email) and password are required'
       });
     }
 
-    const cleanEmail = email.toLowerCase().trim();
+    const phone10 = normalizePhone10(rawContact);
 
-    // 1. Look up StaffMember with Role
-    let staff = await prisma.staffMember.findUnique({
-      where: { email: cleanEmail },
-      include: { role: true }
-    });
+    // 1. Look up all matching StaffMember records (normalized + formatted phone or email)
+    const orConditions = buildPhoneOrConditions(rawContact, phone10, true);
+    let matches = orConditions.length
+      ? await prisma.staffMember.findMany({
+          where: { OR: orConditions },
+          include: { role: true }
+        })
+      : [];
+
+    // Fallback: match regardless of arbitrary spaces/dashes/prefixes in stored phone numbers
+    if (matches.length === 0 && phone10) {
+      const candidates = await prisma.staffMember.findMany({
+        where: { phone: { not: null } },
+        include: { role: true }
+      });
+      matches = candidates.filter((s) => normalizePhone10(s.phone) === phone10);
+    }
+
+    let staff = null;
+    if (matches.length > 0) {
+      for (const candidate of matches) {
+        if (await verifyStaffPassword(rawPassword, candidate.password)) {
+          staff = candidate;
+          break;
+        }
+      }
+      if (!staff) {
+        staff = matches[0];
+      }
+    }
 
     // 2. Fallback check: If not in StaffMember yet, check legacy Admin table
     if (!staff) {
-      const legacyAdmin = await prisma.admin.findUnique({
-        where: { email: cleanEmail }
-      });
+      const adminOr = buildPhoneOrConditions(rawContact, phone10, true);
+      let legacyAdmin = adminOr.length
+        ? await prisma.admin.findFirst({ where: { OR: adminOr } })
+        : null;
+      if (!legacyAdmin && phone10) {
+        const admins = await prisma.admin.findMany({ where: { phone: { not: null } } });
+        legacyAdmin = admins.find((a) => normalizePhone10(a.phone) === phone10) || null;
+      }
 
       if (legacyAdmin) {
-        // Auto-migrate on the fly
         const superAdminRole = await prisma.role.findUnique({
           where: { name: 'SUPER_ADMIN' }
         });
@@ -43,8 +106,8 @@ async function loginStaff(req, res) {
           staff = await prisma.staffMember.create({
             data: {
               name: legacyAdmin.name || 'Super Administrator',
-              email: cleanEmail,
-              phone: legacyAdmin.phone || null,
+              email: legacyAdmin.email || `${phone10 || Date.now()}@hipro.in`,
+              phone: normalizePhone10(legacyAdmin.phone) || legacyAdmin.phone || phone10 || null,
               password: legacyAdmin.password,
               roleId: superAdminRole.id,
               isActive: legacyAdmin.isActive !== false
@@ -58,7 +121,7 @@ async function loginStaff(req, res) {
     if (!staff) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid email or password'
+        message: 'Invalid mobile number or password'
       });
     }
 
@@ -77,25 +140,19 @@ async function loginStaff(req, res) {
     }
 
     // 3. Verify password
-    let passwordMatches = false;
-    if (staff.password.startsWith('$2a$') || staff.password.startsWith('$2b$')) {
-      passwordMatches = await bcrypt.compare(password, staff.password);
-    } else {
-      passwordMatches = staff.password === password;
-      if (passwordMatches) {
-        // Auto-hash plain text password
-        const hashed = await bcrypt.hash(password, 10);
-        await prisma.staffMember.update({
-          where: { id: staff.id },
-          data: { password: hashed }
-        });
-      }
+    const passwordMatches = await verifyStaffPassword(rawPassword, staff.password);
+    if (passwordMatches && !(staff.password.startsWith('$2a$') || staff.password.startsWith('$2b$'))) {
+      const hashed = await bcrypt.hash(rawPassword, 10);
+      await prisma.staffMember.update({
+        where: { id: staff.id },
+        data: { password: hashed }
+      });
     }
 
     if (!passwordMatches) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid email or password'
+        message: 'Invalid mobile number or password'
       });
     }
 
@@ -117,7 +174,7 @@ async function loginStaff(req, res) {
         roleName: staff.role.displayName,
         permissions
       },
-      JWT_SECRET,
+      getJwtSecret(),
       { expiresIn: '7d' }
     );
 
@@ -264,24 +321,50 @@ async function createStaff(req, res) {
   try {
     const { name, email, phone, password, roleId } = req.body;
 
-    if (!name || !email || !password || !roleId) {
+    const rawPhone = String(phone || '').trim();
+    const digits = rawPhone.replace(/\D/g, '');
+    const phone10 = digits.length >= 10 ? digits.slice(-10) : '';
+
+    if (!name || !rawPhone || !password || !roleId) {
       return res.status(400).json({
         success: false,
-        message: 'Name, email, password, and role are required'
+        message: 'Name, mobile number, password, and role are required'
       });
     }
 
-    const cleanEmail = email.toLowerCase().trim();
-
-    // Check duplicate email
-    const existing = await prisma.staffMember.findUnique({
-      where: { email: cleanEmail }
-    });
-    if (existing) {
+    if (!phone10) {
       return res.status(400).json({
         success: false,
-        message: 'A staff member with this email already exists'
+        message: 'Please enter a valid 10-digit mobile number'
       });
+    }
+
+    const cleanEmail = email && String(email).trim() ? String(email).toLowerCase().trim() : null;
+
+    // Check duplicate phone
+    const existingPhone = await prisma.staffMember.findFirst({
+      where: {
+        OR: [{ phone: rawPhone }, ...buildPhoneOrConditions(rawPhone, phone10, false)]
+      }
+    });
+    if (existingPhone) {
+      return res.status(400).json({
+        success: false,
+        message: 'A staff member with this mobile number already exists'
+      });
+    }
+
+    // Check duplicate email (only when provided)
+    if (cleanEmail) {
+      const existingEmail = await prisma.staffMember.findUnique({
+        where: { email: cleanEmail }
+      });
+      if (existingEmail) {
+        return res.status(400).json({
+          success: false,
+          message: 'A staff member with this email already exists'
+        });
+      }
     }
 
     // Verify role exists
@@ -301,11 +384,11 @@ async function createStaff(req, res) {
       data: {
         name: name.trim(),
         email: cleanEmail,
-        phone: phone ? phone.trim() : null,
+        phone: phone10,
         password: hashedPassword,
         roleId,
         isActive: true,
-        createdBy: req.user.name || req.user.email
+        createdBy: req.user.name || req.user.phone || req.user.email
       },
       include: {
         role: true
@@ -334,11 +417,40 @@ async function createStaff(req, res) {
 async function updateStaff(req, res) {
   try {
     const { id } = req.params;
-    const { name, phone, roleId, isActive, password } = req.body;
+    const { name, email, phone, roleId, isActive, password } = req.body;
 
     const data = {};
     if (name) data.name = name.trim();
-    if (phone !== undefined) data.phone = phone ? phone.trim() : null;
+    if (email !== undefined) {
+      data.email = email && String(email).trim() ? String(email).toLowerCase().trim() : null;
+    }
+    if (phone !== undefined) {
+      const rawPhone = String(phone || '').trim();
+      if (!rawPhone) {
+        data.phone = null;
+      } else {
+        const phone10 = normalizePhone10(rawPhone);
+        if (!phone10) {
+          return res.status(400).json({
+            success: false,
+            message: 'Please enter a valid 10-digit mobile number'
+          });
+        }
+        const duplicatePhone = await prisma.staffMember.findFirst({
+          where: {
+            id: { not: id },
+            OR: [{ phone: rawPhone }, ...buildPhoneOrConditions(rawPhone, phone10, false)]
+          }
+        });
+        if (duplicatePhone) {
+          return res.status(400).json({
+            success: false,
+            message: 'A staff member with this mobile number already exists'
+          });
+        }
+        data.phone = phone10;
+      }
+    }
     if (roleId) {
       const role = await prisma.role.findUnique({ where: { id: roleId } });
       if (!role) {

@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  ArrowLeft, Calculator, Camera, Check, CheckCircle2, ClipboardList, Clock,
+  ArrowLeft, Calculator, Calendar, Camera, Check, CheckCircle2, ClipboardList, Clock,
   ExternalLink, Eye, FileText, HardHat, MapPin, MessageCircle, Plus,
   RefreshCw, Search, Send, Share2, Trash2, Video, X,
 } from 'lucide-react';
+import { isAdventureVendor, isAdventureItem } from '../../utils/domainScope.js';
 
 const TIMELINE_STAGES = [
   { key: 'SUBMITTED', step: 1, label: 'Submitted', desc: 'Request Logged' },
@@ -153,7 +154,7 @@ function VendorQuoteCard({ quote, isWon, isLowest, vendor, isAwarding, onAward, 
 
 function RequestDetailView({
   req, detailTab, setDetailTab, onBack, quotations, vendors, partners, assignedEngineers,
-  isAwarding, onUpdateStatus, onToggleSiteAudit, onAssignVendorDirect, onAssignEngineer,
+  isAwarding, onUpdateStatus, onToggleSiteAudit, onScheduleSiteAudit, onAssignVendorDirect, onAssignEngineer,
   onAwardQuote, onOpenShare, onOpenPhoto, onGoChat, onGoBuilder, onGoVendor,
 }) {
   const media = getMediaList(req), videoFiles = media.filter(isVideoMedia), photoFiles = media.filter((m) => !isVideoMedia(m));
@@ -241,16 +242,36 @@ function RequestDetailView({
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <select value={req.vendorId || ''} onChange={(e) => e.target.value && onAssignVendorDirect(req.id, e.target.value)} className="w-full text-xs px-2.5 py-2 bg-white border border-slate-300 rounded-md text-slate-700"><option value="">-- Direct Assign Vendor --</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.businessName || v.name} ({v.city || 'Regional'})</option>)}</select>
+                  <select value={req.vendorId || ''} onChange={(e) => e.target.value && onAssignVendorDirect(req.id, e.target.value)} className="w-full text-xs px-2.5 py-2 bg-white border border-slate-300 rounded-md text-slate-700"><option value="">-- Direct Assign Vendor --</option>{vendors.filter((v) => !isAdventureVendor(v)).map((v) => <option key={v.id} value={v.id}>{v.businessName || v.name} ({v.city || 'Regional'})</option>)}</select>
                   {vendorQuotesList.length > 0 && <button type="button" onClick={() => setDetailTab('quotes')} className="text-xs font-medium text-blue-600 hover:underline">Review {vendorQuotesList.length} pending quote(s)</button>}
                 </div>
               )}
             </div>
             <div className="bg-white p-4 rounded-lg border border-slate-200 space-y-3">
-              <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-900">Site Audit & Engineer</h3><button type="button" onClick={() => onToggleSiteAudit(req)} className={`px-2.5 py-1 text-xs font-medium rounded border ${isAudit ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>{isAudit ? 'Audit Required' : 'Mark Audit Required'}</button></div>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-slate-900">Site Audit & Engineer</h3>
+                <div className="flex items-center gap-1.5">
+                  <button type="button" onClick={() => onScheduleSiteAudit(req)} className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100">
+                    <Calendar className="w-3 h-3" /> {isAudit ? 'Change Date' : 'Schedule Date'}
+                  </button>
+                  {isAudit && (
+                    <button type="button" onClick={() => onToggleSiteAudit(req)} className="px-2.5 py-1 text-xs font-medium rounded border bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100">Audit Required</button>
+                  )}
+                </div>
+              </div>
+              {isAudit && (
+                <div className="p-2.5 rounded bg-amber-50/70 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2">
+                  <span>Scheduled Inspection: <strong>{req.preferredDate || 'Date not set'}</strong>{req.preferredTime ? ` • ${req.preferredTime}` : ''}</span>
+                  <button type="button" onClick={() => onScheduleSiteAudit(req)} className="text-blue-700 font-medium hover:underline shrink-0">Edit</button>
+                </div>
+              )}
               <div>
                 <label className="block text-xs text-slate-500 mb-1">Assigned Inspection Engineer {currentEngineer && <span className="text-emerald-700 font-medium">({currentEngineer})</span>}</label>
-                <select value="" onChange={(e) => e.target.value && onAssignEngineer(req.id, e.target.value)} className="w-full text-xs px-2.5 py-2 bg-white border border-slate-300 rounded-md text-slate-700"><option value="">{currentEngineer ? `Reassign (${currentEngineer})` : '-- Assign Site Engineer --'}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.badge || p.cityName || p.role || 'Engineer'})</option>)}</select>
+                {isAdventureItem(req) ? (
+                  <div className="p-2 rounded bg-slate-50 border border-slate-200 text-xs text-slate-500">Site Engineers do not work in the Adventure category.</div>
+                ) : (
+                  <select value="" onChange={(e) => e.target.value && onAssignEngineer(req.id, e.target.value)} className="w-full text-xs px-2.5 py-2 bg-white border border-slate-300 rounded-md text-slate-700"><option value="">{currentEngineer ? `Reassign (${currentEngineer})` : '-- Assign Site Engineer --'}</option>{partners.filter((p) => !isAdventureItem(p)).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.badge || p.cityName || p.role || 'Engineer'})</option>)}</select>
+                )}
               </div>
             </div>
           </div>
@@ -260,7 +281,17 @@ function RequestDetailView({
       {detailTab === 'media' && (
         <div className="bg-white p-4 rounded-lg border border-slate-200 space-y-4">
           {media.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500 space-y-2"><p>No site photos or videos uploaded for this request.</p><button type="button" onClick={() => onToggleSiteAudit(req)} className="px-3 py-1.5 rounded bg-blue-600 text-white font-medium">Schedule Physical Site Audit</button></div>
+            <div className="py-8 text-center text-xs text-slate-500 space-y-2.5">
+              <p>No site photos or videos uploaded for this request.</p>
+              {isAudit && (
+                <p className="text-amber-800 font-medium">
+                  Physical Site Audit scheduled for {req.preferredDate || 'custom date'}{req.preferredTime ? ` (${req.preferredTime})` : ''}.
+                </p>
+              )}
+              <button type="button" onClick={() => onScheduleSiteAudit(req)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white font-medium">
+                <Calendar className="w-3.5 h-3.5" /> {isAudit ? 'Change Audit Date' : 'Schedule Physical Site Audit'}
+              </button>
+            </div>
           ) : (
             <>
               {videoFiles.length > 0 && (
@@ -327,7 +358,7 @@ function ShareVendorsModal({ req, vendors, activeCities, operationalCities, API_
 
   if (!req) return null;
   const q = search.toLowerCase().trim();
-  const filtered = vendors.filter((v) => (city === 'ALL' || !v.city || v.city.toLowerCase().includes(city.toLowerCase())) && (!q || [v.name, v.businessName, v.specialization, v.city].some((f) => (f || '').toLowerCase().includes(q))));
+  const filtered = vendors.filter((v) => !isAdventureVendor(v) && (city === 'ALL' || !v.city || v.city.toLowerCase().includes(city.toLowerCase())) && (!q || [v.name, v.businessName, v.specialization, v.city].some((f) => (f || '').toLowerCase().includes(q))));
   const allSelected = filtered.length > 0 && filtered.every((v) => selectedIds.includes(v.id));
   const toggleAll = () => { const ids = filtered.map((v) => v.id); setSelectedIds((p) => (allSelected ? p.filter((id) => !ids.includes(id)) : Array.from(new Set([...p, ...ids])))); };
   const toggleOne = (id) => setSelectedIds((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
@@ -456,6 +487,9 @@ export default function RequestsSection(props) {
   const [cityModalOpen, setCityModalOpen] = useState(false);
   const [isSavingCity, setIsSavingCity] = useState(false);
   const [cityForm, setCityForm] = useState({ name: '', state: 'Rajasthan', tagline: '', badge: 'ACTIVE HUB' });
+  const [siteAuditModalReq, setSiteAuditModalReq] = useState(null);
+  const [siteAuditForm, setSiteAuditForm] = useState({ preferredDate: '', preferredTime: 'Morning (10:00 AM - 01:00 PM)', customTime: '' });
+  const [isSavingAudit, setIsSavingAudit] = useState(false);
 
   const [assignedEngineers, setAssignedEngineers] = useState(() => {
     if (propAssignedEngineers) return propAssignedEngineers;
@@ -495,21 +529,83 @@ export default function RequestsSection(props) {
     try {
       const res = await fetch(`${API_BASE}${url}`, options);
       const data = await res.json();
-      if (data.success) onSuccess(data);
-      else notify(data.message || errorFallback, 'error');
-    } catch { notify(errorFallback, 'error'); }
+      if (data.success) {
+        onSuccess(data);
+        return true;
+      }
+      notify(data.message || errorFallback, 'error');
+      return false;
+    } catch {
+      notify(errorFallback, 'error');
+      return false;
+    }
   };
 
-  const handleUpdateStatus = (requestId, status, customMsg = null) =>
-    apiMutate(`/api/v1/requests/${requestId}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) }, () => {
+  const handleUpdateStatus = (requestId, status, customMsg = null, extraPayload = {}) => {
+    if (status === 'AUDIT_SCHEDULED' && !extraPayload.preferredDate) {
+      const target = requests.find((r) => r.id === requestId) || selectedRequest;
+      if (target) return openSiteAuditModal(target);
+    }
+    return apiMutate(`/api/v1/requests/${requestId}/status`, { method: 'PATCH', headers: getAuthHeaders(), body: JSON.stringify({ status, ...extraPayload }) }, () => {
       notify(customMsg || `Status updated to ${status}`, 'success');
-      setSelectedRequest((prev) => (prev?.id === requestId ? { ...prev, status } : prev));
+      setSelectedRequest((prev) => (prev?.id === requestId ? { ...prev, status, ...extraPayload } : prev));
       refreshRequests(true); fetchStats?.();
     }, 'Failed to update status');
+  };
+
+  const AUDIT_TIME_SLOTS = [
+    'Morning (09:00 AM - 12:00 PM)',
+    'Morning (10:00 AM - 01:00 PM)',
+    'Afternoon (12:00 PM - 04:00 PM)',
+    'Afternoon (02:00 PM - 05:00 PM)',
+    'Evening (04:00 PM - 07:00 PM)',
+    'CUSTOM',
+  ];
+
+  const openSiteAuditModal = (req) => {
+    if (!req) return;
+    const rawDate = String(req.preferredDate || '').trim();
+    const isoDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+    const existingTime = String(req.preferredTime || '').trim();
+    const isPreset = !existingTime || AUDIT_TIME_SLOTS.includes(existingTime);
+    setSiteAuditForm({
+      preferredDate: isoDate,
+      preferredTime: isPreset ? (existingTime || 'Morning (10:00 AM - 01:00 PM)') : 'CUSTOM',
+      customTime: isPreset ? '' : existingTime,
+    });
+    setSiteAuditModalReq(req);
+  };
+
+  const handleScheduleSiteAuditSubmit = async (e) => {
+    e.preventDefault();
+    if (!siteAuditModalReq) return;
+    const chosenDate = String(siteAuditForm.preferredDate || '').trim();
+    if (!chosenDate) {
+      notify('Please select a custom inspection date', 'error');
+      return;
+    }
+    const chosenTime = siteAuditForm.preferredTime === 'CUSTOM'
+      ? String(siteAuditForm.customTime || '').trim()
+      : String(siteAuditForm.preferredTime || '').trim();
+    if (siteAuditForm.preferredTime === 'CUSTOM' && !chosenTime) {
+      notify('Please enter a custom time slot', 'error');
+      return;
+    }
+    setIsSavingAudit(true);
+    const ok = await handleUpdateStatus(
+      siteAuditModalReq.id,
+      'AUDIT_SCHEDULED',
+      `Physical Site Audit scheduled on ${chosenDate} for #${siteAuditModalReq.requestNumber || siteAuditModalReq.id.slice(0, 8)}`,
+      { preferredDate: chosenDate, ...(chosenTime ? { preferredTime: chosenTime } : {}) },
+    );
+    setIsSavingAudit(false);
+    if (ok) setSiteAuditModalReq(null);
+  };
 
   const handleToggleSiteAudit = (req) => {
-    const isAudit = (req.status || '').toUpperCase() === 'AUDIT_SCHEDULED' || req.requiresSiteAudit === true;
-    return handleUpdateStatus(req.id, isAudit ? 'ESTIMATING' : 'AUDIT_SCHEDULED', `${!isAudit ? 'Physical Site Audit required' : 'Site Audit removed'} for #${req.requestNumber || req.id.slice(0, 8)}`);
+    const isAudit = isAuditReq(req);
+    if (!isAudit) return openSiteAuditModal(req);
+    return handleUpdateStatus(req.id, 'ESTIMATING', `Site Audit removed for #${req.requestNumber || req.id.slice(0, 8)}`);
   };
 
   const handleDeleteRequest = (requestId) => {
@@ -553,21 +649,31 @@ export default function RequestsSection(props) {
 
   const handleAssignEngineer = async (requestId, engineerId) => {
     if (!requestId || !engineerId) return;
+    const targetReq = requests.find((r) => r.id === requestId);
+    if (isAdventureItem(targetReq)) {
+      notify('Site Engineers do not work in the Adventure category.', 'error');
+      return;
+    }
     const eng = partners.find((p) => p.id === engineerId), engineerName = eng?.name || engineerId;
-    setAssignedEngineers((prev) => {
-      const updated = { ...prev, [requestId]: engineerName };
-      try { localStorage.setItem('hipro_assigned_engineers', JSON.stringify(updated)); } catch { /* ignore */ }
-      return updated;
-    });
     try {
       const res = await fetch(`${API_BASE}/api/v1/requests/${requestId}/assign`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        method: 'PATCH', headers: getAuthHeaders(),
         body: JSON.stringify({ technicianName: engineerName, technicianPhone: eng?.phone || '', technicianRole: eng?.badge || eng?.role || 'Lead Inspection Engineer' }),
       });
       const data = await res.json();
-      if (data.success) { notify(`Engineer assigned: ${engineerName}`, 'success'); setSelectedRequest((p) => (p?.id === requestId ? { ...p, technicianName: engineerName } : p)); refreshRequests(true); }
-      else notify(data.message || `Assigned locally to ${engineerName}`, 'info');
-    } catch { notify(`Assigned locally to ${engineerName}`, 'info'); }
+      if (data.success) {
+        setAssignedEngineers((prev) => {
+          const updated = { ...prev, [requestId]: engineerName };
+          try { localStorage.setItem('hipro_assigned_engineers', JSON.stringify(updated)); } catch { /* ignore */ }
+          return updated;
+        });
+        notify(`Engineer assigned: ${engineerName}`, 'success');
+        setSelectedRequest((p) => (p?.id === requestId ? { ...p, technicianName: engineerName } : p));
+        refreshRequests(true);
+      } else {
+        notify(data.message || 'Failed to assign engineer', 'error');
+      }
+    } catch { notify('Failed to assign engineer', 'error'); }
   };
 
   const awardVendorFromQuote = async (quote, targetReq = null) => {
@@ -601,11 +707,12 @@ export default function RequestsSection(props) {
   const goBuilder = (req) => (props.onStartQuote ? props.onStartQuote(req) : onNavigateTo?.('builder', { request: req }));
   const goVendorProfile = (v) => (props.onOpenVendorDetail ? props.onOpenVendorDetail(v) : onNavigateTo?.('vendors', { vendor: v }));
 
+  const roleScopedRequests = useMemo(() => (currentUserRole === 'CIVIL_ENGINEER' ? requests.filter((r) => !isAdventureItem(r)) : requests), [requests, currentUserRole]);
   const activeCities = useMemo(() => operationalCities.filter((c) => c.isActive !== false).map((c) => c.name), [operationalCities]);
-  const cityFiltered = useMemo(() => (cityFilter === 'ALL' ? requests : requests.filter((r) => {
+  const cityFiltered = useMemo(() => (cityFilter === 'ALL' ? roleScopedRequests : roleScopedRequests.filter((r) => {
     const val = r.city || r.location || r.addressline || '';
     return (typeof val === 'string' ? val : val?.name || '').toLowerCase().includes(cityFilter.toLowerCase());
-  })), [requests, cityFilter]);
+  })), [roleScopedRequests, cityFilter]);
 
   const statusTabs = useMemo(() => STATUS_TABS.map((t) => ({ ...t, count: cityFiltered.filter(t.match).length })), [cityFiltered]);
 
@@ -622,20 +729,17 @@ export default function RequestsSection(props) {
         <RequestDetailView
           req={selectedRequest} detailTab={detailTab} setDetailTab={setDetailTab} onBack={() => setSelectedRequest(null)}
           quotations={quotations} vendors={vendors} partners={partners} assignedEngineers={assignedEngineers}
-          isAwarding={isAwarding} onUpdateStatus={handleUpdateStatus} onToggleSiteAudit={handleToggleSiteAudit}
+          isAwarding={isAwarding} onUpdateStatus={handleUpdateStatus} onToggleSiteAudit={handleToggleSiteAudit} onScheduleSiteAudit={openSiteAuditModal}
           onAssignVendorDirect={handleAssignVendorDirect} onAssignEngineer={handleAssignEngineer} onAwardQuote={awardVendorFromQuote}
           onOpenShare={setShareModalReq} onOpenPhoto={setPhotoModal} onGoChat={goChat} onGoBuilder={goBuilder} onGoVendor={goVendorProfile}
         />
       ) : (
         <>
           <div className="bg-white p-4 rounded-lg border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2"><ClipboardList className="w-4 h-4 text-blue-600" /><span>Inspection Requests</span><span className="text-xs font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-700">{displayRequests.length}</span></h2>
-              <p className="text-xs text-slate-500 mt-0.5">Review site evidence, schedule audits, assign engineers/vendors, and build BOQ quotes.</p>
-            </div>
+            <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2"><ClipboardList className="w-4 h-4 text-blue-600" /><span>Inspection Requests</span><span className="text-xs font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-700">{displayRequests.length}</span></h2>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => refreshRequests()} disabled={isLoading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-md"><RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> {isLoading ? 'Syncing...' : 'Sync'}</button>
-              <button type="button" onClick={() => handleCreateTestRequest('Udaipur')} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md"><Plus className="w-3.5 h-3.5" /> Seed Test Lead</button>
+              <button type="button" onClick={() => refreshRequests()} disabled={isLoading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-md"><RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> {isLoading ? 'Refreshing...' : 'Refresh'}</button>
+              <button type="button" onClick={() => handleCreateTestRequest('Udaipur')} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md"><Plus className="w-3.5 h-3.5" /> Add Test Request</button>
             </div>
           </div>
 
@@ -683,15 +787,15 @@ export default function RequestsSection(props) {
                     const custName = req.user?.name || req.customerName || 'Customer', custPhone = req.user?.phoneNumber || req.customerPhone || '';
                     const engineer = assignedEngineers[req.id] || req.technicianName || '';
                     return (
-                      <tr key={req.id} className="hover:bg-slate-50 align-top">
+                      <tr key={req.id} onClick={() => { setSelectedRequest(req); setDetailTab('overview'); }} className="hover:bg-slate-50 align-top cursor-pointer transition-colors">
                         <td className="py-3 px-3 whitespace-nowrap">
-                          <button type="button" onClick={() => { setSelectedRequest(req); setDetailTab('overview'); }} className="font-mono font-semibold text-blue-600 hover:underline">{req.requestNumber}</button>
+                          <button type="button" onClick={(e) => { e.stopPropagation(); setSelectedRequest(req); setDetailTab('overview'); }} className="font-mono font-semibold text-blue-600 hover:underline">{req.requestNumber}</button>
                           <div className="text-slate-500 mt-0.5">{req.urgency || 'NORMAL'}</div>
-                          {media.length > 0 && <button type="button" onClick={() => setPhotoModal({ photos: media, index: 0, title: `${req.requestNumber} Evidence` })} className="mt-1 inline-flex items-center gap-1 text-blue-600 hover:underline"><Camera className="w-3 h-3" /> {media.length} media</button>}
+                          {media.length > 0 && <button type="button" onClick={(e) => { e.stopPropagation(); setPhotoModal({ photos: media, index: 0, title: `${req.requestNumber} Evidence` }); }} className="mt-1 inline-flex items-center gap-1 text-blue-600 hover:underline"><Camera className="w-3 h-3" /> {media.length} media</button>}
                         </td>
                         <td className="py-3 px-3">
                           <div className="font-medium text-slate-900">{custName}</div>
-                          {custPhone && <a href={`tel:${custPhone}`} className="text-slate-600 hover:text-blue-600 font-mono block">{custPhone}</a>}
+                          {custPhone && <a href={`tel:${custPhone}`} onClick={(e) => e.stopPropagation()} className="text-slate-600 hover:text-blue-600 font-mono block">{custPhone}</a>}
                           <span className={`inline-block mt-1 px-1.5 py-0.5 rounded text-xs ${isPaid ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{isPaid ? 'Paid' : 'Lead'}</span>
                         </td>
                         <td className="py-3 px-3 max-w-xs">
@@ -699,23 +803,30 @@ export default function RequestsSection(props) {
                           <div className="text-slate-500 truncate">{req.city || req.location || req.addressline || '—'}</div>
                           <div className="text-slate-500 line-clamp-1">{req.issueDescription || ''}</div>
                         </td>
-                        <td className="py-3 px-3 whitespace-nowrap space-y-1">
+                        <td className="py-3 px-3 whitespace-nowrap space-y-1" onClick={(e) => e.stopPropagation()}>
                           <button type="button" onClick={() => setQuotesModalReq(req)} className={`px-2 py-1 rounded border text-xs font-medium block ${vendorQuotes.length > 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>Quotes ({vendorQuotes.length})</button>
                           <button type="button" onClick={() => setShareModalReq(req)} className="text-blue-600 hover:underline block">Share ({(req.sharedVendors || []).length})</button>
                         </td>
-                        <td className="py-3 px-3 space-y-1.5 min-w-[170px]">
+                        <td className="py-3 px-3 space-y-1.5 min-w-[170px]" onClick={(e) => e.stopPropagation()}>
                           {isProjectAwarded(req) ? <div className="text-emerald-700 font-medium flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{req.assignedVendorName || 'Awarded'}</span></div> : (
-                            <select value={req.vendorId || ''} onChange={(e) => e.target.value && handleAssignVendorDirect(req.id, e.target.value)} className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded text-slate-700"><option value="">Assign vendor...</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.businessName || v.name}</option>)}</select>
+                            <select value={req.vendorId || ''} onChange={(e) => e.target.value && handleAssignVendorDirect(req.id, e.target.value)} className="w-full text-xs px-2 py-1 bg-white border border-slate-300 rounded text-slate-700"><option value="">Assign vendor...</option>{vendors.filter((v) => !isAdventureVendor(v)).map((v) => <option key={v.id} value={v.id}>{v.businessName || v.name}</option>)}</select>
                           )}
-                          {partners.length > 0 && (
-                            <select value="" onChange={(e) => e.target.value && handleAssignEngineer(req.id, e.target.value)} className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-600"><option value="">{engineer ? `Eng: ${engineer}` : 'Assign engineer...'}</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.cityName || p.role})</option>)}</select>
+                          {!isAdventureItem(req) && partners.length > 0 && (
+                            <select value="" onChange={(e) => e.target.value && handleAssignEngineer(req.id, e.target.value)} className="w-full text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-600"><option value="">{engineer ? `Eng: ${engineer}` : 'Assign engineer...'}</option>{partners.filter((p) => !isAdventureItem(p)).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.cityName || p.role})</option>)}</select>
                           )}
                         </td>
-                        <td className="py-3 px-3 whitespace-nowrap space-y-1">
+                        <td className="py-3 px-3 whitespace-nowrap space-y-1" onClick={(e) => e.stopPropagation()}>
                           <select value={req.status} onChange={(e) => handleUpdateStatus(req.id, e.target.value)} className={`text-xs font-medium px-2 py-1 rounded border ${getStatusBadge(req.status)}`}>{STATUS_OPTIONS.map((st) => <option key={st} value={st}>{st}</option>)}</select>
-                          <button type="button" onClick={() => handleToggleSiteAudit(req)} className={`block text-xs ${isAudit ? 'text-amber-700 font-medium' : 'text-slate-500 hover:text-slate-700'}`}>{isAudit ? 'Audit: Required' : 'Require Audit'}</button>
+                          <div className="flex items-center gap-2">
+                            <button type="button" onClick={() => handleToggleSiteAudit(req)} className={`text-xs ${isAudit ? 'text-amber-700 font-medium' : 'text-slate-500 hover:text-slate-700'}`}>{isAudit ? 'Audit: Required' : 'Require Audit'}</button>
+                            {isAudit && (
+                              <button type="button" onClick={() => openSiteAuditModal(req)} className="text-[11px] text-blue-600 hover:underline font-medium">
+                                {req.preferredDate || 'Set Date'}
+                              </button>
+                            )}
+                          </div>
                         </td>
-                        <td className="py-3 px-3 whitespace-nowrap text-right">
+                        <td className="py-3 px-3 whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="inline-flex items-center gap-1">
                             <button type="button" onClick={() => { setSelectedRequest(req); setDetailTab('overview'); }} title="Details" className="p-1.5 text-slate-600 hover:bg-slate-100 rounded"><Eye className="w-3.5 h-3.5" /></button>
                             <button type="button" onClick={() => goChat(req)} title="Chat" className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"><MessageCircle className="w-3.5 h-3.5" /></button>
@@ -750,6 +861,65 @@ export default function RequestsSection(props) {
               ))}
             </div>
           </div>
+        </Modal>
+      )}
+
+      {siteAuditModalReq && (
+        <Modal
+          title="Schedule Physical Site Audit"
+          subtitle={`Request #${siteAuditModalReq.requestNumber || siteAuditModalReq.id?.slice(0, 8)} • ${siteAuditModalReq.servicecode || 'Inspection'}`}
+          maxWidth="max-w-md"
+          onClose={() => setSiteAuditModalReq(null)}
+        >
+          <form onSubmit={handleScheduleSiteAuditSubmit} className="p-5 space-y-4 text-xs">
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-md space-y-1">
+              <div className="font-medium text-slate-900">{siteAuditModalReq.user?.name || siteAuditModalReq.customerName || 'Customer'}</div>
+              <div className="text-slate-600">{siteAuditModalReq.addressline || siteAuditModalReq.location || 'Address not provided'}</div>
+              <div className="text-slate-500">Customer Preferred Slot: <span className="font-medium text-slate-700">{siteAuditModalReq.preferredDate || 'Flexible'} {siteAuditModalReq.preferredTime || ''}</span></div>
+            </div>
+            <div>
+              <label className="block font-medium text-slate-700 mb-1">Inspection Date *</label>
+              <input
+                type="date"
+                required
+                min={new Date().toISOString().split('T')[0]}
+                value={siteAuditForm.preferredDate}
+                onChange={(e) => setSiteAuditForm((p) => ({ ...p, preferredDate: e.target.value }))}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md text-slate-800 bg-white"
+              />
+            </div>
+            <div>
+              <label className="block font-medium text-slate-700 mb-1">Inspection Time Slot</label>
+              <select
+                value={siteAuditForm.preferredTime}
+                onChange={(e) => setSiteAuditForm((p) => ({ ...p, preferredTime: e.target.value }))}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md text-slate-800 bg-white"
+              >
+                {AUDIT_TIME_SLOTS.map((slot) => (
+                  <option key={slot} value={slot}>{slot === 'CUSTOM' ? 'Custom Time Slot...' : slot}</option>
+                ))}
+              </select>
+            </div>
+            {siteAuditForm.preferredTime === 'CUSTOM' && (
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Custom Time Window *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. 11:30 AM - 01:00 PM"
+                  value={siteAuditForm.customTime}
+                  onChange={(e) => setSiteAuditForm((p) => ({ ...p, customTime: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md text-slate-800 bg-white"
+                />
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              <button type="button" onClick={() => setSiteAuditModalReq(null)} className="px-3 py-1.5 text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md font-medium">Cancel</button>
+              <button type="submit" disabled={isSavingAudit} className="inline-flex items-center gap-1.5 px-4 py-1.5 text-white bg-blue-600 hover:bg-blue-700 rounded-md font-medium disabled:opacity-50">
+                <Calendar className="w-3.5 h-3.5" /> {isSavingAudit ? 'Scheduling...' : 'Confirm Audit Date'}
+              </button>
+            </div>
+          </form>
         </Modal>
       )}
 

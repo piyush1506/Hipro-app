@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const axios = require('axios');
 const prisma = require('../prisma');
 
@@ -7,7 +8,9 @@ const prisma = require('../prisma');
 // =========================================================================
 
 const DEFAULT_HIPRO_WEB_URL = (
-  process.env.HIPRO_WEB_API_URL || 'https://hindustanprojects.in'
+  process.env.HIPRO_WEB_API_URL ||
+  process.env.HIPRO_VENDOR_API_URL ||
+  'https://hindustanprojects.in'
 ).replace(/\/+$/, '');
 
 const APPROVED_VENDOR_CATEGORIES = [
@@ -92,6 +95,173 @@ const ENTITY_TYPE_MAP = {
 
 // In-memory cache of Hipro-Web admin session cookie/token per baseUrl
 const remoteAuthCache = new Map();
+// In-memory cache of remote server clock skew (remoteMs - Date.now()) per baseUrl
+const remoteClockOffsetCache = new Map();
+// In-memory throttle for automatic background external vendor sync
+let lastExternalSyncAt = 0;
+let inFlightExternalSync = null;
+let cachedExternalVendors = [];
+let cachedExternalVendorsAt = 0;
+
+function hasExternalVendorCredentials(options = {}) {
+  const apiKey = String(options.externalApiKey || process.env.EXTERNAL_VENDOR_API_KEY || '').trim();
+  const apiSecret = String(options.externalApiSecret || process.env.EXTERNAL_VENDOR_API_SECRET || '').trim();
+  return Boolean(apiKey || apiSecret);
+}
+
+function buildExternalVendorHeaders(method, apiPath, options = {}, clockOffsetMs = 0) {
+  const apiKey = String(options.externalApiKey || process.env.EXTERNAL_VENDOR_API_KEY || '').trim();
+  const apiSecret = String(options.externalApiSecret || process.env.EXTERNAL_VENDOR_API_SECRET || '').trim();
+  const secretToken = apiKey || apiSecret;
+  if (!secretToken) {
+    throw new Error('EXTERNAL_VENDOR_API_KEY or EXTERNAL_VENDOR_API_SECRET is not configured');
+  }
+  const timestamp = Math.floor((Date.now() + clockOffsetMs) / 1000).toString();
+  const headers = {
+    Accept: 'application/json',
+    'x-api-key': secretToken,
+    'x-api-timestamp': timestamp,
+  };
+  if (apiSecret) {
+    const payload = `${timestamp}:${String(method || 'GET').toUpperCase()}:${apiPath}`;
+    headers['x-api-signature'] = crypto.createHmac('sha256', apiSecret).update(payload).digest('hex');
+  }
+  return headers;
+}
+
+/**
+ * Fetches live vendors directly from Hipro-Web's authenticated External Vendors API
+ * (`GET /api/external/vendors`) using Factor-1 (x-api-key) + Factor-2 (HMAC-SHA256) auth.
+ */
+async function fetchExternalVendors(options = {}) {
+  const baseUrl = normalizeUrl(options.apiUrl);
+  const apiPath = '/api/external/vendors';
+  const allVendors = [];
+  let page = 1;
+  const limit = 50;
+
+  while (true) {
+    const params = new URLSearchParams();
+    if (options.status && options.status !== 'ALL') params.set('status', options.status);
+    if (options.category && options.category !== 'ALL') params.set('category', options.category);
+    if (options.tier && options.tier !== 'ALL') params.set('tier', options.tier);
+    if (options.search) params.set('search', options.search);
+    params.set('page', String(page));
+    params.set('limit', String(limit));
+    const qs = params.toString();
+    const signedPath = qs ? `${apiPath}?${qs}` : apiPath;
+
+    let clockOffsetMs = remoteClockOffsetCache.get(baseUrl) || 0;
+    let res = await axios.get(`${baseUrl}${signedPath}`, {
+      headers: buildExternalVendorHeaders('GET', signedPath, options, clockOffsetMs),
+      timeout: 20000,
+      validateStatus: () => true,
+    });
+
+    // Auto-calibrate clock offset if local machine clock differs from Hipro-Web server time
+    if (res.status === 401 && res.headers?.date) {
+      const serverMs = Date.parse(res.headers.date);
+      if (Number.isFinite(serverMs)) {
+        clockOffsetMs = serverMs - Date.now();
+        remoteClockOffsetCache.set(baseUrl, clockOffsetMs);
+        res = await axios.get(`${baseUrl}${signedPath}`, {
+          headers: buildExternalVendorHeaders('GET', signedPath, options, clockOffsetMs),
+          timeout: 20000,
+          validateStatus: () => true,
+        });
+      }
+    }
+
+    if (res.status >= 400 || !res.data?.success || !Array.isArray(res.data?.vendors)) {
+      throw new Error(
+        res.data?.error || `External vendor API error (${res.status}) from ${baseUrl}${apiPath}`
+      );
+    }
+
+    allVendors.push(...res.data.vendors);
+    const total = Number(res.data.total || allVendors.length);
+    if (res.data.vendors.length < limit || allVendors.length >= total || page >= 20) {
+      break;
+    }
+    page += 1;
+  }
+
+  if (!options.status && !options.category && !options.tier && !options.search) {
+    cachedExternalVendors = allVendors;
+    cachedExternalVendorsAt = Date.now();
+  }
+  return allVendors;
+}
+
+/**
+ * Extracts extended business, financial, subcategory & compliance fields from /api/external/vendors.
+ */
+function extractExternalVendorDetails(app) {
+  if (!app || typeof app !== 'object') return null;
+  const subList = Array.isArray(app.subcategories)
+    ? app.subcategories
+        .map((s) => s?.subcategory?.name || s?.name || '')
+        .filter(Boolean)
+    : [];
+  return {
+    id: app.id || null,
+    trackingId: app.trackingId || null,
+    status: app.status || null,
+    currentStage: app.currentStage || null,
+    tier: app.tier || null,
+    entityType: app.entityType || null,
+    supplierType: app.supplierType || null,
+    primaryRole: app.primaryRole || null,
+    establishmentYear: app.establishmentYear || null,
+    ownerName: app.ownerName || null,
+    ownerContact: app.ownerContact || null,
+    contactName: app.contactName || null,
+    designation: app.designation || null,
+    phoneVerified: Boolean(app.phoneVerified),
+    projectScale: app.projectScale || null,
+    turnoverBracket: app.turnoverBracket || null,
+    turnoverYear1: app.turnoverYear1 || null,
+    turnoverYear2: app.turnoverYear2 || null,
+    turnoverYear3: app.turnoverYear3 || null,
+    largestOrderValue: app.largestOrderValue || null,
+    existingEmpanelments: app.existingEmpanelments || null,
+    msmeUdyamNo: app.msmeUdyamNo || null,
+    msmeDocUrl: app.msmeDocUrl || null,
+    workExperienceDocUrl: app.workExperienceDocUrl || null,
+    digitalCertificateUrl: app.digitalCertificateUrl || null,
+    gstCertificateUrl: app.gstCertificateUrl || null,
+    passportPhotoUrl: app.passportPhotoUrl || null,
+    ceoSigned: Boolean(app.ceoSigned),
+    ceoSignedDate: app.ceoSignedDate || null,
+    signatoryName: app.signatoryName || null,
+    submittedAt: app.submittedAt || null,
+    approvedAt: app.approvedAt || null,
+    primaryCategory: app.primaryCategory?.name || app.category || null,
+    subcategories: subList,
+  };
+}
+
+/**
+ * Returns a lookup map keyed by remote id, trackingId, and normalized phone for enriching Vendor records.
+ */
+async function getExternalVendorDetailsMap(options = {}) {
+  if (!hasExternalVendorCredentials(options)) return new Map();
+  let list = cachedExternalVendors;
+  const stale = Date.now() - cachedExternalVendorsAt > 60000;
+  if (options.force || list.length === 0 || stale) {
+    list = await fetchExternalVendors(options).catch(() => cachedExternalVendors || []);
+  }
+  const map = new Map();
+  for (const app of list) {
+    const details = extractExternalVendorDetails(app);
+    if (!details) continue;
+    if (app.id) map.set(`id:${app.id}`, details);
+    if (app.trackingId) map.set(`track:${String(app.trackingId).trim().toUpperCase()}`, details);
+    const ph = normalizeIndianPhone(app.phone || app.ownerContact);
+    if (ph) map.set(`phone:${ph}`, details);
+  }
+  return map;
+}
 
 /**
  * Decodes a 15-digit Indian GSTIN into PAN, state, and entity classification.
@@ -151,10 +321,13 @@ function mapTierToCapacity(tier) {
 /**
  * Maps Hipro-Web category & specialization to our App vendor classification fields.
  */
-function classifyTrade(category, specialization, skillsDetails) {
+function classifyTrade(category, specialization, skillsDetails, extra = {}) {
   const cat = String(category || '').trim();
   const spec = String(specialization || '').trim();
-  const combined = `${cat} ${spec} ${skillsDetails || ''}`.toLowerCase();
+  const entityType = String(extra.entityType || '').trim().toUpperCase();
+  const supplierType = String(extra.supplierType || '').trim();
+  const primaryRole = String(extra.primaryRole || '').trim();
+  const combined = `${cat} ${spec} ${skillsDetails || ''} ${supplierType} ${primaryRole}`.toLowerCase();
 
   const isAdventure =
     combined.includes('adventure') ||
@@ -166,9 +339,20 @@ function classifyTrade(category, specialization, skillsDetails) {
 
   let vendorType = 'LABOR';
   const isMaterial =
-    cat.toLowerCase().includes('supplier') ||
-    cat.toLowerCase().includes('material supply') ||
-    combined.includes('material supply');
+    entityType === 'SUPPLIER' ||
+    Boolean(supplierType) ||
+    combined.includes('supplier') ||
+    combined.includes('material supply') ||
+    combined.includes('निर्माण सामग्री') ||
+    combined.includes('wholesaler') ||
+    combined.includes('stockist') ||
+    combined.includes('dealer') ||
+    combined.includes('distributor') ||
+    combined.includes('hardware store') ||
+    combined.includes('cement') ||
+    combined.includes('tmt') ||
+    combined.includes('aggregates') ||
+    combined.includes('brick');
   const isLabor =
     combined.includes('civil') ||
     combined.includes('mep') ||
@@ -177,19 +361,28 @@ function classifyTrade(category, specialization, skillsDetails) {
     combined.includes('fabrication') ||
     combined.includes('flooring') ||
     combined.includes('waterproof') ||
+    combined.includes('mason') ||
+    combined.includes('rajmistri') ||
+    combined.includes('thekedar') ||
     combined.includes('labor') ||
     combined.includes('contractor');
 
-  if (isMaterial && isLabor) vendorType = 'BOTH';
-  else if (isMaterial) vendorType = 'MATERIAL';
+  if (entityType === 'SUPPLIER' && !combined.includes('contractor') && !combined.includes('mason')) {
+    vendorType = 'MATERIAL';
+  } else if (isMaterial && isLabor) {
+    vendorType = 'BOTH';
+  } else if (isMaterial) {
+    vendorType = 'MATERIAL';
+  }
 
-  const resolvedSpec = spec || cat || 'Civil Construction';
+  const resolvedSpec = spec || supplierType || cat || primaryRole || 'Civil Construction';
+  const tradeCat = cat || supplierType || primaryRole || '';
   return {
     category: appCategory,
     specialization: resolvedSpec,
     vendorType,
-    laborCategories: vendorType !== 'MATERIAL' && cat ? [cat] : [],
-    materialCategories: vendorType !== 'LABOR' && cat ? [cat] : [],
+    laborCategories: vendorType !== 'MATERIAL' && tradeCat ? [tradeCat] : [],
+    materialCategories: vendorType !== 'LABOR' && tradeCat ? [tradeCat] : [],
   };
 }
 
@@ -207,11 +400,21 @@ function mapEmpanelmentToVendor(app) {
       ? String(app.email).trim().toLowerCase()
       : null;
 
+  const subNames = Array.isArray(app.subcategories)
+    ? app.subcategories
+        .map((s) => s?.subcategory?.name || s?.name || '')
+        .filter(Boolean)
+    : [];
   const { capacity, maxConcurrentJobs } = mapTierToCapacity(app.tier);
   const trade = classifyTrade(
     app.category || app.primaryCategory?.name,
-    app.specialization || app.primaryRole,
-    app.skillsDetails
+    app.specialization || subNames.join(', ') || app.supplierType || app.primaryRole,
+    app.skillsDetails || subNames.join(', '),
+    {
+      entityType: app.entityType,
+      supplierType: app.supplierType,
+      primaryRole: app.primaryRole,
+    }
   );
 
   const experience = app.experienceYears
@@ -270,7 +473,12 @@ function mapEmpanelmentToVendor(app) {
         ? parseInt(String(app.eligibilityScore), 10) || null
         : null,
     primaryRole: app.primaryRole ? String(app.primaryRole).trim() : null,
-    skillsDetails: app.skillsDetails ? String(app.skillsDetails).trim() : null,
+    skillsDetails:
+      app.skillsDetails && String(app.skillsDetails).trim()
+        ? String(app.skillsDetails).trim()
+        : subNames.length > 0
+        ? subNames.join(', ')
+        : null,
     teamSize: app.teamSize ? String(app.teamSize).trim() : null,
     bankName: app.bankName ? String(app.bankName).trim() : null,
     accountNumber: app.accountNumber ? String(app.accountNumber).trim() : null,
@@ -428,15 +636,28 @@ async function getHiproWebAuthHeaders(options = {}) {
 }
 
 /**
- * Fetches live VendorApplication records from Hipro-Web's admin endpoint.
+ * Fetches live VendorApplication records from Hipro-Web.
+ * Prefers HMAC External Vendor API (/api/external/vendors) when keys are configured,
+ * falling back to admin session login/token when manual credentials are provided.
  */
 async function fetchRemoteApplications(options = {}) {
+  const hasManualAdminCreds = Boolean(
+    options.adminToken || options.adminEmail || options.adminPassword
+  );
+
+  if (!hasManualAdminCreds && hasExternalVendorCredentials(options)) {
+    return fetchExternalVendors(options);
+  }
+
   const baseUrl = normalizeUrl(options.apiUrl);
   const authHeaders = await getHiproWebAuthHeaders(options);
 
   if (!authHeaders) {
+    if (hasExternalVendorCredentials(options)) {
+      return fetchExternalVendors(options);
+    }
     throw new Error(
-      'Hipro-Web admin credentials are not configured. Set HIPRO_WEB_ADMIN_TOKEN or HIPRO_WEB_ADMIN_EMAIL & HIPRO_WEB_ADMIN_PASSWORD, or import a vendor by Tracking ID.'
+      'Hipro-Web external keys or admin credentials are not configured. Set EXTERNAL_VENDOR_API_KEY & EXTERNAL_VENDOR_API_SECRET or HIPRO_WEB_ADMIN_EMAIL & HIPRO_WEB_ADMIN_PASSWORD.'
     );
   }
 
@@ -549,6 +770,12 @@ async function upsertSyncedVendor(app, fallbackPhone) {
         updatePayload[k] = v;
       }
     }
+    // Preserve explicit Admin classification unless remote record is a SUPPLIER upgrading default LABOR
+    if (existing.vendorType && mapped.vendorType !== 'MATERIAL') {
+      delete updatePayload.vendorType;
+      delete updatePayload.laborCategories;
+      delete updatePayload.materialCategories;
+    }
     const vendor = await prisma.vendor.update({
       where: { id: existing.id },
       data: updatePayload,
@@ -558,6 +785,34 @@ async function upsertSyncedVendor(app, fallbackPhone) {
 
   const vendor = await prisma.vendor.create({ data: mapped });
   return { action: 'created', vendor };
+}
+
+/**
+ * Throttled background/auto-sync from Hipro-Web `/api/external/vendors` for Super Admin views.
+ */
+async function ensureExternalVendorsSynced({ force = false, maxAgeMs = 45000 } = {}) {
+  if (!hasExternalVendorCredentials()) {
+    return { synced: false, reason: 'External API keys not configured' };
+  }
+  const now = Date.now();
+  if (!force && now - lastExternalSyncAt < maxAgeMs) {
+    return { synced: true, cached: true };
+  }
+  if (inFlightExternalSync) {
+    return inFlightExternalSync;
+  }
+
+  inFlightExternalSync = (async () => {
+    try {
+      const result = await syncAllFromHiproWeb({});
+      lastExternalSyncAt = Date.now();
+      return { synced: true, ...result };
+    } finally {
+      inFlightExternalSync = null;
+    }
+  })();
+
+  return inFlightExternalSync;
 }
 
 /**
@@ -636,6 +891,11 @@ module.exports = {
   normalizeIndianPhone,
   mapEmpanelmentToVendor,
   fetchRemoteApplications,
+  fetchExternalVendors,
+  extractExternalVendorDetails,
+  getExternalVendorDetailsMap,
+  hasExternalVendorCredentials,
+  ensureExternalVendorsSynced,
   fetchRemoteByTrackingOrPhone,
   upsertSyncedVendor,
   syncAllFromHiproWeb,

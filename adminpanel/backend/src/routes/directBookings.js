@@ -694,6 +694,19 @@ const handleAssignTechnician = async (req, res) => {
       });
     }
 
+    if (technicianId) {
+      const vendorRecord = await prisma.vendor.findUnique({
+        where: { id: technicianId },
+        select: { id: true, category: true }
+      }).catch(() => null);
+      if (vendorRecord && String(vendorRecord.category || '').toLowerCase().includes('adventure')) {
+        return res.status(400).json({
+          success: false,
+          message: 'Adventure operators cannot be assigned to Construction/Service bookings. Please select a Construction/Services vendor.'
+        });
+      }
+    }
+
     const currentHistory = Array.isArray(booking.statusHistory) ? booking.statusHistory : [];
     const role = (technicianRole && String(technicianRole).trim())
       ? String(technicianRole).trim()

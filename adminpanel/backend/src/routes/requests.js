@@ -8,6 +8,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const prisma = require('../prisma');
 const { authenticate, requireAdmin, optionalAuth } = require('../middleware/auth');
+const { isAdventureItem, buildNonAdventureAndConditions } = require('../utils/domainScope');
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
   console.error('⛔ FATAL: JWT_SECRET environment variable is not set. Request auth will fail.');
@@ -402,15 +403,21 @@ router.get('/', authenticate, async (req, res) => {
   try {
     const { phone, userId } = req.query;
     const where = {};
-    const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'SUPER_ADMIN';
-    const isVendor = req.user.role === 'VENDOR';
+    const userRole = String(req.user.role || '').toUpperCase();
+    const isAdmin = userRole === 'ADMIN' || userRole === 'SUPER_ADMIN';
+    const isCivilEngineer = userRole === 'CIVIL_ENGINEER';
+    const isVendor = userRole === 'VENDOR';
 
     if (isAdmin) {
       if (userId) where.userId = userId;
       else if (phone) where.user = { phoneNumber: phone };
+    } else if (isCivilEngineer) {
+      // Site/Civil Engineers only see Construction inspection requests, never Adventure
+      const nonAdv = buildNonAdventureAndConditions(['servicecode', 'subServiceCode']);
+      if (nonAdv.length > 0) where.AND = nonAdv;
     } else if (isVendor) {
-      // Vendors only see requests assigned to them
-      where.assignedVendorId = req.user.vendorId || req.user.id;
+      // Vendors see requests assigned to them
+      where.vendorId = req.user.vendorId || req.user.id;
     } else {
       // Customers strictly see their own requests
       where.userId = req.user.id;
@@ -468,7 +475,10 @@ router.get('/', authenticate, async (req, res) => {
       },
       orderBy: { created_at: 'desc' }
     });
-    res.json({ success: true, data: requests, total: requests.length });
+    const scopedRequests = isCivilEngineer
+      ? requests.filter((r) => !isAdventureItem(r))
+      : requests;
+    res.json({ success: true, data: scopedRequests, total: scopedRequests.length });
   } catch (error) {
     console.error('Fetch requests error:', error);
     res.status(500).json({ success: false, message: error.message });
@@ -497,13 +507,19 @@ router.get('/:id', authenticate, async (req, res) => {
     });
     if (!request) return res.status(404).json({ success: false, message: 'Request not found' });
 
-    const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'SUPER_ADMIN';
+    const reqRole = String(req.user.role || '').toUpperCase();
+    const isAdmin = reqRole === 'ADMIN' || reqRole === 'SUPER_ADMIN';
+    const isCivilEngineer = reqRole === 'CIVIL_ENGINEER';
     const isOwner = req.user.id === request.userId;
-    const isAssignedVendor = req.user.role === 'VENDOR' && (
-      req.user.vendorId === request.assignedVendorId || req.user.id === request.assignedVendorId
+    const isAssignedVendor = reqRole === 'VENDOR' && (
+      req.user.vendorId === request.vendorId || req.user.id === request.vendorId
     );
 
-    if (!isAdmin && !isOwner && !isAssignedVendor) {
+    if (isCivilEngineer && isAdventureItem(request)) {
+      return res.status(403).json({ success: false, message: 'Forbidden: Site Engineers do not work in the Adventure category' });
+    }
+
+    if (!isAdmin && !isCivilEngineer && !isOwner && !isAssignedVendor) {
       return res.status(403).json({ success: false, message: 'Forbidden: You do not have access to this request' });
     }
 
@@ -516,7 +532,7 @@ router.get('/:id', authenticate, async (req, res) => {
 // PATCH /api/v1/requests/:id/status - Update request status (Authorized)
 router.patch('/:id/status', authenticate, async (req, res) => {
   try {
-    const { status } = req.body;
+    const { status, preferredDate, preferredTime } = req.body;
     if (!status) {
       return res.status(400).json({ success: false, message: 'Status is required' });
     }
@@ -531,7 +547,7 @@ router.patch('/:id/status', authenticate, async (req, res) => {
     const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'SUPER_ADMIN';
     const isOwner = req.user.id === request.userId;
     const isAssignedVendor = req.user.role === 'VENDOR' && (
-      req.user.vendorId === request.assignedVendorId || req.user.id === request.assignedVendorId
+      req.user.vendorId === request.vendorId || req.user.id === request.vendorId
     );
 
     if (!isAdmin && !isOwner && !isAssignedVendor) {
@@ -543,9 +559,17 @@ router.patch('/:id/status', authenticate, async (req, res) => {
       return res.status(403).json({ success: false, message: 'Customers are only permitted to cancel requests' });
     }
 
+    const updateData = { status };
+    if (preferredDate !== undefined && String(preferredDate).trim()) {
+      updateData.preferredDate = String(preferredDate).trim();
+    }
+    if (preferredTime !== undefined && String(preferredTime).trim()) {
+      updateData.preferredTime = String(preferredTime).trim();
+    }
+
     const updated = await prisma.serviceRequest.update({
       where: { id: request.id },
-      data: { status },
+      data: updateData,
       include: {
         quotations: true,
         user: {
@@ -575,10 +599,14 @@ router.patch('/:id/status', authenticate, async (req, res) => {
 
       switch (status) {
         case 'AUDIT_SCHEDULED':
-        case 'SITE_AUDIT':
+        case 'SITE_AUDIT': {
+          const scheduleLabel = updated.preferredDate
+            ? ` on ${updated.preferredDate}${updated.preferredTime ? ` (${updated.preferredTime})` : ''}`
+            : '';
           title = `📍 Physical Site Audit Scheduled (#${reqNum})`;
-          description = `A senior structural engineer has been assigned for an on-site physical inspection for ${serviceName}.`;
+          description = `A senior structural engineer has been assigned for an on-site physical inspection for ${serviceName}${scheduleLabel}.`;
           break;
+        }
         case 'ESTIMATING':
           title = `📋 Technical Review in Progress (#${reqNum})`;
           description = `Our engineering team is analyzing damage severity & calculating custom itemized BOQ for ${serviceName}.`;
@@ -623,7 +651,9 @@ router.patch('/:id/status', authenticate, async (req, res) => {
         io.emit('request_status_updated', {
           requestId: updated.id,
           requestNumber: updated.requestNumber,
-          status: updated.status
+          status: updated.status,
+          preferredDate: updated.preferredDate,
+          preferredTime: updated.preferredTime
         });
       }
     } catch (notifErr) {
@@ -647,11 +677,23 @@ router.patch('/:id/assign', authenticate, requireAdmin, async (req, res) => {
     const reqItem = await prisma.serviceRequest.findFirst({
       where: {
         OR: [{ id: req.params.id }, { requestNumber: req.params.id }]
+      },
+      include: {
+        service: { select: { id: true, name: true, code: true } },
+        subService: { select: { id: true, titleEn: true, titleHi: true } },
+        vendor: { select: { id: true, category: true } }
       }
     });
 
     if (!reqItem) {
       return res.status(404).json({ success: false, message: 'Request not found' });
+    }
+
+    if (isAdventureItem(reqItem)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Site Engineers never work in the Adventure category and cannot be assigned to Adventure requests.'
+      });
     }
 
     const updated = await prisma.serviceRequest.update({
@@ -723,6 +765,18 @@ router.post('/:id/share-vendors', authenticate, requireAdmin, async (req, res) =
     const request = await prisma.serviceRequest.findUnique({ where: { id } });
     if (!request) {
       return res.status(404).json({ success: false, message: 'Inspection request not found.' });
+    }
+
+    const selectedVendors = await prisma.vendor.findMany({
+      where: { id: { in: vendorIds } },
+      select: { id: true, name: true, businessName: true, category: true }
+    });
+    const mismatchedVendor = selectedVendors.find((v) => String(v.category || '').toLowerCase().includes('adventure'));
+    if (mismatchedVendor) {
+      return res.status(400).json({
+        success: false,
+        message: `Adventure operator "${mismatchedVendor.businessName || mismatchedVendor.name}" cannot receive Construction inspection requests.`
+      });
     }
 
     // Upsert share record for each selected vendor
@@ -904,6 +958,13 @@ router.patch('/:id/assign-vendor', authenticate, requireAdmin, async (req, res) 
       return res.status(404).json({ success: false, message: 'Vendor not found' });
     }
 
+    if (String(vendor.category || '').toLowerCase().includes('adventure')) {
+      return res.status(400).json({
+        success: false,
+        message: 'Adventure operators cannot be assigned to Construction requests. Please select a Construction/Services vendor.'
+      });
+    }
+
     const quoteId = req.body.quoteId;
 
     // Update the request with vendor assignment
@@ -1013,6 +1074,13 @@ router.patch('/:id/share-vendor', authenticate, requireAdmin, async (req, res) =
     const vendor = await prisma.vendor.findUnique({ where: { id: vendorId } });
     if (!vendor) {
       return res.status(404).json({ success: false, message: 'Vendor not found' });
+    }
+
+    if (String(vendor.category || '').toLowerCase().includes('adventure')) {
+      return res.status(400).json({
+        success: false,
+        message: 'Adventure operators cannot receive Construction inspection requests.'
+      });
     }
 
     // Multi-city guard: vendor must belong to the same city as the request

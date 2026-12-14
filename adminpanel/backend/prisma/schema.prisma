@@ -564,7 +564,7 @@ model Role {
 model StaffMember {
     id           String       @id @default(uuid())
     name         String
-    email        String       @unique
+    email        String?      @unique
     phone        String?      @unique
     password     String       // bcrypt hashed
     roleId       String
@@ -583,6 +583,7 @@ model StaffMember {
     projectsManaged     Project[]
 
     @@index([email])
+    @@index([phone])
     @@index([roleId])
 }
 

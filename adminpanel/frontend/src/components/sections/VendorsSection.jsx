@@ -1,14 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  ArrowLeft, Building2, Check, Edit2, ExternalLink, FileText, Globe,
-  MessageCircle, PhoneCall, Plus, Receipt, RefreshCw, Scale, Search, Send,
-  Shield, ShieldCheck, Star, Trash2, UserPlus, Users, Video, X,
+  ArrowLeft, Award, Banknote, Briefcase, Building2, Check, CheckCircle2, Clock,
+  Compass, CreditCard, Edit2, ExternalLink, Eye, FileText, FolderOpen, Globe, Lock,
+  MapPin, MessageCircle, Package, PhoneCall, Plus, Receipt, RefreshCw, Scale,
+  Search, Send, Shield, ShieldCheck, Star, Trash2, Upload, UserPlus, Users, Video, X,
 } from 'lucide-react';
 import { AskQuotationModal, HiproWebSyncModal } from './HiproWebSyncModals.jsx';
 
 const DEFAULT_VENDOR_FORM = {
   name: '', businessName: '', phone: '', email: '', state: 'Rajasthan',
-  city: 'Bhilwara', category: 'Services', specialization: 'Waterproofing & Leakage',
+  city: 'Bhilwara', category: 'Services', vendorType: 'LABOR', specialization: 'Waterproofing & Leakage',
   experience: '3+ Years', status: 'active', rating: 4.5, minCharge: '500', imageUrl: '',
 };
 
@@ -67,6 +68,22 @@ const quoteBadge = (s) =>
       : s === 'rejected' ? 'bg-red-50 text-red-700 border-red-200'
         : 'bg-slate-100 text-slate-600 border-slate-200';
 
+const isAdventureVendor = (v) => String(v?.category || '').toLowerCase().includes('adventure');
+
+const getVerificationMeta = (v) => {
+  const emp = String(v?.empanelmentStatus || (v?.documentsVerified ? 'APPROVED' : 'PENDING_VERIFICATION')).toUpperCase();
+  if (emp === 'APPROVED' || v?.documentsVerified) {
+    return { code: 'APPROVED', label: 'Verified', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', verified: true };
+  }
+  if (emp === 'DOCS_REQUESTED' || emp === 'REVISION_REQUESTED') {
+    return { code: 'DOCS_REQUESTED', label: 'Docs Requested', cls: 'bg-amber-50 text-amber-800 border-amber-300', verified: false };
+  }
+  if (emp === 'REJECTED' || emp === 'BLACKLISTED') {
+    return { code: 'REJECTED', label: 'Rejected', cls: 'bg-red-50 text-red-700 border-red-200', verified: false };
+  }
+  return { code: 'UNDER_VERIFICATION', label: 'Pending Review', cls: 'bg-slate-100 text-slate-700 border-slate-300', verified: false };
+};
+
 /** Vendor Network management tab: directory, detail KYC/GST view, comparison, quotes & assignment. */
 export default function VendorsSection(props) {
   const API_BASE = props.API_BASE || '';
@@ -74,6 +91,7 @@ export default function VendorsSection(props) {
   const onNavigateTo = props.onNavigateTo || (() => {});
   const operationalCities = props.operationalCities || [];
   const requests = props.requests || [];
+  const domainScope = props.domainScope || null;
 
   const [vendors, setVendors] = useState(props.vendors || []);
   const [vendorQuotesHistory, setVendorQuotesHistory] = useState(props.vendorQuotesHistory || []);
@@ -83,8 +101,24 @@ export default function VendorsSection(props) {
 
   const [activeSubView, setActiveSubView] = useState(props.initialQuoteRequestId ? 'share' : 'manage');
   const [searchQuery, setSearchQuery] = useState('');
-  const [vendorCategoryFilter, setVendorCategoryFilter] = useState('ALL');
+  const [vendorCategoryFilter, setVendorCategoryFilter] = useState(domainScope || props.initialCategoryFilter || 'ALL');
+  const [sourceFilter, setSourceFilter] = useState('ALL'); // 'ALL' | 'HIPRO_WEB' | 'HIPRO_APP'
+  const [verificationFilter, setVerificationFilter] = useState('ALL'); // 'ALL' | 'VERIFIED' | 'PENDING'
   const [vendorCityFilter, setVendorCityFilter] = useState('ALL');
+
+  const isHiproWebVendor = (v) =>
+    String(v?.empanelmentSource || '').toUpperCase() === 'HIPRO_WEB' || Boolean(v?.empanelmentTrackingId);
+
+  useEffect(() => {
+    const scopeTarget = domainScope || props.initialCategoryFilter;
+    if (scopeTarget) {
+      setVendorCategoryFilter(scopeTarget);
+      setSourceFilter('ALL');
+      setVerificationFilter('ALL');
+      setViewVendorDetail(false);
+      if (domainScope === 'Adventure') setActiveSubView('manage');
+    }
+  }, [domainScope, props.initialCategoryFilter, props.categoryFilterNonce]);
   const [priorityVendors, setPriorityVendors] = useState([]);
   const [selectedVendorsForComparison, setSelectedVendorsForComparison] = useState([]);
   const [showSelectedComparisonOnly, setShowSelectedComparisonOnly] = useState(false);
@@ -180,13 +214,18 @@ export default function VendorsSection(props) {
     } catch (e) { console.error('Failed to fetch vendor quotes history:', e); }
   };
 
-  const refreshVendors = async () => {
+  const refreshVendors = async (forceExternal = true) => {
     if (props.fetchVendors) { await props.fetchVendors(); }
     try {
-      const { data } = await requestJson('/api/v1/vendors');
+      const { data } = await requestJson(`/api/v1/vendors${forceExternal ? '?sync=1' : ''}`, {
+        headers: getAuthHeaders(),
+      });
       if (data.success && Array.isArray(data.vendors)) {
         setVendors(data.vendors);
         await Promise.all([fetchCategories(), fetchVendorQuotesHistory(data.vendors)]);
+        if (forceExternal) {
+          showToastMsg(`Synced ${data.vendors.length} partner(s) including live Hindustan Projects API`, 'success');
+        }
       }
     } catch (e) { console.error('Failed to fetch vendors:', e); }
   };
@@ -254,7 +293,7 @@ export default function VendorsSection(props) {
     setVendorDetailTab('overview');
     setVendorDetailLoading(true);
     try {
-      const { data } = await requestJson(`/api/v1/vendors/${vendor.id}`);
+      const { data } = await requestJson(`/api/v1/vendors/${vendor.id}`, { headers: getAuthHeaders() });
       if (data.success && data.vendor) setSelectedVendorDetail(data.vendor);
     } catch (e) { console.error('Failed to load full vendor detail:', e); }
     finally { setVendorDetailLoading(false); }
@@ -262,12 +301,35 @@ export default function VendorsSection(props) {
 
   const handleToggleVendorKYCStatus = (vendorId, currentVerified) => {
     const nextStatus = !currentVerified;
+    return handleUpdateVerificationStatus(vendorId, nextStatus ? 'APPROVED' : 'UNDER_VERIFICATION', nextStatus);
+  };
+
+  const handleSaveVendorDocuments = (vendorId, docPayload) =>
+    runMutation(`/api/v1/vendors/${vendorId}/documents`, {
+      body: docPayload,
+      setLoading: setIsVerifyingKYC,
+      errorMsg: 'Failed to save vendor documents & compliance info',
+      networkMsg: 'Network error saving documents',
+      onSuccess: (data) => {
+        showToastMsg('Vendor documents & bank details saved!', 'success');
+        if (data.vendor) {
+          setSelectedVendorDetail((prev) => (prev ? { ...prev, ...data.vendor } : data.vendor));
+          patchVendorField(vendorId, data.vendor);
+        }
+        props.fetchVendors?.();
+      },
+    });
+
+  const handleUpdateVerificationStatus = (vendorId, empanelmentStatus, explicitVerified) => {
+    const nextVerified = typeof explicitVerified === 'boolean' ? explicitVerified : empanelmentStatus === 'APPROVED';
     return runMutation(`/api/v1/vendors/${vendorId}/verify-kyc`, {
-      body: { documentsVerified: nextStatus }, setLoading: setIsVerifyingKYC,
-      errorMsg: 'Failed to update KYC status', networkMsg: 'Network error updating KYC status',
+      body: { documentsVerified: nextVerified, empanelmentStatus },
+      setLoading: setIsVerifyingKYC,
+      errorMsg: 'Failed to update verification status',
+      networkMsg: 'Network error updating verification status',
       onSuccess: () => {
-        showToastMsg(`Vendor KYC ${nextStatus ? 'Verified & Approved' : 'marked Unverified'}!`, 'success');
-        patchVendorField(vendorId, { documentsVerified: nextStatus });
+        showToastMsg(`Partner verification updated to ${empanelmentStatus.replace(/_/g, ' ')}!`, 'success');
+        patchVendorField(vendorId, { documentsVerified: nextVerified, empanelmentStatus });
         props.fetchVendors?.();
       },
     });
@@ -394,10 +456,18 @@ export default function VendorsSection(props) {
     }
   };
 
+  const scopedVendors = useMemo(() => (
+    domainScope === 'Adventure'
+      ? vendors.filter(isAdventureVendor)
+      : domainScope === 'Services'
+        ? vendors.filter((v) => !isAdventureVendor(v))
+        : vendors
+  ), [vendors, domainScope]);
+
   const cityOptions = useMemo(() => Array.from(new Set([
     ...operationalCities.map((c) => (typeof c === 'string' ? c : c.name)).filter(Boolean),
-    ...vendors.map((v) => v.city).filter(Boolean),
-  ])), [operationalCities, vendors]);
+    ...scopedVendors.map((v) => v.city).filter(Boolean),
+  ])), [operationalCities, scopedVendors]);
 
   const effectiveDomains = useMemo(() => {
     const tabs = domainTabs.length > 0 ? domainTabs : FALLBACK_DOMAINS;
@@ -417,15 +487,33 @@ export default function VendorsSection(props) {
     const f = vendorCategoryFilter.toLowerCase();
     return vendors.filter((v) => {
       const matchesSearch = !q || [v.name, v.businessName, v.city, v.category, v.specialization, v.phone].some((val) => (val || '').toLowerCase().includes(q));
-      const matchesCat = vendorCategoryFilter === 'ALL' || (v.category || '').toLowerCase().includes(f) || (v.specialization || '').toLowerCase().includes(f);
+      const matchesCat = vendorCategoryFilter === 'ALL'
+        || (vendorCategoryFilter === 'Services' ? !isAdventureVendor(v)
+          : vendorCategoryFilter === 'Adventure' ? isAdventureVendor(v)
+          : (v.category || '').toLowerCase().includes(f) || (v.specialization || '').toLowerCase().includes(f));
       const matchesCity = vendorCityFilter === 'ALL' || (v.city || '').toLowerCase() === vendorCityFilter.toLowerCase();
-      return matchesSearch && matchesCat && matchesCity;
+      const ver = getVerificationMeta(v);
+      const matchesVer = verificationFilter === 'ALL'
+        || (verificationFilter === 'VERIFIED' && ver.verified)
+        || (verificationFilter === 'PENDING' && !ver.verified);
+      const isWeb = isHiproWebVendor(v);
+      const matchesSource = sourceFilter === 'ALL'
+        || (sourceFilter === 'HIPRO_WEB' && isWeb)
+        || (sourceFilter === 'HIPRO_APP' && !isWeb);
+      return matchesSearch && matchesCat && matchesCity && matchesVer && matchesSource;
     });
-  }, [vendors, searchQuery, vendorCategoryFilter, vendorCityFilter]);
+  }, [vendors, searchQuery, vendorCategoryFilter, vendorCityFilter, verificationFilter, sourceFilter]);
+
+  const constructionVendors = useMemo(() => vendors.filter((v) => !isAdventureVendor(v)), [vendors]);
+  const hiproWebConstructionVendors = useMemo(() => constructionVendors.filter(isHiproWebVendor), [constructionVendors]);
+  const adventureVendors = useMemo(() => vendors.filter((v) => isAdventureVendor(v)), [vendors]);
+  const constructionVerifiedCount = useMemo(() => constructionVendors.filter((v) => getVerificationMeta(v).verified).length, [constructionVendors]);
+  const adventureVerifiedCount = useMemo(() => adventureVendors.filter((v) => getVerificationMeta(v).verified).length, [adventureVendors]);
+  const totalPendingVerifications = useMemo(() => vendors.filter((v) => !getVerificationMeta(v).verified).length, [vendors]);
 
   const comparisonVendors = showSelectedComparisonOnly && selectedVendorsForComparison.length > 0
-    ? vendors.filter((v) => selectedVendorsForComparison.includes(v.id))
-    : vendors;
+    ? scopedVendors.filter((v) => selectedVendorsForComparison.includes(v.id))
+    : scopedVendors;
 
   const activeRequest = useMemo(() => requests.find((r) => r.id === quoteRequestId) || null, [requests, quoteRequestId]);
   const openEditModal = (vendor) => { setEditingVendor(vendor); setVendorForm({ ...DEFAULT_VENDOR_FORM, ...vendor }); setVendorModalOpen(true); };
@@ -441,35 +529,161 @@ export default function VendorsSection(props) {
           onBack={() => { setViewVendorDetail(false); setSelectedVendorDetail(null); }}
           onEdit={() => openEditModal(selectedVendorDetail)}
           onToggleKYC={() => handleToggleVendorKYCStatus(selectedVendorDetail.id, selectedVendorDetail.documentsVerified)}
+          onUpdateVerification={(status) => handleUpdateVerificationStatus(selectedVendorDetail.id, status)}
           onUpdateStatus={(status) => handleQuickUpdateVendorStatus(selectedVendorDetail.id, status)}
           onVerifyGST={() => handleAdminVerifyVendorGST(selectedVendorDetail.id, selectedVendorDetail.gstinNumber)}
           onNavigateRequests={() => { setViewVendorDetail(false); onNavigateTo('requests'); }}
           onAskQuotation={() => setAskQuotationTarget({ vendor: selectedVendorDetail })}
           onLiveRefresh={() => handleLiveRefreshVendor(selectedVendorDetail.id)}
+          onSaveDocuments={(payload) => handleSaveVendorDocuments(selectedVendorDetail.id, payload)}
+          onUpdateDispatchStatus={handleUpdateDispatchStatus}
+          showToastMsg={showToastMsg}
           isRefreshingVendor={isRefreshingVendor}
         />
       ) : (
         <>
           <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Vendor Network &amp; Quotation Assignment</h2>
-              <p className="text-xs text-slate-500">Sync live vendors from Hindustan Projects (Hipro-Web), request quotations, and assign work.</p>
-            </div>
+            <h2 className="text-base font-bold text-slate-900">
+              {domainScope === 'Adventure'
+                ? 'Adventure Operators'
+                : domainScope === 'Services'
+                  ? 'Construction Vendors'
+                  : 'Vendors & Partners'}
+            </h2>
             <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
-              <button type="button" onClick={() => setHiproSyncModalOpen(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg">
-                <Globe className="w-3.5 h-3.5 text-blue-600" /><span>Sync Hipro-Web</span>
+              {(domainScope === 'Adventure' || (!domainScope && vendorCategoryFilter === 'Adventure')) && (
+                <button type="button" onClick={() => onNavigateTo('adventure')} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#0F766E] bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg">
+                  <Compass className="w-3.5 h-3.5" /><span>Adventure Catalog</span>
+                </button>
+              )}
+              <button type="button" onClick={() => refreshVendors(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg">
+                <RefreshCw className="w-3.5 h-3.5" /><span>{domainScope === 'Adventure' ? 'Refresh Operators' : 'Refresh Vendors'}</span>
               </button>
-              <button type="button" onClick={() => { setEditingVendor(null); setVendorForm(DEFAULT_VENDOR_FORM); setVendorModalOpen(true); }} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg">
-                <Plus className="w-3.5 h-3.5" /><span>Add Vendor</span>
-              </button>
+              {domainScope !== 'Adventure' && (
+                <button type="button" onClick={() => setHiproSyncModalOpen(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg">
+                  <Globe className="w-3.5 h-3.5 text-blue-600" /><span>Portal Sync</span>
+                </button>
+              )}
+              {domainScope !== 'Services' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingVendor(null);
+                    setVendorForm({
+                      ...DEFAULT_VENDOR_FORM,
+                      category: 'Adventure',
+                      specialization: 'Paragliding & Microlight Flights',
+                    });
+                    setVendorModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white rounded-lg bg-[#0F766E] hover:bg-[#0D9488]"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Operator</span>
+                </button>
+              )}
             </div>
           </div>
 
+          {!domainScope && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <button
+              type="button"
+              onClick={() => { setVendorCategoryFilter('Services'); setSourceFilter('HIPRO_WEB'); setVerificationFilter('ALL'); setActiveSubView('manage'); }}
+              className={`text-left p-4 rounded-xl border transition-colors flex flex-col justify-between gap-2 ${
+                vendorCategoryFilter === 'Services'
+                  ? 'bg-red-50/60 border-[#dc2626] ring-1 ring-[#dc2626]'
+                  : 'bg-white border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F2C59]">
+                  <Building2 className="w-4 h-4 text-[#dc2626]" />
+                  Construction
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-800">
+                  {hiproWebConstructionVendors.length} Total
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-emerald-700 font-semibold">{constructionVerifiedCount} Verified</span>
+                <span className="text-amber-700 font-semibold">{constructionVendors.length - constructionVerifiedCount} Pending</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setVendorCategoryFilter('Adventure'); setSourceFilter('HIPRO_APP'); setVerificationFilter('ALL'); setActiveSubView('manage'); }}
+              className={`text-left p-4 rounded-xl border transition-colors flex flex-col justify-between gap-2 ${
+                vendorCategoryFilter === 'Adventure'
+                  ? 'bg-teal-50/70 border-[#0F766E] ring-1 ring-[#0F766E]'
+                  : 'bg-white border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F2C59]">
+                  <Compass className="w-4 h-4 text-[#0F766E]" />
+                  Adventure
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-[#0F766E] border border-teal-200">
+                  {adventureVendors.length} Total
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-emerald-700 font-semibold">{adventureVerifiedCount} Verified</span>
+                <span className="text-amber-700 font-semibold">{adventureVendors.length - adventureVerifiedCount} Pending</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setVendorCategoryFilter('ALL');
+                setSourceFilter('ALL');
+                setVerificationFilter((prev) => (prev === 'PENDING' ? 'ALL' : 'PENDING'));
+                setActiveSubView('manage');
+              }}
+              className={`text-left p-4 rounded-xl border transition-colors flex flex-col justify-between gap-2 ${
+                verificationFilter === 'PENDING'
+                  ? 'bg-amber-50 border-amber-400 ring-1 ring-amber-400'
+                  : 'bg-white border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                  <ShieldCheck className="w-4 h-4 text-amber-600" />
+                  Pending KYC
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900">
+                  {totalPendingVerifications} Pending
+                </span>
+              </div>
+              <div className="flex items-center justify-end text-[11px]">
+                <span className="font-bold text-[#0F2C59]">{verificationFilter === 'PENDING' ? 'Showing Pending' : 'Filter Pending →'}</span>
+              </div>
+            </button>
+          </div>
+          )}
+
+          {domainScope === 'Adventure' ? (
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                ['Total Operators', adventureVendors.length, 'text-slate-900'],
+                ['Verified KYC', adventureVerifiedCount, 'text-emerald-600'],
+                ['Pending KYC', adventureVendors.length - adventureVerifiedCount, 'text-amber-600'],
+              ].map(([label, value, cls]) => (
+                <div key={label} className="bg-white p-3.5 rounded-xl border border-slate-200">
+                  <div className="text-xs font-medium text-slate-500">{label}</div>
+                  <div className={`text-xl font-bold mt-0.5 ${cls}`}>{value}</div>
+                </div>
+              ))}
+            </div>
+          ) : (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[
-              ['Connected Vendors', vendors.length, 'text-slate-900'],
+              ['Construction Vendors', constructionVendors.length, 'text-slate-900'],
+              ['Verified KYC', constructionVerifiedCount, 'text-emerald-600'],
               ['Pending Quotes', vendorQuotes.length, 'text-blue-600'],
-              ['Assigned Jobs', assignedVendor ? 1 : 0, 'text-emerald-600'],
               ['Assigned Quote', assignedVendor ? `₹${assignedVendor.quotePrice.toLocaleString('en-IN')}` : '–', 'text-slate-900'],
             ].map(([label, value, cls]) => (
               <div key={label} className="bg-white p-3.5 rounded-xl border border-slate-200">
@@ -478,33 +692,54 @@ export default function VendorsSection(props) {
               </div>
             ))}
           </div>
+          )}
 
+          {domainScope !== 'Adventure' && (
           <div className="flex items-center gap-1 border-b border-slate-200 overflow-x-auto">
             {[
-              ['manage', 'Manage Vendors'],
-              ['requirements', `Quotation Requests (${requirementDispatches.length})`],
-              ['comparison', 'Vendor Comparison'],
-              ['quotes', 'Quotation History'],
-              ['share', 'Share Request & Collect Quotes'],
+              ['manage', 'Directory'],
+              ['requirements', `Sent Requests (${requirementDispatches.length})`],
+              ['comparison', 'Compare'],
+              ['quotes', 'Quotes'],
+              ['share', 'Share Requests'],
             ].map(([id, label]) => (
               <button key={id} type="button" onClick={() => { setActiveSubView(id); if (id !== 'share') setQuoteRequestId(null); }} className={`px-3.5 py-2 text-xs font-semibold border-b-2 whitespace-nowrap ${activeSubView === id ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>
                 {label}
               </button>
             ))}
           </div>
+          )}
 
           {activeSubView === 'manage' && (
             <DataTable
               header={
                 <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {effectiveDomains.map((tab) => (
-                      <button key={tab.id} type="button" onClick={() => setVendorCategoryFilter(tab.id)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${vendorCategoryFilter === tab.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`}>
-                        {tab.name} ({tab.count ?? 0})
-                      </button>
-                    ))}
-                  </div>
+                  {!domainScope ? (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {effectiveDomains.map((tab) => (
+                        <button key={tab.id} type="button" onClick={() => setVendorCategoryFilter(tab.id)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${vendorCategoryFilter === tab.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`}>
+                          {tab.name} ({tab.count ?? 0})
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-xs font-semibold text-slate-700">
+                      {filteredVendors.length} {domainScope === 'Adventure' ? 'operator(s)' : 'vendor(s)'}
+                    </div>
+                  )}
                   <div className="flex items-center gap-2 flex-wrap">
+                    {!domainScope && (
+                      <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">
+                        <option value="ALL">All Domains</option>
+                        <option value="HIPRO_WEB">Empanelled Construction</option>
+                        <option value="HIPRO_APP">Adventure Operators</option>
+                      </select>
+                    )}
+                    <select value={verificationFilter} onChange={(e) => setVerificationFilter(e.target.value)} className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">
+                      <option value="ALL">All Verification</option>
+                      <option value="VERIFIED">Verified Only</option>
+                      <option value="PENDING">Pending Review</option>
+                    </select>
                     <select value={effectiveSpecs.some((c) => (c.slug || c.id || '').toLowerCase() === vendorCategoryFilter.toLowerCase()) ? vendorCategoryFilter : ''} onChange={(e) => setVendorCategoryFilter(e.target.value || 'ALL')} className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700">
                       <option value="">All Specializations</option>
                       {effectiveSpecs.map((cat) => <option key={cat.id} value={cat.slug || cat.id}>{cat.name}</option>)}
@@ -513,30 +748,61 @@ export default function VendorsSection(props) {
                       <option value="ALL">All Cities</option>
                       {cityOptions.map((city) => <option key={city} value={city}>{city}</option>)}
                     </select>
-                    <div className="relative w-full sm:w-56">
+                    <div className="relative w-full sm:w-52">
                       <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search vendors..." className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-blue-500" />
+                      <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search partners..." className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-blue-500" />
                     </div>
                   </div>
                 </div>
               }
-              columns={[['Vendor & Business'], ['Contact'], ['Category & Trade'], ['City & Experience'], ['Rating'], ['Status', 'text-right'], ['Priority', 'text-center'], ['Actions', 'text-right']]}
+              columns={[['Vendor & Business'], ['Contact'], ['Category & Trade'], ['City & Experience'], ['Verification'], ['Status', 'text-right'], ['Priority', 'text-center'], ['Actions', 'text-right']]}
               emptyNode={
-                <div className="py-4 text-slate-500">
-                  <Users className="w-6 h-6 mx-auto text-slate-300 mb-2" />
-                  <div className="font-semibold text-sm text-slate-700">No vendors found</div>
-                  <div className="text-xs text-slate-400">Adjust filters or click "Add Vendor" to connect a contractor.</div>
+                <div className="py-6 text-slate-500 space-y-3">
+                  <Users className="w-6 h-6 mx-auto text-slate-300" />
+                  <div>
+                    <div className="font-semibold text-sm text-slate-700">
+                      {sourceFilter === 'HIPRO_WEB'
+                        ? 'No Construction Vendors synced yet'
+                        : 'No partners found in this filter'}
+                    </div>
+                    <div className="text-xs text-slate-400 mt-0.5">
+                      {sourceFilter === 'HIPRO_WEB'
+                        ? 'Pull construction contractors registered on hindustanprojects.in using Portal Sync.'
+                        : 'Switch categories/source above or add a new Construction / Adventure partner.'}
+                    </div>
+                  </div>
+                  {sourceFilter === 'HIPRO_WEB' && (
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setHiproSyncModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white"
+                      >
+                        <Globe className="w-3.5 h-3.5" />
+                        <span>Sync Empanelled Vendors</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSourceFilter('ALL')}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700"
+                      >
+                        <span>Show All Sources</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               }
               rows={filteredVendors.map((vendor) => {
                 const isPriority = priorityVendors.includes(vendor.id);
+                const verMeta = getVerificationMeta(vendor);
+                const isAdv = isAdventureVendor(vendor);
                 return (
                   <tr key={vendor.id} onClick={() => handleOpenVendorDetail(vendor)} className="hover:bg-slate-50 cursor-pointer">
                     <td className="py-3 px-4">
                       <div className="font-semibold text-slate-900 flex items-center gap-1.5 flex-wrap">
                         <span>{vendor.name}</span>
                         {vendor.empanelmentTrackingId && (
-                          <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono text-[10px] font-bold">
+                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-mono text-[10px] font-bold">
                             {vendor.empanelmentTrackingId}
                           </span>
                         )}
@@ -544,9 +810,28 @@ export default function VendorsSection(props) {
                       <div className="text-slate-500">{vendor.businessName}</div>
                     </td>
                     <td className="py-3 px-4"><div className="text-slate-700 font-mono">{vendor.phone}</div><div className="text-slate-500">{vendor.email || '—'}</div></td>
-                    <td className="py-3 px-4"><div className="font-medium text-blue-700">{vendor.category || 'Services'}</div><div className="text-slate-500">{vendor.specialization}</div></td>
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${isAdv ? 'bg-teal-50 text-[#0F766E] border-teal-200' : 'bg-red-50 text-[#dc2626] border-red-200'}`}>
+                          {isAdv ? 'Adventure' : 'Construction'}
+                        </span>
+                      </div>
+                      <div className="text-slate-500 mt-1">{vendor.specialization}</div>
+                    </td>
                     <td className="py-3 px-4"><div className="text-slate-800">{[vendor.city, vendor.state].filter(Boolean).join(', ')}</div><div className="text-slate-500">{vendor.experience}</div></td>
-                    <td className="py-3 px-4 font-semibold text-slate-800"><span className="text-amber-500 mr-1">★</span>{vendor.rating ?? '4.5'}</td>
+                    <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
+                      <select
+                        value={verMeta.code}
+                        disabled={isVerifyingKYC}
+                        onChange={(e) => handleUpdateVerificationStatus(vendor.id, e.target.value)}
+                        className={`px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer focus:outline-none ${verMeta.cls}`}
+                      >
+                        <option value="APPROVED">Verified</option>
+                        <option value="UNDER_VERIFICATION">Pending Review</option>
+                        <option value="DOCS_REQUESTED">Docs Requested</option>
+                        <option value="REJECTED">Rejected</option>
+                      </select>
+                    </td>
                     <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                       <button type="button" onClick={() => handleToggleVendorStatus(vendor)} className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${statusBadge(vendor.status)}`}>
                         {vendor.status === 'active' ? 'Active' : vendor.status === 'busy' ? 'Busy' : 'Inactive'}
@@ -559,9 +844,11 @@ export default function VendorsSection(props) {
                     </td>
                     <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="inline-flex items-center gap-1">
-                        <button type="button" onClick={() => setAskQuotationTarget({ vendor })} className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold inline-flex items-center gap-1" title="Ask for Quotation / Give Requirement">
-                          <Send className="w-3 h-3" /><span>Quote</span>
-                        </button>
+                        {!isAdv && verMeta.verified && vendor.status === 'active' && (
+                          <button type="button" onClick={() => setAskQuotationTarget({ vendor })} className="px-2 py-1 rounded-lg bg-[#0F2C59] hover:bg-[#0B2545] text-white text-[11px] font-semibold inline-flex items-center gap-1" title="Send Quotation Request">
+                            <Send className="w-3 h-3" /><span>Ask Quote</span>
+                          </button>
+                        )}
                         <button type="button" onClick={() => openEditModal(vendor)} className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50" title="Edit Vendor"><Edit2 className="w-3.5 h-3.5" /></button>
                         <button type="button" onClick={() => handleDeleteVendor(vendor.id)} className="p-1.5 rounded-lg text-red-600 hover:bg-red-50" title="Remove Vendor"><Trash2 className="w-3.5 h-3.5" /></button>
                       </div>
@@ -576,17 +863,14 @@ export default function VendorsSection(props) {
             <DataTable
               header={
                 <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">Dispatched Quotation Requests &amp; Requirements</h3>
-                    <p className="text-xs text-slate-500">Requirements and quotation requests sent to Hindustan Projects &amp; local vendors.</p>
-                  </div>
+                  <h3 className="text-sm font-bold text-slate-900">Sent Quotation Requests</h3>
                   <button type="button" onClick={fetchRequirementDispatches} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1">
                     <RefreshCw className="w-3.5 h-3.5" /><span>Refresh</span>
                   </button>
                 </div>
               }
               columns={[['Dispatch #'], ['Vendor'], ['Requirement & Scope'], ['Budget / Date'], ['Status']]}
-              emptyText="No quotation requests dispatched yet. Click 'Quote' on any vendor or sync from Hipro-Web."
+              emptyText="No quotation requests sent yet."
               rows={requirementDispatches.map((d) => (
                 <tr key={d.id} className="hover:bg-slate-50">
                   <td className="py-3 px-4 font-mono font-semibold text-blue-700">
@@ -633,10 +917,7 @@ export default function VendorsSection(props) {
             <DataTable
               header={
                 <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5"><Scale className="w-4 h-4 text-blue-600" /><span>Vendor Comparison & Selection</span></h3>
-                    <p className="text-xs text-slate-500">Compare win rate, quote volume, and KYC status side-by-side.</p>
-                  </div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5"><Scale className="w-4 h-4 text-blue-600" /><span>Compare Vendors</span></h3>
                   <div className="flex items-center gap-2">
                     {selectedVendorsForComparison.length > 0 && (
                       <button type="button" onClick={() => setShowSelectedComparisonOnly((p) => !p)} className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-blue-200 bg-blue-50 text-blue-700">
@@ -685,10 +966,7 @@ export default function VendorsSection(props) {
             <DataTable
               header={
                 <div className="p-4 border-b border-slate-200 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">Vendor Quotation History</h3>
-                    <p className="text-xs text-slate-500">All quotations submitted by vendors for customer requests.</p>
-                  </div>
+                  <h3 className="text-sm font-bold text-slate-900">Submitted Quotes</h3>
                   <button type="button" onClick={() => setActiveSubView('manage')} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1">
                     <ArrowLeft className="w-3.5 h-3.5" /><span>Back</span>
                   </button>
@@ -785,39 +1063,144 @@ function DataTable({ header, columns, rows, emptyText, emptyNode, embedded = fal
   return <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">{header}{table}</div>;
 }
 
-/** Detailed vendor profile view: Overview, KYC/GST, Jobs, Quotes, Shared Leads & Ratings. */
+/** Detailed vendor workspace with dedicated Vendor Sidebar: Profile, Documents Management, All Quotations, Jobs, Leads & Ratings. */
 function VendorDetailView({
   vendor, loading, activeTab, setActiveTab, isVerifyingKYC, isUpdatingStatus,
-  adminVerifyingGst, gstVerification, onBack, onEdit, onToggleKYC, onUpdateStatus, onVerifyGST, onNavigateRequests,
-  onAskQuotation, onLiveRefresh, isRefreshingVendor,
+  adminVerifyingGst, gstVerification, onBack, onEdit, onToggleKYC, onUpdateVerification,
+  onUpdateStatus, onVerifyGST, onNavigateRequests, onAskQuotation, onLiveRefresh,
+  onSaveDocuments, onUpdateDispatchStatus, showToastMsg, isRefreshingVendor,
 }) {
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [docForm, setDocForm] = useState(() => ({
+    aadhaarNumber: vendor.aadhaarNumber || '',
+    aadhaarUrl: vendor.aadhaarUrl || '',
+    panNumber: vendor.panNumber || '',
+    panUrl: vendor.panUrl || '',
+    gstinNumber: vendor.gstinNumber || '',
+    gstCertificateUrl: vendor.gstCertificateUrl || '',
+    bankPassbookUrl: vendor.bankPassbookUrl || '',
+    bankName: vendor.bankName || '',
+    accountNumber: vendor.accountNumber || '',
+    ifscCode: vendor.ifscCode || '',
+    msmeUdyamNo: vendor.msmeUdyamNo || '',
+  }));
+
+  useEffect(() => {
+    setDocForm({
+      aadhaarNumber: vendor.aadhaarNumber || '',
+      aadhaarUrl: vendor.aadhaarUrl || '',
+      panNumber: vendor.panNumber || '',
+      panUrl: vendor.panUrl || '',
+      gstinNumber: vendor.gstinNumber || '',
+      gstCertificateUrl: vendor.gstCertificateUrl || '',
+      bankPassbookUrl: vendor.bankPassbookUrl || '',
+      bankName: vendor.bankName || '',
+      accountNumber: vendor.accountNumber || '',
+      ifscCode: vendor.ifscCode || '',
+      msmeUdyamNo: vendor.msmeUdyamNo || '',
+    });
+  }, [
+    vendor.id, vendor.aadhaarNumber, vendor.aadhaarUrl, vendor.panNumber, vendor.panUrl,
+    vendor.gstinNumber, vendor.gstCertificateUrl, vendor.bankPassbookUrl,
+    vendor.bankName, vendor.accountNumber, vendor.ifscCode, vendor.msmeUdyamNo,
+  ]);
+
   const assignedJobs = vendor.assignedJobs || [];
   const vendorQuotes = vendor.vendorQuotes || [];
+  const requirementDispatches = vendor.requirementDispatches || [];
+  const vendorRfqs = vendor.rfqs || [];
   const sharedRequests = vendor.sharedRequests || [];
   const ratings = vendor.ratings || [];
-  const displayRating = typeof vendor.rating === 'number' ? vendor.rating.toFixed(1) : vendor.rating || '5.0';
+  const totalAllQuotesCount = vendorQuotes.length + requirementDispatches.length + vendorRfqs.length;
+  const totalQuotesValue = vendorQuotes.reduce((s, q) => s + (Number(q.quotePrice) || 0), 0)
+    + requirementDispatches.reduce((s, d) => s + (Number(d.budgetAmount) || 0), 0)
+    + vendorRfqs.reduce((s, r) => s + (Number(r.quotedPrice) || 0), 0);
 
-  const kycDocs = [
-    { label: 'Aadhaar', icon: Shield, value: vendor.aadhaarNumber || 'Not Uploaded', present: Boolean(vendor.aadhaarNumber), url: vendor.aadhaarUrl, linkText: 'View Scan' },
-    { label: 'PAN Card', icon: FileText, value: vendor.panNumber || 'Not Uploaded', present: Boolean(vendor.panNumber), url: vendor.panUrl, linkText: 'View Scan' },
-    { label: 'Bank Account', icon: Receipt, value: vendor.bankPassbookUrl ? 'Passbook Scan on file' : 'Not Uploaded', present: Boolean(vendor.bankPassbookUrl), url: vendor.bankPassbookUrl, linkText: 'View Passbook' },
+  const displayRating = typeof vendor.rating === 'number' ? vendor.rating.toFixed(1) : vendor.rating || '5.0';
+  const verMeta = getVerificationMeta(vendor);
+  const isAdv = isAdventureVendor(vendor);
+
+  const handleFileUploadDoc = async (e, urlField) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      showToastMsg?.('File size must be under 4 MB', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = reader.result;
+      setDocForm((p) => ({ ...p, [urlField]: dataUrl }));
+      await onSaveDocuments?.({ [urlField]: dataUrl });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const docCards = [
+    {
+      key: 'aadhaar',
+      label: 'Aadhaar Card (Identity KYC)',
+      numField: 'aadhaarNumber',
+      urlField: 'aadhaarUrl',
+      placeholder: '12-digit Aadhaar Number',
+      present: Boolean(vendor.aadhaarNumber || vendor.aadhaarUrl),
+      url: docForm.aadhaarUrl || vendor.aadhaarUrl,
+    },
+    {
+      key: 'pan',
+      label: 'PAN Card (Tax Identity)',
+      numField: 'panNumber',
+      urlField: 'panUrl',
+      placeholder: 'e.g. ABCDE1234F',
+      present: Boolean(vendor.panNumber || vendor.panUrl),
+      url: docForm.panUrl || vendor.panUrl,
+    },
+    {
+      key: 'gst',
+      label: 'GST Registration Certificate',
+      numField: 'gstinNumber',
+      urlField: 'gstCertificateUrl',
+      placeholder: '15-char GSTIN',
+      present: Boolean(vendor.gstinNumber || vendor.gstCertificateUrl),
+      url: docForm.gstCertificateUrl || vendor.gstCertificateUrl,
+    },
+    {
+      key: 'bank',
+      label: 'Cancelled Cheque / Bank Passbook',
+      numField: 'accountNumber',
+      urlField: 'bankPassbookUrl',
+      placeholder: 'Account Number',
+      present: Boolean(vendor.bankPassbookUrl || vendor.accountNumber),
+      url: docForm.bankPassbookUrl || vendor.bankPassbookUrl,
+    },
+  ];
+  const uploadedDocsCount = docCards.filter((d) => d.present).length;
+
+  const sidebarItems = [
+    { id: 'overview', label: 'Profile & Business', sub: 'Contact, trade, bank & reach', icon: Building2 },
+    { id: 'kyc', label: 'Documents & KYC', sub: 'Upload, verify & GST check', icon: FolderOpen, badge: `${uploadedDocsCount}/4` },
+    { id: 'quotes', label: 'All Quotations', sub: 'BOQ bids, dispatches & RFQs', icon: Receipt, badge: totalAllQuotesCount },
+    { id: 'jobs', label: 'Assigned Jobs', sub: 'Awarded work orders', icon: Briefcase, badge: assignedJobs.length },
+    { id: 'shared', label: 'Shared Leads', sub: 'Customer inquiries sent', icon: Send, badge: sharedRequests.length },
+    { id: 'ratings', label: 'Ratings & Reviews', sub: 'Customer feedback', icon: Star, badge: ratings.length },
   ];
 
   return (
     <div className="space-y-4">
-      <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs">
-          <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">
-            <ArrowLeft className="w-3.5 h-3.5" /><span>Back to Vendor Network</span>
+      {/* Top Breadcrumb + Quick Actions Bar */}
+      <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs min-w-0">
+          <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold shrink-0">
+            <ArrowLeft className="w-3.5 h-3.5" /><span>All Vendors</span>
           </button>
           <span className="text-slate-400">/</span>
-          <span className="font-bold text-slate-900">{vendor.businessName || vendor.name}</span>
-          {loading && <span className="text-slate-400">(Loading...)</span>}
+          <span className="font-bold text-slate-900 truncate">{vendor.businessName || vendor.name}</span>
+          {loading && <span className="text-slate-400 shrink-0">(Syncing...)</span>}
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {vendor.phone && (
             <>
-              <button type="button" onClick={() => openWhatsApp(vendor.phone, `Hello ${vendor.name}! This is Hipro Admin regarding your contractor profile.`)} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+              <button type="button" onClick={() => openWhatsApp(vendor.phone, `Hello ${vendor.name}! This is Hipro Admin regarding your partner profile.`)} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5">
                 <MessageCircle className="w-3.5 h-3.5" /><span>WhatsApp</span>
               </button>
               <a href={`tel:${vendor.phone}`} className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 border border-slate-200">
@@ -825,206 +1208,553 @@ function VendorDetailView({
               </a>
             </>
           )}
-          <button type="button" onClick={onAskQuotation} className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5">
-            <Send className="w-3.5 h-3.5" /><span>Ask for Quotation</span>
-          </button>
+          {!isAdv && verMeta.verified && vendor.status === 'active' && (
+            <button type="button" onClick={onAskQuotation} className="px-3 py-1.5 rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] text-white text-xs font-semibold inline-flex items-center gap-1.5">
+              <Send className="w-3.5 h-3.5" /><span>Ask for Quotation</span>
+            </button>
+          )}
           {(vendor.empanelmentSource === 'HIPRO_WEB' || vendor.empanelmentTrackingId) && (
             <button type="button" disabled={isRefreshingVendor} onClick={onLiveRefresh} className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 border border-slate-200 disabled:opacity-50">
               <RefreshCw className={`w-3.5 h-3.5 text-blue-600 ${isRefreshingVendor ? 'animate-spin' : ''}`} /><span>Live Refresh</span>
             </button>
           )}
           <button type="button" onClick={onEdit} className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 border border-slate-200">
-            <Edit2 className="w-3.5 h-3.5 text-slate-500" /><span>Edit Profile</span>
+            <Edit2 className="w-3.5 h-3.5 text-slate-500" /><span>Edit</span>
           </button>
         </div>
       </div>
 
-      <div className="bg-white p-5 rounded-xl border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xl flex items-center justify-center overflow-hidden shrink-0">
-            {vendor.imageUrl ? <img src={vendor.imageUrl} alt={vendor.name} className="w-full h-full object-cover" /> : (vendor.businessName || vendor.name || 'V').charAt(0).toUpperCase()}
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-lg font-bold text-slate-900">{vendor.businessName || vendor.name}</h2>
-              {vendor.empanelmentTrackingId && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                  {vendor.empanelmentTrackingId}
-                </span>
-              )}
-              {vendor.empanelmentTier && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-900 text-white">
-                  {vendor.empanelmentTier}
-                </span>
-              )}
-              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">{vendor.city || 'Regional Hub'}</span>
-              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">{vendor.category || 'Services'}</span>
-              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${vendor.documentsVerified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
-                {vendor.documentsVerified ? 'KYC Verified' : 'KYC Pending'}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500">Contact: <strong className="text-slate-800">{vendor.name}</strong> • {vendor.specialization || 'General Contractor'} • {vendor.experience || '3+ Years'}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2.5 shrink-0">
-          <button type="button" disabled={isVerifyingKYC} onClick={onToggleKYC} className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border ${vendor.documentsVerified ? 'bg-white hover:bg-red-50 text-red-700 border-red-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'}`}>
-            <ShieldCheck className="w-3.5 h-3.5" /><span>{vendor.documentsVerified ? 'Revoke KYC' : 'Approve KYC'}</span>
-          </button>
-          <select value={vendor.status || 'active'} onChange={(e) => onUpdateStatus(e.target.value)} disabled={isUpdatingStatus} className="px-3 py-2 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-800">
-            <option value="active">Active</option>
-            <option value="busy">Busy (At Capacity)</option>
-            <option value="inactive">Inactive</option>
-          </select>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        {[
-          ['Rating', `★ ${displayRating} / 5.0`],
-          [`Workload (${vendor.capacity || 'SMALL'})`, `${vendor.currentJobCount || 0} / ${vendor.maxConcurrentJobs || 5}`],
-          ['Won Jobs', assignedJobs.length],
-          ['Quotation Bids', vendorQuotes.length],
-          ['Shared Leads', sharedRequests.length],
-        ].map(([label, value]) => (
-          <div key={label} className="bg-white p-3.5 rounded-xl border border-slate-200">
-            <div className="text-xs text-slate-500">{label}</div>
-            <div className="text-base font-bold text-slate-900 mt-0.5">{value}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="bg-white rounded-xl border border-slate-200 px-3 flex items-center gap-2 overflow-x-auto">
-        {[
-          ['overview', 'Overview'],
-          ['kyc', `KYC & GST (${vendor.documentsVerified ? 'Verified' : 'Pending'})`],
-          ['jobs', `Won Jobs (${assignedJobs.length})`],
-          ['quotes', `Quotes (${vendorQuotes.length})`],
-          ['shared', `Shared Leads (${sharedRequests.length})`],
-          ['ratings', `Ratings (${ratings.length})`],
-        ].map(([id, label]) => (
-          <button key={id} type="button" onClick={() => setActiveTab(id)} className={`py-3 px-2.5 text-xs font-semibold border-b-2 whitespace-nowrap ${activeTab === id ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-          {[
-            { title: 'Business & Trade Credentials', rows: [['Vendor ID', vendor.id], ['Business Name', vendor.businessName || 'Independent'], ['Contact Person', vendor.name], ['Category', vendor.category || 'Services'], ['Specialization', vendor.specialization || 'General'], ['Experience', vendor.experience || '3+ Years'], ['Base Fee', `₹${vendor.minCharge || 500}`]] },
-            { title: 'Contact & Operational Reach', rows: [['City Hub', vendor.city || 'Bhilwara'], ['Phone', vendor.phone || 'None'], ['Email', vendor.email || 'None on file'], ['Capacity Tier', vendor.capacity || 'SMALL'], ['Max Concurrent Jobs', vendor.maxConcurrentJobs || 5], ['Reach', `${vendor.city || 'Bhilwara'} & 35km Radius`]] },
-          ].map((card) => (
-            <div key={card.title} className="bg-white p-5 rounded-xl border border-slate-200 space-y-2">
-              <h4 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">{card.title}</h4>
-              {card.rows.map(([label, val]) => (
-                <div key={label} className="flex justify-between py-1"><span className="text-slate-500">{label}</span><span className="font-semibold text-slate-900">{val}</span></div>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {activeTab === 'kyc' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-          {kycDocs.map((doc) => {
-            const Icon = doc.icon;
-            return (
-              <div key={doc.label} className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between font-bold text-slate-800">
-                  <span className="inline-flex items-center gap-1.5"><Icon className="w-4 h-4 text-blue-600" />{doc.label}</span>
-                  <span className={doc.present ? 'text-emerald-700' : 'text-slate-400'}>{doc.present ? 'Uploaded' : 'Missing'}</span>
-                </div>
-                <div className="font-mono font-semibold text-slate-800">{doc.value}</div>
-                {doc.url && <a href={doc.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-600 font-semibold hover:underline"><ExternalLink className="w-3.5 h-3.5" /> {doc.linkText}</a>}
+      {/* 2-COLUMN VENDOR SIDEBAR + WORKSPACE */}
+      <div className="flex flex-col lg:flex-row items-start gap-4">
+        {/* DEDICATED VENDOR SIDEBAR */}
+        <aside className="w-full lg:w-72 shrink-0 space-y-3 lg:sticky lg:top-20">
+          {/* Partner Identity Snapshot Card */}
+          <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-lg flex items-center justify-center overflow-hidden shrink-0">
+                {vendor.imageUrl ? <img src={vendor.imageUrl} alt={vendor.name} className="w-full h-full object-cover" /> : (vendor.businessName || vendor.name || 'V').charAt(0).toUpperCase()}
               </div>
-            );
-          })}
-          <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
-            <div className="flex items-center justify-between font-bold text-slate-800">
-              <span className="inline-flex items-center gap-1.5"><Building2 className="w-4 h-4 text-blue-600" />GSTIN (NIC)</span>
-              <span className={gstVerification?.isActive ? 'text-emerald-700' : 'text-slate-500'}>
-                {gstVerification ? (gstVerification.statusDetails?.label || 'Verified') : (vendor.gstinNumber ? 'Provided' : 'Missing')}
-              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm font-black text-slate-900 truncate">{vendor.businessName || vendor.name}</h2>
+                <p className="text-xs text-slate-500 truncate">{vendor.name} • {vendor.city || 'India'}</p>
+                <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${isAdv ? 'bg-teal-50 text-[#0F766E] border-teal-200' : 'bg-red-50 text-[#dc2626] border-red-200'}`}>
+                    {isAdv ? 'Adventure' : 'Construction'}
+                  </span>
+                  {vendor.empanelmentTrackingId && (
+                    <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-bold">
+                      {vendor.empanelmentTrackingId}
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
-            <div className="font-mono font-semibold text-slate-800">{vendor.gstinNumber || 'Not Provided'}</div>
-            {gstVerification && <div className="text-slate-600 truncate">{gstVerification.tradeName || gstVerification.legalName} ({gstVerification.taxpayerTypeLabel})</div>}
-            {vendor.gstinNumber && (
-              <button type="button" disabled={adminVerifyingGst} onClick={onVerifyGST} className="w-full py-1.5 px-3 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold border border-blue-200 disabled:opacity-50">
-                {adminVerifyingGst ? 'Verifying...' : 'Verify on NIC Portal'}
-              </button>
-            )}
+
+            <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
+                <span className="text-slate-400 block text-[10px]">Quotes Value</span>
+                <span className="font-mono font-bold text-slate-900">₹{totalQuotesValue.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
+                <span className="text-slate-400 block text-[10px]">Rating &amp; Tier</span>
+                <span className="font-bold text-slate-900">★ {displayRating} • {(vendor.empanelmentTier || vendor.capacity || 'CLASS C').replace('_', ' ')}</span>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
 
-      {activeTab === 'jobs' && (
-        <DataTable
-          columns={[['Tracking #'], ['Customer'], ['Location'], ['Status'], ['Awarded (₹)', 'text-right']]}
-          emptyText="No projects assigned yet."
-          rows={assignedJobs.map((job) => (
-            <tr key={job.id}>
-              <td className="py-3 px-4 font-mono font-semibold text-blue-700">#{job.trackingid || job.id.slice(0, 8)}</td>
-              <td className="py-3 px-4 font-medium text-slate-900">{job.customername || 'Customer'}</td>
-              <td className="py-3 px-4 text-slate-600">{job.addressline || job.location || vendor.city}</td>
-              <td className="py-3 px-4 uppercase font-semibold text-slate-700">{job.status}</td>
-              <td className="py-3 px-4 text-right font-mono font-bold text-slate-900">₹{job.assignedPrice || job.estimatedBudget || 0}</td>
-            </tr>
-          ))}
-        />
-      )}
+          {/* Vendor Section Navigation Sidebar */}
+          <div className="bg-white rounded-xl border border-slate-200 p-2">
+            <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Vendor Workspace Menu
+            </div>
+            <div className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+              {sidebarItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    className={`shrink-0 lg:w-full text-left px-3 py-2.5 rounded-lg flex items-center justify-between gap-2 transition-colors ${
+                      active
+                        ? (isAdv ? 'bg-[#0F766E] text-white' : 'bg-[#0F2C59] text-white')
+                        : 'text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold leading-tight whitespace-nowrap">{item.label}</div>
+                        <div className={`text-[10px] hidden lg:block truncate ${active ? 'text-white/80' : 'text-slate-400'}`}>{item.sub}</div>
+                      </div>
+                    </div>
+                    {item.badge !== undefined && (
+                      <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                      }`}>
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-      {activeTab === 'quotes' && (
-        <DataTable
-          columns={[['Request #'], ['Scope'], ['Timeline'], ['Status'], ['Quote (₹)', 'text-right']]}
-          emptyText="No quotations submitted yet."
-          rows={vendorQuotes.map((q) => (
-            <tr key={q.id}>
-              <td className="py-3 px-4 font-mono font-semibold text-slate-800">#{q.requestId?.slice(0, 8)}</td>
-              <td className="py-3 px-4 text-slate-700">{q.scopeOfWork || 'Quotation bid'}</td>
-              <td className="py-3 px-4 text-slate-600">{q.timelineDays ? `${q.timelineDays} Days` : 'Immediate'}</td>
-              <td className="py-3 px-4 uppercase font-semibold text-slate-700">{q.status}</td>
-              <td className="py-3 px-4 text-right font-mono font-bold text-slate-900">₹{q.quotePrice || 0}</td>
-            </tr>
-          ))}
-        />
-      )}
+          {/* Quick Verification & Status Controls */}
+          <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-800">Verification Control</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${verMeta.cls}`}>{verMeta.label}</span>
+            </div>
+            <select
+              value={verMeta.code}
+              disabled={isVerifyingKYC}
+              onChange={(e) => onUpdateVerification?.(e.target.value)}
+              className="w-full px-2.5 py-2 rounded-lg text-xs font-bold border border-slate-200 bg-slate-50 text-slate-800"
+            >
+              <option value="APPROVED">Approved / Verified</option>
+              <option value="UNDER_VERIFICATION">Under Verification</option>
+              <option value="DOCS_REQUESTED">Docs Requested</option>
+              <option value="REJECTED">Rejected</option>
+            </select>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={isVerifyingKYC}
+                onClick={onToggleKYC}
+                className={`py-2 px-2.5 rounded-lg text-[11px] font-bold border ${
+                  vendor.documentsVerified
+                    ? 'bg-white hover:bg-red-50 text-red-700 border-red-200'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
+                }`}
+              >
+                {vendor.documentsVerified ? 'Revoke KYC' : 'Approve KYC'}
+              </button>
+              <select
+                value={vendor.status || 'active'}
+                onChange={(e) => onUpdateStatus(e.target.value)}
+                disabled={isUpdatingStatus}
+                className="py-2 px-2 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-800"
+              >
+                <option value="active">Active</option>
+                <option value="busy">Busy</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+          </div>
+        </aside>
 
-      {activeTab === 'shared' && (
-        <DataTable
-          columns={[['Request #'], ['Service'], ['Shared Date'], ['Action', 'text-right']]}
-          emptyText="No leads shared yet."
-          rows={sharedRequests.map((sr) => (
-            <tr key={sr.id}>
-              <td className="py-3 px-4 font-mono font-semibold text-slate-800">#{sr.requestId?.slice(0, 8)}</td>
-              <td className="py-3 px-4 text-slate-700">{sr.request?.servicecode || 'Inspection Request'}</td>
-              <td className="py-3 px-4 text-slate-500">{new Date(sr.sharedAt).toLocaleDateString('en-IN')}</td>
-              <td className="py-3 px-4 text-right"><button type="button" onClick={onNavigateRequests} className="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">View in Requests</button></td>
-            </tr>
-          ))}
-        />
-      )}
-
-      {activeTab === 'ratings' && (
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          {ratings.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400"><Star className="w-6 h-6 text-amber-300 mx-auto mb-2" />No customer reviews yet.</div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              {ratings.map((r) => (
-                <div key={r.id} className="p-3.5 rounded-lg border border-slate-200 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-amber-600">★ {Number(r.rating).toFixed(1)}</span>
-                    <span className="text-slate-500">{r.serviceType === 'DIRECT_BOOKING' ? 'Direct Booking' : 'Inspection Job'}</span>
+        {/* RIGHT CONTENT WORKSPACE */}
+        <div className="flex-1 min-w-0 w-full space-y-4">
+          {activeTab === 'overview' && (
+            <div className="space-y-4 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {[
+                  ['Total Quotations', totalAllQuotesCount, 'BOQ + Dispatches + RFQs'],
+                  ['Won / Assigned Jobs', assignedJobs.length, 'Active & completed'],
+                  ['KYC Docs Ready', `${uploadedDocsCount} / 4`, vendor.documentsVerified ? 'Admin Verified' : 'Review Needed'],
+                  ['Eligibility Score', `${vendor.eligibilityScore || 85} / 100`, vendor.empanelmentSource || 'LOCAL'],
+                ].map(([label, val, sub]) => (
+                  <div key={label} className="bg-white p-3.5 rounded-xl border border-slate-200">
+                    <div className="text-[11px] text-slate-500">{label}</div>
+                    <div className="text-lg font-black text-slate-900 mt-0.5">{val}</div>
+                    <div className="text-[10px] text-slate-400">{sub}</div>
                   </div>
-                  {r.review && <p className="text-slate-700 italic">"{r.review}"</p>}
-                  <div className="flex items-center justify-between text-slate-400 pt-1">
-                    <span className="font-medium text-slate-700">{r.customerName}</span>
-                    <span>{r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN') : 'Recently'}</span>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                {[
+                  {
+                    title: 'Enterprise & Trade Profile',
+                    rows: [
+                      ['Vendor / System ID', vendor.id],
+                      ['Empanelment ID', vendor.empanelmentTrackingId || 'Local Vendor'],
+                      ['Business / Firm Name', vendor.businessName || 'Independent'],
+                      ['Owner / Authorized Contact', vendor.name],
+                      ['Category & Trade', `${vendor.category || 'Services'} • ${vendor.specialization || 'General'}`],
+                      ['Vendor Type & Team', `${vendor.vendorType || 'LABOR'}${vendor.teamSize ? ` • Team ${vendor.teamSize}` : ''}`],
+                      ['Experience & Base Fee', `${vendor.experience || '3+ Years'} • ₹${vendor.minCharge || 500}`],
+                    ],
+                  },
+                  {
+                    title: 'Address, Territory & Tax Info',
+                    rows: [
+                      ['Phone', vendor.phone || '—'],
+                      ['Email', vendor.email || '—'],
+                      ['Full Address', [vendor.address, vendor.district || vendor.city, vendor.state, vendor.pincode].filter(Boolean).join(', ') || vendor.city || '—'],
+                      ['GSTIN Number', vendor.gstinNumber ? `${vendor.gstinNumber} (${vendor.isGstVerified ? 'NIC Verified' : 'Unverified'})` : 'Not Provided'],
+                      ['PAN / MSME Udyam', `${vendor.panNumber || '—'} / ${vendor.msmeUdyamNo || '—'}`],
+                      ['Bank & IFSC', vendor.bankName ? `${vendor.bankName} (${vendor.accountNumber || '—'} • ${vendor.ifscCode || '—'})` : 'Not Added'],
+                      ['Work Capacity', `${vendor.capacity || 'SMALL'} (${vendor.currentJobCount || 0} / ${vendor.maxConcurrentJobs || 5} Jobs)`],
+                    ],
+                  },
+                ].map((card) => (
+                  <div key={card.title} className="bg-white p-5 rounded-xl border border-slate-200 space-y-2.5">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                      <h4 className="text-sm font-bold text-slate-900">{card.title}</h4>
+                      <button type="button" onClick={onEdit} className="text-[11px] font-bold text-blue-600 hover:underline">Edit Profile</button>
+                    </div>
+                    {card.rows.map(([label, val]) => (
+                      <div key={label} className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 py-1 border-b border-slate-50 last:border-0">
+                        <span className="text-slate-500">{label}</span>
+                        <span className="font-semibold text-slate-900 sm:text-right break-words">{val}</span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+
+              {vendor.externalDetails && (
+                <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                    <h4 className="text-sm font-bold text-slate-900">Empanelment Profile</h4>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${vendor.externalDetails.ceoSigned ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+                      {vendor.externalDetails.currentStage || (vendor.externalDetails.ceoSigned ? 'CEO Signed' : 'Empanelled')}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2">
+                    {[
+                      ['Owner & Designation', [vendor.externalDetails.ownerName, vendor.externalDetails.designation].filter(Boolean).join(' • ') || '—'],
+                      ['Owner Contact', vendor.externalDetails.ownerContact || vendor.phone || '—'],
+                      ['Entity Type', `${(vendor.externalDetails.entityType || '—').replace(/_/g, ' ')}${vendor.externalDetails.establishmentYear ? ` (Est. ${vendor.externalDetails.establishmentYear})` : ''}`],
+                      ...(vendor.externalDetails.supplierType ? [['Supplier Type', vendor.externalDetails.supplierType]] : []),
+                      ['Primary Category', vendor.externalDetails.primaryCategory || vendor.category || '—'],
+                      ['Subcategories', (vendor.externalDetails.subcategories || []).join(', ') || vendor.skillsDetails || '—'],
+                      ['Project Scale', vendor.externalDetails.projectScale || '—'],
+                      ['Turnover Bracket', vendor.externalDetails.turnoverBracket || 'Not Disclosed'],
+                      ['Largest Order Value', vendor.externalDetails.largestOrderValue || '—'],
+                      ['Existing Empanelments', vendor.externalDetails.existingEmpanelments || '—'],
+                      ['CEO Signoff', vendor.externalDetails.ceoSigned ? `Signed (${vendor.externalDetails.signatoryName || 'CEO'}${vendor.externalDetails.ceoSignedDate ? ` on ${new Date(vendor.externalDetails.ceoSignedDate).toLocaleDateString('en-IN')}` : ''})` : 'Pending CEO Signoff'],
+                      ['Submitted At', vendor.externalDetails.submittedAt ? new Date(vendor.externalDetails.submittedAt).toLocaleDateString('en-IN') : '—'],
+                      ['Approved At', vendor.externalDetails.approvedAt ? new Date(vendor.externalDetails.approvedAt).toLocaleDateString('en-IN') : '—'],
+                    ].map(([label, val]) => (
+                      <div key={label} className="py-1.5 border-b border-slate-50">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}</div>
+                        <div className="font-semibold text-slate-900 mt-0.5 break-words">{val}</div>
+                      </div>
+                    ))}
                   </div>
                 </div>
-              ))}
+              )}
             </div>
           )}
+
+          {activeTab === 'kyc' && (
+            <div className="space-y-4 text-xs">
+              <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h3 className="text-sm font-bold text-slate-900">Documents &amp; KYC</h3>
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  <button type="button" disabled={isVerifyingKYC} onClick={() => onUpdateVerification?.('DOCS_REQUESTED')} className="px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold">
+                    Request Docs
+                  </button>
+                  <button type="button" disabled={isVerifyingKYC} onClick={() => onUpdateVerification?.('APPROVED')} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+                    Approve KYC
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {docCards.map((doc) => (
+                  <div key={doc.key} className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900 inline-flex items-center gap-1.5">
+                        <FileText className="w-4 h-4 text-[#0F2C59]" />
+                        {doc.label}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${doc.present ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                        {doc.present ? (vendor.documentsVerified ? 'Verified' : 'On File') : 'Missing'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={docForm[doc.numField]}
+                        onChange={(e) => setDocForm((p) => ({ ...p, [doc.numField]: e.target.value }))}
+                        placeholder={doc.placeholder}
+                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-mono text-xs text-slate-900"
+                      />
+                      <button
+                        type="button"
+                        disabled={isVerifyingKYC}
+                        onClick={() => onSaveDocuments?.({ [doc.numField]: docForm[doc.numField] })}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-black text-white font-semibold shrink-0"
+                      >
+                        Save #
+                      </button>
+                    </div>
+
+                    {doc.key === 'gst' && (docForm.gstinNumber || vendor.gstinNumber) && (
+                      <div className="space-y-1.5">
+                        {gstVerification && (
+                          <div className="text-[11px] text-emerald-700 font-semibold truncate">
+                            {gstVerification.tradeName || gstVerification.legalName} ({gstVerification.statusDetails?.label || 'Active'})
+                          </div>
+                        )}
+                        <button type="button" disabled={adminVerifyingGst} onClick={onVerifyGST} className="w-full py-1.5 px-3 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold border border-blue-200 disabled:opacity-50">
+                          {adminVerifyingGst ? 'Verifying on NIC...' : 'Verify GSTIN on NIC Portal'}
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                      {doc.url ? (
+                        <button type="button" onClick={() => setPreviewDoc({ name: doc.label, url: doc.url })} className="inline-flex items-center gap-1 text-blue-600 font-semibold hover:underline">
+                          <Eye className="w-3.5 h-3.5" /><span>Preview Scan</span>
+                        </button>
+                      ) : (
+                        <span className="text-slate-400">No file uploaded</span>
+                      )}
+
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer">
+                        <Upload className="w-3 h-3" />
+                        <span>{doc.url ? 'Replace Scan' : 'Upload Scan'}</span>
+                        <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => handleFileUploadDoc(e, doc.urlField)} />
+                      </label>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Bank Settlement Details Card */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-sm text-slate-900">Bank Settlement &amp; MSME Compliance</h4>
+                  <button
+                    type="button"
+                    disabled={isVerifyingKYC}
+                    onClick={() => onSaveDocuments?.({
+                      bankName: docForm.bankName,
+                      accountNumber: docForm.accountNumber,
+                      ifscCode: docForm.ifscCode,
+                      msmeUdyamNo: docForm.msmeUdyamNo,
+                    })}
+                    className="px-3.5 py-1.5 rounded-lg bg-[#0F2C59] hover:bg-[#0B2545] text-white font-semibold"
+                  >
+                    Save Bank Info
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  {[
+                    ['bankName', 'Bank Name', 'e.g. State Bank of India'],
+                    ['accountNumber', 'Account Number', 'Account Number'],
+                    ['ifscCode', 'IFSC Code', 'SBIN0001234'],
+                    ['msmeUdyamNo', 'MSME / Udyam #', 'UDYAM-RJ-00-0000000'],
+                  ].map(([field, lbl, ph]) => (
+                    <label key={field} className="space-y-1 block">
+                      <span className="font-semibold text-slate-600">{lbl}</span>
+                      <input
+                        value={docForm[field]}
+                        onChange={(e) => setDocForm((p) => ({ ...p, [field]: e.target.value }))}
+                        placeholder={ph}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-mono text-slate-900"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {vendor.externalDetails && (vendor.externalDetails.msmeDocUrl || vendor.externalDetails.workExperienceDocUrl || vendor.externalDetails.digitalCertificateUrl) && (
+                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+                  <h4 className="font-bold text-sm text-slate-900">Empanelment Certificates</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {[
+                      { label: 'Digital Empanelment Certificate', url: vendor.externalDetails.digitalCertificateUrl },
+                      { label: 'MSME / Udyam Certificate', url: vendor.externalDetails.msmeDocUrl },
+                      { label: 'Work Experience Document', url: vendor.externalDetails.workExperienceDocUrl },
+                    ].map((extDoc) => (
+                      <div key={extDoc.label} className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-800 truncate">{extDoc.label}</div>
+                          <div className="text-[10px] text-slate-500">{extDoc.url ? 'Available to preview' : 'Not uploaded'}</div>
+                        </div>
+                        {extDoc.url && (
+                          <button type="button" onClick={() => setPreviewDoc({ name: extDoc.label, url: extDoc.url })} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-blue-600 font-semibold hover:bg-blue-50 shrink-0 inline-flex items-center gap-1">
+                            <Eye className="w-3 h-3" /><span>View</span>
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'quotes' && (
+            <div className="space-y-4">
+              <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h3 className="text-sm font-bold text-slate-900">Quotations &amp; Dispatches</h3>
+                {!isAdv && verMeta.verified && vendor.status === 'active' && (
+                  <button type="button" onClick={onAskQuotation} className="px-3.5 py-2 rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0">
+                    <Send className="w-3.5 h-3.5" /><span>New Quote Request</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                {[
+                  ['All Quotes', totalAllQuotesCount, 'Total combined'],
+                  ['Customer / BOQ Quotes', vendorQuotes.length, `₹${vendorQuotes.reduce((s, q) => s + (Number(q.quotePrice) || 0), 0).toLocaleString('en-IN')}`],
+                  ['Admin Dispatches', requirementDispatches.length, `₹${requirementDispatches.reduce((s, d) => s + (Number(d.budgetAmount) || 0), 0).toLocaleString('en-IN')}`],
+                  ['Procurement RFQs', vendorRfqs.length, `₹${vendorRfqs.reduce((s, r) => s + (Number(r.quotedPrice) || 0), 0).toLocaleString('en-IN')}`],
+                ].map(([lbl, cnt, sub]) => (
+                  <div key={lbl} className="bg-white p-3.5 rounded-xl border border-slate-200">
+                    <div className="text-slate-500">{lbl}</div>
+                    <div className="text-lg font-black text-slate-900">{cnt}</div>
+                    <div className="text-[11px] font-mono text-emerald-700 font-semibold">{sub}</div>
+                  </div>
+                ))}
+              </div>
+
+              <DataTable
+                header={<div className="p-3.5 border-b border-slate-200 font-bold text-xs text-slate-900">1. Customer &amp; BOQ Submitted Quotations ({vendorQuotes.length})</div>}
+                columns={[['Request #'], ['Service & Customer'], ['BOQ / Scope Notes'], ['Timeline'], ['Status'], ['Quote (₹)', 'text-right']]}
+                emptyText="No customer/BOQ quotations submitted yet."
+                rows={vendorQuotes.map((q) => (
+                  <tr key={q.id} className="hover:bg-slate-50">
+                    <td className="py-3 px-4 font-mono font-semibold text-slate-800">{q.request?.requestNumber || `#${q.requestId?.slice(0, 8)}`}</td>
+                    <td className="py-3 px-4">
+                      <div className="font-semibold text-slate-900">{q.request?.servicecode || 'Service Quote'}</div>
+                      <div className="text-slate-500">{q.request?.customername || 'Customer'}</div>
+                    </td>
+                    <td className="py-3 px-4 text-slate-700 max-w-xs"><div className="line-clamp-2">{q.notes || 'Standard BOQ Quotation'}</div></td>
+                    <td className="py-3 px-4 text-slate-600">{q.estimatedTimeline || '1-2 Working Days'}</td>
+                    <td className="py-3 px-4"><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${quoteBadge(q.status)}`}>{q.status}</span></td>
+                    <td className="py-3 px-4 text-right font-mono font-bold text-slate-900">₹{(q.quotePrice || 0).toLocaleString('en-IN')}</td>
+                  </tr>
+                ))}
+              />
+
+              <DataTable
+                header={<div className="p-3.5 border-b border-slate-200 font-bold text-xs text-slate-900">2. Admin Quotation &amp; Work Dispatches ({requirementDispatches.length})</div>}
+                columns={[['Dispatch #'], ['Title & Scope'], ['Budget / Quoted (₹)'], ['Priority'], ['Status']]}
+                emptyText="No Admin requirement or quotation dispatches sent to this vendor yet."
+                rows={requirementDispatches.map((d) => (
+                  <tr key={d.id} className="hover:bg-slate-50">
+                    <td className="py-3 px-4 font-mono font-semibold text-[#0F2C59]">{d.dispatchNumber}</td>
+                    <td className="py-3 px-4 max-w-xs">
+                      <div className="font-semibold text-slate-900">{d.title}</div>
+                      <div className="text-slate-500 line-clamp-2">{d.scopeOfWork}</div>
+                    </td>
+                    <td className="py-3 px-4 font-mono font-bold text-slate-900">{d.budgetAmount ? `₹${Number(d.budgetAmount).toLocaleString('en-IN')}` : 'Pending Quote'}</td>
+                    <td className="py-3 px-4"><span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">{d.priority || 'NORMAL'}</span></td>
+                    <td className="py-3 px-4">
+                      <select
+                        value={d.status}
+                        onChange={(e) => onUpdateDispatchStatus?.(d.id, e.target.value)}
+                        className="px-2 py-1 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-800"
+                      >
+                        {['QUOTE_REQUESTED', 'QUOTED', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'].map((st) => (
+                          <option key={st} value={st}>{st}</option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+              />
+
+              <DataTable
+                header={<div className="p-3.5 border-b border-slate-200 font-bold text-xs text-slate-900">3. Procurement Material / Labor RFQs ({vendorRfqs.length})</div>}
+                columns={[['RFQ #'], ['Requirement'], ['Quality & Timeline'], ['Status'], ['Quoted (₹)', 'text-right']]}
+                emptyText="No procurement RFQs sent to this vendor yet."
+                rows={vendorRfqs.map((r) => (
+                  <tr key={r.id} className="hover:bg-slate-50">
+                    <td className="py-3 px-4 font-mono font-semibold text-slate-800">{r.rfqNumber}</td>
+                    <td className="py-3 px-4">
+                      <div className="font-semibold text-slate-900">
+                        {r.type === 'MATERIAL' ? r.materialRequirement?.materialName : r.laborRequirement?.workCategory || r.type}
+                      </div>
+                      <div className="text-slate-500">{r.procurementLead?.projectName || r.type}</div>
+                    </td>
+                    <td className="py-3 px-4 text-slate-600">{r.quotedTimeline || '—'} {r.qualityDetails ? `• ${r.qualityDetails}` : ''}</td>
+                    <td className="py-3 px-4"><span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">{r.status}</span></td>
+                    <td className="py-3 px-4 text-right font-mono font-bold text-slate-900">{r.quotedPrice ? `₹${Number(r.quotedPrice).toLocaleString('en-IN')}` : 'Pending'}</td>
+                  </tr>
+                ))}
+              />
+            </div>
+          )}
+
+          {activeTab === 'jobs' && (
+            <DataTable
+              header={<div className="p-3.5 border-b border-slate-200 font-bold text-xs text-slate-900">Assigned Jobs &amp; Work Orders ({assignedJobs.length})</div>}
+              columns={[['Tracking #'], ['Customer'], ['Location'], ['Status'], ['Awarded (₹)', 'text-right']]}
+              emptyText="No projects assigned yet."
+              rows={assignedJobs.map((job) => (
+                <tr key={job.id}>
+                  <td className="py-3 px-4 font-mono font-semibold text-blue-700">#{job.trackingid || job.requestNumber || job.id.slice(0, 8)}</td>
+                  <td className="py-3 px-4 font-medium text-slate-900">{job.customername || 'Customer'}</td>
+                  <td className="py-3 px-4 text-slate-600">{job.addressline || job.location || vendor.city}</td>
+                  <td className="py-3 px-4 uppercase font-semibold text-slate-700">{job.status}</td>
+                  <td className="py-3 px-4 text-right font-mono font-bold text-slate-900">₹{job.assignedPrice || job.estimatedBudget || 0}</td>
+                </tr>
+              ))}
+            />
+          )}
+
+          {activeTab === 'shared' && (
+            <DataTable
+              header={<div className="p-3.5 border-b border-slate-200 font-bold text-xs text-slate-900">Shared Customer Leads ({sharedRequests.length})</div>}
+              columns={[['Request #'], ['Service'], ['Shared Date'], ['Action', 'text-right']]}
+              emptyText="No leads shared yet."
+              rows={sharedRequests.map((sr) => (
+                <tr key={sr.id}>
+                  <td className="py-3 px-4 font-mono font-semibold text-slate-800">{sr.request?.requestNumber || `#${sr.requestId?.slice(0, 8)}`}</td>
+                  <td className="py-3 px-4 text-slate-700">{sr.request?.servicecode || 'Inspection Request'}</td>
+                  <td className="py-3 px-4 text-slate-500">{new Date(sr.sharedAt).toLocaleDateString('en-IN')}</td>
+                  <td className="py-3 px-4 text-right"><button type="button" onClick={onNavigateRequests} className="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">View in Requests</button></td>
+                </tr>
+              ))}
+            />
+          )}
+
+          {activeTab === 'ratings' && (
+            <div className="bg-white rounded-xl border border-slate-200 p-4">
+              {ratings.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400"><Star className="w-6 h-6 text-amber-300 mx-auto mb-2" />No customer reviews yet.</div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  {ratings.map((r) => (
+                    <div key={r.id} className="p-3.5 rounded-lg border border-slate-200 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-amber-600">★ {Number(r.rating).toFixed(1)}</span>
+                        <span className="text-slate-500">{r.serviceType === 'DIRECT_BOOKING' ? 'Direct Booking' : 'Inspection Job'}</span>
+                      </div>
+                      {r.review && <p className="text-slate-700 italic">"{r.review}"</p>}
+                      <div className="flex items-center justify-between text-slate-400 pt-1">
+                        <span className="font-medium text-slate-700">{r.customerName}</span>
+                        <span>{r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN') : 'Recently'}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {previewDoc && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4" onClick={() => setPreviewDoc(null)}>
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-4 sm:p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="font-bold text-sm text-slate-950">{previewDoc.name}</h3>
+              <button type="button" onClick={() => setPreviewDoc(null)} className="p-1.5 rounded-lg hover:bg-slate-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="max-h-[75vh] overflow-auto rounded-xl bg-slate-100 flex items-center justify-center p-3">
+              {String(previewDoc.url).startsWith('data:application/pdf') || String(previewDoc.url).toLowerCase().endsWith('.pdf') ? (
+                <iframe src={previewDoc.url} title={previewDoc.name} className="w-full h-[65vh] rounded-lg border-0 bg-white" />
+              ) : (
+                <img src={previewDoc.url} alt={previewDoc.name} className="max-w-full max-h-[68vh] object-contain rounded-lg" />
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -1043,10 +1773,7 @@ function ShareQuotesPanel({
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">Customer Requirement → Collect Quotes</h3>
-          <p className="text-xs text-slate-500">Collect vendor prices for a customer request and assign the selected contractor.</p>
-        </div>
+        <h3 className="text-sm font-bold text-slate-900">Share Customer Request</h3>
         <div className="flex items-center gap-2">
           {requests.length > 0 && (
             <select value={quoteRequestId || ''} onChange={(e) => setQuoteRequestId(e.target.value || null)} className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700">
@@ -1084,8 +1811,8 @@ function ShareQuotesPanel({
           <DataTable
             embedded
             columns={[['Vendor'], ['Status'], ['Quote Price (₹)'], ['Notes'], ['Actions', 'text-right']]}
-            emptyText="No vendors available."
-            rows={vendors.map((vendor) => {
+            emptyText="No approved construction vendors available."
+            rows={vendors.filter((v) => !isAdventureVendor(v) && getVerificationMeta(v).verified && v.status === 'active').map((vendor) => {
               const existingQuote = vendorQuotes.find((q) => q.vendorId === vendor.id);
               const isAssigned = assignedVendor?.vendorId === vendor.id;
               const inputVal = vendorQuoteInputs[vendor.id] || {};
@@ -1174,14 +1901,26 @@ function VendorModal({ editingVendor, vendorForm, setVendorForm, cityOptions, on
             </label>
           </div>
 
-          <label className="space-y-1 block">
-            <span className="font-semibold text-slate-600">Specialization *</span>
-            <select name="specialization" value={vendorForm.specialization || ''} onChange={update('specialization')} className={inputCls}>
-              {hasCustomSpec && <option value={vendorForm.specialization}>{vendorForm.specialization}</option>}
-              <optgroup label="Services Specializations">{SERVICES_SPECS.map((s) => <option key={s} value={s}>{s}</option>)}</optgroup>
-              <optgroup label="Adventure Specializations">{ADVENTURE_SPECS.map((s) => <option key={s} value={s}>{s}</option>)}</optgroup>
-            </select>
-          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="space-y-1 block">
+              <span className="font-semibold text-slate-600">Specialization *</span>
+              <select name="specialization" value={vendorForm.specialization || ''} onChange={update('specialization')} className={inputCls}>
+                {hasCustomSpec && <option value={vendorForm.specialization}>{vendorForm.specialization}</option>}
+                <optgroup label="Services Specializations">{SERVICES_SPECS.map((s) => <option key={s} value={s}>{s}</option>)}</optgroup>
+                <optgroup label="Adventure Specializations">{ADVENTURE_SPECS.map((s) => <option key={s} value={s}>{s}</option>)}</optgroup>
+              </select>
+            </label>
+            {vendorForm.category !== 'Adventure' && (
+              <label className="space-y-1 block">
+                <span className="font-semibold text-slate-600">Supply / Work Type</span>
+                <select name="vendorType" value={vendorForm.vendorType || 'LABOR'} onChange={update('vendorType')} className={`${inputCls} font-semibold`}>
+                  <option value="LABOR">Labor / Contractor (Mason)</option>
+                  <option value="MATERIAL">Material Supplier</option>
+                  <option value="BOTH">Both (Material + Labor)</option>
+                </select>
+              </label>
+            )}
+          </div>
 
           <div className="grid grid-cols-3 gap-3">
             <label className="space-y-1 block"><span className="font-semibold text-slate-600">Experience</span><input name="experience" value={vendorForm.experience || ''} onChange={update('experience')} placeholder="8 Years" className={inputCls} /></label>

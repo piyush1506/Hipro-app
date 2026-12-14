@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { isAdventureItem } from '../../utils/domainScope.js';
 import {
   Phone,
   PhoneCall,
@@ -429,12 +430,15 @@ export function CivilEngineerDashboard({
 }) {
   const [siteFilter, setSiteFilter] = useState('ALL');
 
+  // Site/Civil Engineers only handle Construction & Services — never Adventure
+  const constructionRequests = requests.filter((r) => !isAdventureItem(r));
+
   // Leads ready for site inspection or requirement building
-  const siteLeads = requests.filter(r => {
+  const siteLeads = constructionRequests.filter(r => {
     return ['VERIFIED', 'SITE_VISIT_SCHEDULED', 'SUBMITTED', 'ESTIMATING'].includes((r.status || '').toUpperCase());
   });
 
-  const activeProjectsCount = requests.filter(r => ['ACCEPTED', 'IN_PROGRESS', 'ASSIGNED'].includes((r.status || '').toUpperCase())).length;
+  const activeProjectsCount = constructionRequests.filter(r => ['ACCEPTED', 'IN_PROGRESS', 'ASSIGNED'].includes((r.status || '').toUpperCase())).length;
   const completedQuotesCount = quotations.length;
   const pendingVisitsCount = siteLeads.length;
 

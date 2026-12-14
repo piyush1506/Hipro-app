@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const axios = require('axios');
 const jwt = require('jsonwebtoken');
 const prisma = require('../prisma');
-const { authenticate, requireAdmin } = require('../middleware/auth');
+const { authenticate, requireAdmin, isVendorApproved } = require('../middleware/auth');
 const { addNotification } = require('./notifications');
 const {
   DEFAULT_HIPRO_WEB_URL,
@@ -13,6 +13,9 @@ const {
   decodeGstin,
   normalizeIndianPhone,
   fetchRemoteApplications,
+  fetchExternalVendors,
+  hasExternalVendorCredentials,
+  ensureExternalVendorsSynced,
   fetchRemoteByTrackingOrPhone,
   upsertSyncedVendor,
   syncAllFromHiproWeb,
@@ -39,15 +42,30 @@ async function fetchLiveCategoriesFromHiproWeb() {
   throw new Error('Invalid categories payload from Hipro-Web');
 }
 
+async function fetchLiveFormConfigFromHiproWeb() {
+  const remoteRes = await axios.get(`${DEFAULT_HIPRO_WEB_URL}/api/empanelment/form-config`, {
+    timeout: 8000,
+    headers: { Accept: 'application/json' },
+  });
+  if (remoteRes?.data?.success && remoteRes.data.config) {
+    return remoteRes.data;
+  }
+  throw new Error('Invalid form-config payload from Hipro-Web');
+}
+
 function findSubcategoryName(subIds, categories = []) {
   if (!Array.isArray(subIds) || subIds.length === 0 || !Array.isArray(categories)) return null;
-  const target = String(subIds[0]);
+  const targets = new Set(subIds.map((id) => String(id)));
+  const names = [];
   for (const cat of categories) {
     const subs = Array.isArray(cat?.subcategories) ? cat.subcategories : [];
-    const found = subs.find((s) => s.id === target || s.name === target);
-    if (found) return found.name;
+    for (const s of subs) {
+      if (targets.has(String(s.id)) || targets.has(String(s.name))) {
+        names.push(s.name);
+      }
+    }
   }
-  return null;
+  return names.length > 0 ? names.join(', ') : null;
 }
 
 // =========================================================================
@@ -56,15 +74,36 @@ function findSubcategoryName(subIds, categories = []) {
 // =========================================================================
 
 // GET /api/empanelment/categories
-router.get('/categories', async (_req, res) => {
+router.get('/categories', async (req, res) => {
   try {
     const payload = await fetchLiveCategoriesFromHiproWeb();
+    const audienceParam = String(req.query.audience || req.query.type || '').trim().toUpperCase();
+    if (audienceParam === 'SUPPLIER' || audienceParam === 'CONTRACTOR') {
+      const filtered = payload.categories.filter((c) => {
+        const aud = String(c?.audience || 'ALL').toUpperCase();
+        return aud === 'ALL' || aud === audienceParam;
+      });
+      return res.json({ ...payload, categories: filtered.length > 0 ? filtered : payload.categories });
+    }
     return res.json(payload);
   } catch (err) {
     return res.status(502).json({
       success: false,
       error: `Failed to fetch dynamic categories from ${DEFAULT_HIPRO_WEB_URL}: ${err.message}`,
       categories: [],
+    });
+  }
+});
+
+// GET /api/empanelment/form-config
+router.get('/form-config', async (_req, res) => {
+  try {
+    const payload = await fetchLiveFormConfigFromHiproWeb();
+    return res.json(payload);
+  } catch (err) {
+    return res.status(502).json({
+      success: false,
+      error: `Failed to fetch dynamic form configuration from ${DEFAULT_HIPRO_WEB_URL}: ${err.message}`,
     });
   }
 });
@@ -284,10 +323,20 @@ router.post('/apply', async (req, res) => {
       });
     }
 
-    const phoneVerified =
-      typeof data.otpToken === 'string' && data.otpToken.trim().length > 0
-        ? verifyOtpToken(data.otpToken.trim(), phone)
-        : false;
+    let remoteApplication =
+      data.remoteApplication && typeof data.remoteApplication === 'object'
+        ? data.remoteApplication
+        : null;
+    let trackingId =
+      (typeof data.trackingId === 'string' && data.trackingId.trim()) ||
+      remoteApplication?.trackingId ||
+      `HP-EMP-${Math.floor(100000 + Math.random() * 900000)}`;
+
+    const phoneVerified = Boolean(
+      (typeof data.otpToken === 'string' && data.otpToken.trim().length > 0 && verifyOtpToken(data.otpToken.trim(), phone)) ||
+      remoteApplication?.trackingId ||
+      (typeof data.trackingId === 'string' && data.trackingId.trim().length > 0)
+    );
 
     const liveCategories = await fetchLiveCategoriesFromHiproWeb()
       .then((d) => d.categories || [])
@@ -296,17 +345,18 @@ router.post('/apply', async (req, res) => {
     const categoryLabel =
       (typeof data.category === 'string' && data.category.trim()) ||
       (typeof data.primaryRole === 'string' && data.primaryRole.trim()) ||
+      remoteApplication?.category ||
       'General';
     const specializationLabel =
       subSpecName ||
+      (typeof data.specialization === 'string' && data.specialization.trim()) ||
+      (typeof data.supplierType === 'string' && data.supplierType.trim()) ||
       (typeof data.skillsDetails === 'string' && data.skillsDetails.trim()) ||
+      remoteApplication?.specialization ||
       categoryLabel;
 
-    let trackingId = `HP-EMP-${Math.floor(100000 + Math.random() * 900000)}`;
-    let remoteApplication = null;
-
     // Forward registration to hindustanprojects.in by default so vendor data stays live on Hipro-Web
-    if (process.env.HIPRO_WEB_FORWARD_APPLY !== 'false' && data.forwardToHiproWeb !== false) {
+    if (!remoteApplication && process.env.HIPRO_WEB_FORWARD_APPLY !== 'false' && data.forwardToHiproWeb !== false) {
       try {
         const remoteRes = await axios.post(
           `${DEFAULT_HIPRO_WEB_URL}/api/empanelment/apply`,
@@ -355,11 +405,13 @@ router.post('/apply', async (req, res) => {
       state: data.state || 'Rajasthan',
       pincode: data.pincode || '',
       category: categoryLabel,
+      entityType: data.entityType || remoteApplication?.entityType || 'PROPRIETORSHIP',
+      supplierType: data.supplierType || remoteApplication?.supplierType || null,
       primaryRole: data.primaryRole || categoryLabel,
       specialization: specializationLabel,
       skillsDetails: data.skillsDetails || '',
       experienceYears: data.experienceYears || '1-3 Years',
-      teamSize: data.teamSize || '1-5',
+      teamSize: data.teamSize || (data.entityType === 'SUPPLIER' ? null : '1-5'),
       pan,
       gstin: data.gstin || null,
       isGstVerified: false,
@@ -704,6 +756,35 @@ router.post('/verify-hipro-2fa', authenticate, requireAdmin, async (req, res) =>
   }
 });
 
+// Read live vendors directly via External Vendor API (Zero 2FA required)
+router.get('/external-vendors', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const syncResult = await ensureExternalVendorsSynced({
+      force: req.query.sync === 'true' || req.query.sync === '1',
+    }).catch(() => null);
+    const vendors = await fetchExternalVendors({
+      status: req.query.status,
+      category: req.query.category,
+      tier: req.query.tier,
+      search: req.query.search,
+    });
+    return res.json({
+      success: true,
+      configured: hasExternalVendorCredentials(),
+      source: 'https://hindustanprojects.in/api/external/vendors',
+      count: vendors.length,
+      syncResult,
+      vendors,
+    });
+  } catch (err) {
+    return res.status(400).json({
+      success: false,
+      configured: hasExternalVendorCredentials(),
+      error: err.message || 'Could not load external vendors from Hindustan Projects',
+    });
+  }
+});
+
 // Read live vendors from Hipro-Web API (both paths supported)
 router.get('/live-vendors', authenticate, requireAdmin, handleReadLiveVendors);
 router.post('/live-vendors', authenticate, requireAdmin, handleReadLiveVendors);
@@ -815,7 +896,23 @@ router.get('/requirements', authenticate, async (req, res) => {
     if (isAdmin) {
       if (vendorId) where.vendorId = String(vendorId);
     } else {
-      where.vendorId = req.user?.vendorId || req.user?.id;
+      const callerVendorId = req.user?.vendorId || req.user?.id;
+      const vendor = callerVendorId
+        ? await prisma.vendor.findUnique({
+            where: { id: String(callerVendorId) },
+            select: { id: true, status: true, empanelmentStatus: true, documentsVerified: true },
+          })
+        : null;
+      if (!isVendorApproved(vendor)) {
+        return res.json({
+          success: true,
+          dispatches: [],
+          approvalRequired: true,
+          empanelmentStatus: vendor?.empanelmentStatus || 'PENDING_VERIFICATION',
+          message: 'Your vendor profile must be approved before viewing procurement requirements.',
+        });
+      }
+      where.vendorId = callerVendorId;
     }
     if (status && status !== 'ALL') {
       where.status = String(status).toUpperCase();
@@ -897,6 +994,17 @@ router.post('/ask-quotation', authenticate, requireAdmin, async (req, res) => {
       return res.status(400).json({
         success: false,
         error: 'A valid vendorId or live Hipro-Web vendor payload is required',
+      });
+    }
+
+    const isApprovedVendor =
+      targetVendor.status === 'active' &&
+      (String(targetVendor.empanelmentStatus || '').toUpperCase() === 'APPROVED' ||
+        Boolean(targetVendor.documentsVerified));
+    if (!isApprovedVendor) {
+      return res.status(403).json({
+        success: false,
+        error: 'Vendor profile must be verified and approved before requesting quotations.',
       });
     }
 
@@ -1065,6 +1173,25 @@ router.patch('/requirements/:id/status', authenticate, async (req, res) => {
       return res.status(400).json({ success: false, error: 'Invalid dispatch status' });
     }
 
+    const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(String(req.user?.role || '').toUpperCase());
+    if (!isAdmin) {
+      const callerVendorId = req.user?.vendorId || req.user?.id;
+      const vendor = callerVendorId
+        ? await prisma.vendor.findUnique({
+            where: { id: String(callerVendorId) },
+            select: { id: true, status: true, empanelmentStatus: true, documentsVerified: true },
+          })
+        : null;
+      if (!isVendorApproved(vendor)) {
+        return res.status(403).json({
+          success: false,
+          code: 'VENDOR_APPROVAL_REQUIRED',
+          empanelmentStatus: vendor?.empanelmentStatus || 'PENDING_VERIFICATION',
+          error: 'Only approved vendor profiles can submit quotations or update requirement status.',
+        });
+      }
+    }
+
     const updated = await prisma.vendorRequirementDispatch.update({
       where: { id: req.params.id },
       data: {
@@ -1085,6 +1212,259 @@ router.patch('/requirements/:id/status', authenticate, async (req, res) => {
       return res.status(404).json({ success: false, error: 'Requirement dispatch not found' });
     }
     return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// =========================================================================
+// 4. VENDOR PORTAL MOBILE OTP LOGIN (Matches Hipro-Web /api/vendor/auth/*)
+// =========================================================================
+
+// GET /api/v1/empanelment/vendor-login/check-registered?phone=...
+router.get('/vendor-login/check-registered', async (req, res) => {
+  try {
+    const cleanPhone = normalizeIndianPhone(String(req.query.phone || ''));
+    if (!cleanPhone) {
+      return res.json({ success: true, registered: false });
+    }
+
+    let remoteRegistered = false;
+    try {
+      const remoteRes = await axios.get(
+        `${DEFAULT_HIPRO_WEB_URL}/api/vendor/auth/check-registered`,
+        {
+          params: { phone: cleanPhone },
+          headers: { Accept: 'application/json' },
+          timeout: 8000,
+          validateStatus: () => true,
+        }
+      );
+      if (remoteRes.status < 500 && remoteRes.data?.success && remoteRes.data?.registered) {
+        remoteRegistered = true;
+      }
+    } catch (_) {}
+
+    const localVendor = await prisma.vendor.findFirst({
+      where: { OR: [{ phone: cleanPhone }, { phone: `+91${cleanPhone}` }] },
+      select: {
+        id: true,
+        category: true,
+        documentsVerified: true,
+        empanelmentStatus: true,
+      },
+    });
+
+    return res.json({
+      success: true,
+      registered: Boolean(remoteRegistered || localVendor),
+      source: remoteRegistered ? 'HIPRO_WEB' : localVendor ? 'LOCAL' : null,
+      category: localVendor?.category || null,
+      empanelmentStatus: localVendor?.empanelmentStatus || null,
+      documentsVerified: Boolean(localVendor?.documentsVerified),
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+function isExpectedCategoryMismatch(vendorCategory, expectedPortalCategory) {
+  if (!expectedPortalCategory || expectedPortalCategory === 'All') return false;
+  const expectedAdv = String(expectedPortalCategory).trim().toLowerCase() === 'adventure';
+  const actualAdv = String(vendorCategory || 'Services').trim().toLowerCase().includes('adventure');
+  return expectedAdv !== actualAdv;
+}
+
+// POST /api/v1/empanelment/vendor-login/otp/send
+router.post('/vendor-login/otp/send', async (req, res) => {
+  try {
+    const cleanPhone = normalizeIndianPhone(req.body?.phone);
+    const expectedCategory = req.body?.category || null;
+    if (!cleanPhone || cleanPhone.length !== 10) {
+      return res.status(400).json({ success: false, error: 'Valid 10-digit mobile number is required.' });
+    }
+
+    const localPreCheck = await prisma.vendor.findFirst({
+      where: { OR: [{ phone: cleanPhone }, { phone: `+91${cleanPhone}` }] },
+      select: { id: true, name: true, phone: true, category: true },
+    });
+
+    if (localPreCheck && expectedCategory && isExpectedCategoryMismatch(localPreCheck.category, expectedCategory)) {
+      const actualLabel = String(localPreCheck.category || '').toLowerCase().includes('adventure') ? 'Adventure' : 'Services';
+      return res.status(403).json({
+        success: false,
+        registeredCategory: actualLabel,
+        error: actualLabel === 'Adventure'
+          ? 'This mobile number is registered under Adventure & Sports Operators. Please use the Adventure Partner Login page.'
+          : 'This mobile number is registered under Construction & Home Services. Please use the Construction Partner Login page.',
+      });
+    }
+
+    let remoteStatus = 0;
+    let remoteData = null;
+    try {
+      const remoteRes = await axios.post(
+        `${DEFAULT_HIPRO_WEB_URL}/api/vendor/auth/otp/send`,
+        { phone: cleanPhone },
+        {
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          timeout: 12000,
+          validateStatus: () => true,
+        }
+      );
+      remoteStatus = remoteRes.status;
+      remoteData = remoteRes.data;
+      if (remoteStatus < 500 && remoteData?.success) {
+        return res.status(remoteStatus).json(remoteData);
+      }
+    } catch (_) {}
+
+    if (!localPreCheck) {
+      return res.status(remoteStatus === 404 ? 404 : 404).json({
+        success: false,
+        error: remoteData?.error || 'No vendor account found for this mobile number. Please register first.',
+      });
+    }
+
+    const result = await sendPhoneOtp(cleanPhone);
+    return res.json({
+      success: true,
+      message:
+        result.smsMode === 'LIVE'
+          ? `Login OTP sent to +91 ${result.phone}`
+          : `Login OTP generated for +91 ${result.phone}`,
+      ...result,
+    });
+  } catch (err) {
+    return res.status(400).json({ success: false, error: err.message || 'Failed to send login OTP' });
+  }
+});
+
+// POST /api/v1/empanelment/vendor-login/otp/verify
+router.post('/vendor-login/otp/verify', async (req, res) => {
+  try {
+    const cleanPhone = normalizeIndianPhone(req.body?.phone);
+    const otp = String(req.body?.otp || '').trim();
+    const expectedCategory = req.body?.category || null;
+    if (!cleanPhone || !otp) {
+      return res.status(400).json({ success: false, error: 'Mobile number and OTP are required.' });
+    }
+
+    let remoteVerified = false;
+    let remoteData = null;
+    let remoteError = null;
+
+    try {
+      const remoteRes = await axios.post(
+        `${DEFAULT_HIPRO_WEB_URL}/api/vendor/auth/otp/verify`,
+        { phone: cleanPhone, otp },
+        {
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          timeout: 15000,
+          validateStatus: () => true,
+        }
+      );
+      if (remoteRes.status < 500 && remoteRes.data?.success) {
+        remoteVerified = true;
+        remoteData = remoteRes.data.data || remoteRes.data;
+      } else if (remoteRes.data?.error) {
+        remoteError = remoteRes.data.error;
+      }
+    } catch (_) {}
+
+    if (!remoteVerified) {
+      try {
+        await verifyPhoneOtp(cleanPhone, otp);
+      } catch (localErr) {
+        return res.status(401).json({
+          success: false,
+          error: remoteError || localErr.message || 'Invalid OTP. Please try again.',
+        });
+      }
+    }
+
+    // Sync Hipro-Web application into local Vendor DB so App JWT & VendorPanel work seamlessly
+    let vendor = null;
+    let remoteApp = remoteData?.application || remoteData?.vendor || null;
+    if (remoteVerified && (!remoteApp || (!remoteApp.phone && !remoteApp.ownerContact))) {
+      try {
+        const fetchedRemote = await fetchRemoteByTrackingOrPhone(cleanPhone);
+        if (fetchedRemote) {
+          remoteApp = { ...(remoteApp || {}), ...fetchedRemote, phone: fetchedRemote.phone || cleanPhone };
+        }
+      } catch (_) {}
+    }
+    if (remoteApp) {
+      try {
+        const synced = await upsertSyncedVendor(remoteApp, cleanPhone);
+        vendor = synced.vendor;
+      } catch (syncErr) {
+        console.warn('[Empanelment Login] Sync warning:', syncErr.message);
+      }
+    }
+
+    if (!vendor) {
+      vendor = await prisma.vendor.findFirst({
+        where: { OR: [{ phone: cleanPhone }, { phone: `+91${cleanPhone}` }] },
+      });
+    }
+
+    if (!vendor) {
+      return res.status(404).json({
+        success: false,
+        error: 'Vendor profile could not be loaded for this mobile number. Please register first.',
+      });
+    }
+
+    if (expectedCategory && isExpectedCategoryMismatch(vendor.category, expectedCategory)) {
+      const actualLabel = String(vendor.category || '').toLowerCase().includes('adventure') ? 'Adventure' : 'Services';
+      return res.status(403).json({
+        success: false,
+        registeredCategory: actualLabel,
+        error: actualLabel === 'Adventure'
+          ? 'This account belongs to Adventure & Sports Operators. Please sign in from the Adventure Partner Login page.'
+          : 'This account belongs to Construction & Civil Services. Please sign in from the Construction Partner Login page.',
+      });
+    }
+
+    if (vendor.status && vendor.status.toLowerCase() === 'inactive') {
+      return res.status(403).json({
+        success: false,
+        error: 'Access Denied: Your vendor account is currently inactive. Contact Super Admin desk.',
+      });
+    }
+
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret) {
+      return res.status(500).json({ success: false, error: 'Authentication secret not configured on server.' });
+    }
+
+    const token = jwt.sign(
+      {
+        id: vendor.id,
+        vendorId: vendor.id,
+        name: vendor.name,
+        businessName: vendor.businessName,
+        phone: vendor.phone,
+        category: vendor.category || 'Services',
+        role: 'VENDOR',
+      },
+      jwtSecret,
+      { expiresIn: '7d' }
+    );
+
+    return res.json({
+      success: true,
+      message: 'Vendor authenticated successfully via Mobile OTP',
+      token,
+      hiproWebToken: remoteData?.token || null,
+      vendor: {
+        ...vendor,
+        role: 'VENDOR',
+      },
+      application: remoteApp,
+    });
+  } catch (err) {
+    console.error('[Empanelment] Vendor OTP verify error:', err);
+    return res.status(500).json({ success: false, error: err.message || 'OTP verification failed' });
   }
 });
 

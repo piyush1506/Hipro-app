@@ -117,13 +117,14 @@ export default function ProcurementRFQView({
       const res = await fetch(`/api/v1/vendors?${categoryParam}&status=active`);
       const data = await res.json();
       if (data.success) {
+        const isAdv = (v) => String(v?.category || '').trim().toLowerCase().includes('adventure');
         // If no vendors matched specific category, fetch all vendors of that type
         if (data.vendors.length === 0) {
           const fallbackRes = await fetch(`/api/v1/vendors?vendorType=${type}&status=active`);
           const fallbackData = await fallbackRes.json();
-          setMatchingVendors(fallbackData.vendors || []);
+          setMatchingVendors((fallbackData.vendors || []).filter((v) => !isAdv(v)));
         } else {
-          setMatchingVendors(data.vendors || []);
+          setMatchingVendors((data.vendors || []).filter((v) => !isAdv(v)));
         }
       }
     } catch (e) {

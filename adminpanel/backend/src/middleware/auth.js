@@ -167,6 +167,56 @@ function requireVendor(req, res, next) {
 }
 
 /**
+ * Checks whether a Vendor record is formally approved to view procurement
+ * requirements and submit commercial quotations.
+ */
+function isVendorApproved(vendor) {
+  if (!vendor) return false;
+  const status = String(vendor.status || '').toLowerCase();
+  if (['inactive', 'blocked', 'suspended'].includes(status)) return false;
+  const empStatus = String(vendor.empanelmentStatus || '').toUpperCase();
+  if (['REJECTED', 'BLACKLISTED'].includes(empStatus)) return false;
+  return empStatus === 'APPROVED' || vendor.documentsVerified === true;
+}
+
+/**
+ * Middleware: Requires the authenticated vendor's profile to be approved from backend.
+ * Admins bypass this check.
+ */
+async function requireApprovedVendor(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ success: false, message: 'Authentication required' });
+  }
+  const role = String(req.user.role || '').toUpperCase();
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
+    return next();
+  }
+  const vendorId = req.vendorId || req.user.vendorId || req.user.id;
+  if (!vendorId) {
+    return res.status(403).json({ success: false, message: 'Vendor identity missing' });
+  }
+  try {
+    const vendor = await prisma.vendor.findUnique({
+      where: { id: String(vendorId) },
+      select: { id: true, status: true, empanelmentStatus: true, documentsVerified: true }
+    });
+    if (!isVendorApproved(vendor)) {
+      return res.status(403).json({
+        success: false,
+        code: 'VENDOR_APPROVAL_REQUIRED',
+        empanelmentStatus: vendor?.empanelmentStatus || 'PENDING_VERIFICATION',
+        documentsVerified: Boolean(vendor?.documentsVerified),
+        message: 'Your vendor profile is pending backend approval. Once approved, procurement requirements and quotation submission will unlock.'
+      });
+    }
+    req.approvedVendor = vendor;
+    return next();
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Failed to verify vendor approval status' });
+  }
+}
+
+/**
  * Flexible Multi-Role Authorization Guard
  * Usage: router.get('/endpoint', authenticate, requireRole('ADMIN', 'VENDOR'))
  */
@@ -278,7 +328,8 @@ async function optionalAuth(req, res, next) {
  * Checks whether user has the required granular permission,
  * '*' wildcard permission, or is a SUPER_ADMIN / ADMIN.
  */
-function requirePermission(permission) {
+function requirePermission(...allowedPermissions) {
+  const permsToCheck = allowedPermissions.flat().filter(Boolean);
   return function (req, res, next) {
     if (!req.user) {
       return res.status(401).json({
@@ -293,14 +344,14 @@ function requirePermission(permission) {
     }
 
     const permissions = req.user.permissions || [];
-    if (permissions.includes('*') || permissions.includes(permission)) {
+    if (permissions.includes('*') || permsToCheck.some((p) => permissions.includes(p))) {
       return next();
     }
 
     return res.status(403).json({
       success: false,
-      message: `Access Denied: Missing permission '${permission}'`,
-      requiredPermission: permission
+      message: `Access Denied: Missing permission '${permsToCheck.join(' or ')}'`,
+      requiredPermission: permsToCheck[0]
     });
   };
 }
@@ -311,6 +362,8 @@ module.exports = {
   requireAdmin,
   requirePermission,
   requireVendor,
+  isVendorApproved,
+  requireApprovedVendor,
   requireRole,
   preventVendorIDOR,
   requireAgent

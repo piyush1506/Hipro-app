@@ -24,8 +24,14 @@ services:
         sync: false
       - key: HIPRO_WEB_API_URL
         value: https://hindustanprojects.in
+      - key: HIPRO_VENDOR_API_URL
+        value: https://hindustanprojects.in
       - key: HIPRO_WEB_FORWARD_APPLY
         value: "true"
+      - key: EXTERNAL_VENDOR_API_KEY
+        sync: false
+      - key: EXTERNAL_VENDOR_API_SECRET
+        sync: false
       - key: HIPRO_WEB_ADMIN_EMAIL
         sync: false
       - key: HIPRO_WEB_ADMIN_PASSWORD

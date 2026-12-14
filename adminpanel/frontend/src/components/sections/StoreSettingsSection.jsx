@@ -40,6 +40,7 @@ const DEF_CAT = { name: '', tagline: '', icon: 'paragliding', color: '#E11D48', 
 const DEF_EXP = { title: '', tagline: '', city: 'Dehradun', locationDetails: '', categoryId: 'cat_air_sports', startingPrice: '', originalPrice: '', duration: '', imageUrl: '', gallery: [], newGalleryUrl: '', discountBadge: '', isFeatured: false, vendorId: 'v_adv_01', vendorName: 'Captain Arvind Negi', vendorBusiness: 'Himalayan Sky Gliders & Air Safari', vendorPhone: '+91 98290 88801' };
 
 const cleanWa = (p = '') => { const d = String(p).replace(/\D/g, ''); return d.length === 10 ? `91${d}` : d; };
+const isAdventureVendor = (v) => String(v?.category || '').trim().toLowerCase().includes('adventure');
 const tone = (s = '') => {
   const k = String(s).toUpperCase();
   if (['COMPLETED', 'PAID', 'ACTIVE'].includes(k)) return 'bg-emerald-50 text-emerald-700 border-emerald-200';
@@ -128,14 +129,23 @@ export default function StoreSettingsSection(props) {
   const API_BASE = props.API_BASE || '';
   const { showToastMsg = () => {}, fetchAllData, onNavigateTo } = props;
 
+  const workspace = props.workspace || null; // 'construction' | 'adventure' | null
   const [mainTab, setMainTab] = useState(['direct-bookings', 'customer-activity', 'users'].includes(props.initialTab) ? props.initialTab : 'store');
-  const [storeSubTab, setStoreSubTab] = useState(['services', 'slides', 'offers', 'adventure'].includes(props.initialTab) ? props.initialTab : 'services');
+  const [storeSubTab, setStoreSubTab] = useState(['services', 'slides', 'offers', 'adventure'].includes(props.initialTab) ? props.initialTab : (props.initialTab === 'adventure-bookings' ? 'adventure' : 'services'));
 
   useEffect(() => {
     if (!props.initialTab) return;
     if (['direct-bookings', 'customer-activity', 'users'].includes(props.initialTab)) {
       setMainTab(props.initialTab);
-    } else if (['services', 'slides', 'offers', 'adventure'].includes(props.initialTab)) {
+    } else if (props.initialTab === 'adventure-bookings') {
+      setMainTab('store');
+      setStoreSubTab('adventure');
+      setEntViewMode('bookings');
+    } else if (props.initialTab === 'adventure') {
+      setMainTab('store');
+      setStoreSubTab('adventure');
+      setEntViewMode('catalog');
+    } else if (['services', 'slides', 'offers'].includes(props.initialTab)) {
       setMainTab('store');
       setStoreSubTab(props.initialTab);
     } else if (props.initialTab === 'store-settings') {
@@ -169,7 +179,8 @@ export default function StoreSettingsSection(props) {
     if (Array.isArray(props.users)) setUsers(props.users);
     if (Array.isArray(props.customerLeads)) setCustomerLeads(props.customerLeads);
     if (Array.isArray(props.activityStream)) setActivityStream(props.activityStream);
-  }, [props.services, props.slides, props.offers, props.entCategories, props.entExperiences, props.entBookings, props.directBookings, props.users, props.customerLeads, props.activityStream]);
+    if (Array.isArray(props.vendors) && props.vendors.length > 0) setVendors(props.vendors);
+  }, [props.services, props.slides, props.offers, props.entCategories, props.entExperiences, props.entBookings, props.directBookings, props.users, props.customerLeads, props.activityStream, props.vendors]);
 
   const [offerCatFilter, setOfferCatFilter] = useState('ALL');
   const [entViewMode, setEntViewMode] = useState('catalog');
@@ -259,7 +270,7 @@ export default function StoreSettingsSection(props) {
   };
 
   useEffect(() => {
-    apiReq('/api/v1/vendors').then((d) => { if (d.success && Array.isArray(d.data)) setVendors(d.data); }).catch(() => {});
+    apiReq('/api/v1/vendors?includeLocalServices=true').then((d) => { const list = d.vendors || d.data; if (d.success && Array.isArray(list) && list.length > 0) setVendors(list); }).catch(() => {});
     apiReq('/api/v1/cities?all=true').then((d) => { if (d.success && Array.isArray(d.cities)) setCities(d.cities); }).catch(() => {});
     fetchDirectAll();
     if (!props.services?.length) fetchServices();
@@ -348,7 +359,7 @@ export default function StoreSettingsSection(props) {
   };
 
   const openAssignModalFor = (b) => {
-    const mv = vendors.find((v) => v.id === b.technicianId || v.phone === b.technicianPhone || v.name === b.technicianName);
+    const mv = vendors.filter((v) => !isAdventureVendor(v)).find((v) => v.id === b.technicianId || v.phone === b.technicianPhone || v.name === b.technicianName);
     setTechForm({ vendorId: mv?.id || '', name: b.technicianName || mv?.name || '', phone: b.technicianPhone || mv?.phone || '', role: b.technicianRole || (mv ? `${mv.businessName || mv.name} • ${mv.specialization || 'Field Specialist'}` : 'Authorized Service Provider'), rating: mv?.rating || 4.9 });
     setAssignModal(b);
   };
@@ -389,6 +400,7 @@ export default function StoreSettingsSection(props) {
 
   return (
     <div className="space-y-4 text-slate-800">
+      {workspace !== 'adventure' && (
       <div className="bg-white border border-slate-200 rounded-xl p-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1">
           {navItems.map(({ key, label, icon: Icon, count }) => (
@@ -400,23 +412,35 @@ export default function StoreSettingsSection(props) {
         </div>
         {props.currentUserRole && <span className="text-xs text-slate-500 px-2">Role: <strong className="text-slate-700">{props.currentUserRole}</strong></span>}
       </div>
+      )}
 
       {/* TAB 1: STORE & CATALOG */}
       {mainTab === 'store' && (
         <div className="space-y-4">
           <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { key: 'services', label: `Services (${services.length})`, icon: Wrench },
-                { key: 'slides', label: `Slides (${slides.length})`, icon: Sparkles },
-                { key: 'offers', label: `Offers (${offers.length})`, icon: Tag },
-                { key: 'adventure', label: `Adventure (${entExperiences.length})`, icon: Compass },
-              ].map(({ key, label, icon: Icon }) => (
-                <button key={key} onClick={() => setStoreSubTab(key)} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${storeSubTab === key ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
-                  <Icon className="w-3.5 h-3.5" /><span>{label}</span>
+            {workspace === 'adventure' ? (
+              <div className="flex flex-wrap gap-1.5">
+                <button onClick={() => setEntViewMode('bookings')} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${entViewMode === 'bookings' ? 'bg-[#0F766E] text-white border-[#0F766E]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
+                  Bookings &amp; Passes ({entBookings.length})
                 </button>
-              ))}
-            </div>
+                <button onClick={() => setEntViewMode('catalog')} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${entViewMode === 'catalog' ? 'bg-[#0F766E] text-white border-[#0F766E]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
+                  Activities &amp; Categories ({entExperiences.length})
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { key: 'services', label: `Services (${services.length})`, icon: Wrench },
+                  { key: 'slides', label: `Slides (${slides.length})`, icon: Sparkles },
+                  { key: 'offers', label: `Offers (${offers.length})`, icon: Tag },
+                  ...(workspace === 'construction' ? [] : [{ key: 'adventure', label: `Adventure (${entExperiences.length})`, icon: Compass }]),
+                ].map(({ key, label, icon: Icon }) => (
+                  <button key={key} onClick={() => setStoreSubTab(key)} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${storeSubTab === key ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
+                    <Icon className="w-3.5 h-3.5" /><span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex items-center gap-2">
               {storeSubTab === 'services' && <button onClick={() => { setServiceForm(DEF_SVC); setServiceModal({ open: true, editing: null }); }} className={btnPri}><Plus className="w-3.5 h-3.5" />Add Service</button>}
               {storeSubTab === 'slides' && <button onClick={() => { setSlideForm({ ...DEF_SLIDE, order: slides.length + 1 }); setSlideModal({ open: true, editing: null }); }} className={btnPri}><Plus className="w-3.5 h-3.5" />Add Slide</button>}
@@ -517,10 +541,12 @@ export default function StoreSettingsSection(props) {
 
           {storeSubTab === 'adventure' && (
             <div className="space-y-4">
-              <div className="flex gap-2">
-                <button onClick={() => setEntViewMode('catalog')} className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${entViewMode === 'catalog' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`}>Catalog & Categories</button>
-                <button onClick={() => setEntViewMode('bookings')} className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${entViewMode === 'bookings' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`}>Customer Bookings ({entBookings.length})</button>
-              </div>
+              {workspace !== 'adventure' && (
+                <div className="flex gap-2">
+                  <button onClick={() => setEntViewMode('catalog')} className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${entViewMode === 'catalog' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`}>Catalog & Categories</button>
+                  <button onClick={() => setEntViewMode('bookings')} className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${entViewMode === 'bookings' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`}>Customer Bookings ({entBookings.length})</button>
+                </div>
+              )}
               {entViewMode === 'catalog' ? (
                 <div className="space-y-4">
                   <Tbl cols={['Category', 'Tagline', 'Icon', 'Actions']} empty="No adventure categories." count={entCategories.length} header={<div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">Adventure Categories ({entCategories.length})</div>}>
@@ -569,8 +595,8 @@ export default function StoreSettingsSection(props) {
                         <td className="py-2.5 px-3 font-mono font-semibold">₹{b.totalAmount || b.price}</td>
                         <td className="py-2.5 px-3"><select value={b.status || 'CONFIRMED'} onChange={(e) => mutate(`/api/v1/ent/admin/bookings/${b.id || b.bookingCode}/status`, 'PATCH', { status: e.target.value }, `Booking marked ${e.target.value}`, fetchEntAll)} className="px-2 py-1 text-xs border border-slate-300 rounded bg-white">{['CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED'].map((st) => <option key={st} value={st}>{st}</option>)}</select></td>
                         <td className="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
-                          <button onClick={() => openWa(b.vendorPhone, `*NEW ADVENTURE BOOKING*\nPass Code: #${b.bookingCode}\nActivity: ${b.experienceTitle || b.title} (${b.category})\nTraveler: ${b.travelerName} (${b.travelerPhone})\nDate & Slot: ${b.travelDate} at ${b.timeSlot}\nGuests: ${b.guestsCount || b.guests || 1}\nBase Camp: ${b.reportingPoint || 'N/A'}\nTotal: ₹${b.totalAmount} (${b.paymentStatus || 'PAID'})`)} className="px-2 py-1 text-xs font-medium text-white bg-emerald-600 rounded">Vendor WA</button>
-                          <button onClick={() => openWa(b.travelerPhone, `*HIPRO ADVENTURE PASS CONFIRMED*\nHello ${b.travelerName}!\nBooking #${b.bookingCode} for *${b.experienceTitle || b.title}* is confirmed.\nDate: ${b.travelDate} | Slot: ${b.timeSlot} | Guests: ${b.guestsCount || b.guests || 1}\nReporting Point: ${b.reportingPoint || 'Base Camp'}\nOperator: ${b.vendorBusiness || b.vendorName} (${b.vendorPhone})`)} className="px-2 py-1 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded">Pass WA</button>
+                          <button onClick={() => openWa(b.vendorPhone, `*NEW ADVENTURE BOOKING*\nPass Code: #${b.bookingCode}\nActivity: ${b.experienceTitle || b.title} (${b.category})\nTraveler: ${b.travelerName} (${b.travelerPhone})\nDate & Slot: ${b.travelDate} at ${b.timeSlot}\nGuests: ${b.guestsCount || b.guests || 1}\nBase Camp: ${b.reportingPoint || 'N/A'}\nTotal: ₹${b.totalAmount} (${b.paymentStatus || 'PAID'})`)} className="px-2 py-1 text-xs font-medium text-white bg-emerald-600 rounded">Notify Vendor</button>
+                          <button onClick={() => openWa(b.travelerPhone, `*HIPRO ADVENTURE PASS CONFIRMED*\nHello ${b.travelerName}!\nBooking #${b.bookingCode} for *${b.experienceTitle || b.title}* is confirmed.\nDate: ${b.travelDate} | Slot: ${b.timeSlot} | Guests: ${b.guestsCount || b.guests || 1}\nReporting Point: ${b.reportingPoint || 'Base Camp'}\nOperator: ${b.vendorBusiness || b.vendorName} (${b.vendorPhone})`)} className="px-2 py-1 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded">Send Pass</button>
                         </td>
                       </tr>
                     ))}
@@ -617,12 +643,12 @@ export default function StoreSettingsSection(props) {
                     <div><div className="font-medium text-slate-900">{b.technicianName}</div><button onClick={() => openAssignModalFor(b)} className="text-blue-600 hover:underline">Change</button></div>
                   ) : (
                     <select value="" onChange={(e) => {
-                      const v = vendors.find((x) => x.id === e.target.value);
+                      const v = vendors.filter((x) => !isAdventureVendor(x)).find((x) => x.id === e.target.value);
                       if (e.target.value === '__modal__') openAssignModalFor(b);
                       else if (v && window.confirm(`Assign ${v.businessName || v.name} (${v.phone}) to #${b.bookingNumber}?`)) assignVendor(b.id, { technicianId: v.id, technicianName: v.name, technicianPhone: v.phone, technicianRole: `${v.businessName || v.name} • ${v.specialization || 'Authorized Specialist'}`, technicianRating: v.rating || 4.9 });
                     }} className="px-2 py-1 text-xs border border-amber-300 bg-amber-50 rounded">
                       <option value="">Assign vendor...</option>
-                      {vendors.filter((v) => v.status === 'active').map((v) => <option key={v.id} value={v.id}>{v.name} ({v.city})</option>)}
+                      {vendors.filter((v) => v.status === 'active' && !isAdventureVendor(v)).map((v) => <option key={v.id} value={v.id}>{v.name} ({v.city})</option>)}
                       <option value="__modal__">Open Modal...</option>
                     </select>
                   )}
@@ -848,11 +874,11 @@ export default function StoreSettingsSection(props) {
         <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
           <Field label="Assigned Operator">
             <select className={inCls} value={expForm.vendorId} onChange={(e) => {
-              const mv = [...ADV_VENDORS, ...vendors].find((v) => v.id === e.target.value);
+              const mv = [...ADV_VENDORS, ...vendors.filter(isAdventureVendor)].find((v) => v.id === e.target.value);
               if (mv) setExpForm({ ...expForm, vendorId: mv.id, vendorName: mv.name, vendorBusiness: mv.businessName || mv.name, vendorPhone: mv.phone || '' });
             }}>
               {ADV_VENDORS.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.businessName})</option>)}
-              {vendors.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.businessName || v.city})</option>)}
+              {vendors.filter(isAdventureVendor).map((v) => <option key={v.id} value={v.id}>{v.name} ({v.businessName || v.city})</option>)}
             </select>
           </Field>
           <div className="grid grid-cols-3 gap-2">
@@ -873,11 +899,11 @@ export default function StoreSettingsSection(props) {
             </div>
             <Field label="Select Authorized Vendor">
               <select className={inCls} value={techForm.vendorId} onChange={(e) => {
-                const v = vendors.find((x) => x.id === e.target.value);
+                const v = vendors.filter((x) => !isAdventureVendor(x)).find((x) => x.id === e.target.value);
                 setTechForm(v ? { vendorId: v.id, name: v.name, phone: v.phone, role: `${v.businessName || v.name} • ${v.specialization || 'Authorized Specialist'}`, rating: v.rating || 4.9 } : { vendorId: '', name: '', phone: '', role: 'Authorized Service Provider', rating: 4.9 });
               }}>
                 <option value="">-- Choose Authorized Vendor --</option>
-                {vendors.filter((v) => v.status === 'active').map((v) => <option key={v.id} value={v.id}>{v.businessName || v.name} ({v.city}) • {v.phone}</option>)}
+                {vendors.filter((v) => v.status === 'active' && !isAdventureVendor(v)).map((v) => <option key={v.id} value={v.id}>{v.businessName || v.name} ({v.city}) • {v.phone}</option>)}
               </select>
             </Field>
             <div className="grid grid-cols-2 gap-2">

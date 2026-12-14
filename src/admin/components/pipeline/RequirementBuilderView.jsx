@@ -18,6 +18,7 @@ import {
   Building2,
   ArrowRight
 } from 'lucide-react';
+import { isAdventureItem } from '../../utils/domainScope.js';
 
 const API_BASE = (typeof window !== 'undefined' && (
   window.location.hostname === 'localhost' || 
@@ -26,7 +27,7 @@ const API_BASE = (typeof window !== 'undefined' && (
   window.location.hostname.startsWith('10.') ||
   window.location.hostname.endsWith('.local')
 ))
-  ? (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:5000')
+  ? (import.meta.env.VITE_API_BASE_URL || '')
   : (import.meta.env.VITE_API_BASE_URL || 'https://app.hindustanprojects.in');
 
 const MATERIAL_CATEGORIES = [
@@ -153,19 +154,62 @@ export default function RequirementBuilderView({
   const fetchLeads = async () => {
     try {
       const token = localStorage.getItem('hipro_auth_token') || '';
-      const res = await fetch(`${API_BASE}/api/v1/leads`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
+      const headers = { 'Authorization': `Bearer ${token}` };
+      const [leadsRes, reqsRes] = await Promise.all([
+        fetch(`${API_BASE}/api/v1/leads?limit=100`, { headers }),
+        fetch(`${API_BASE}/api/v1/requests`, { headers })
+      ]);
+      const [leadsData, reqsData] = await Promise.all([
+        leadsRes.json().catch(() => ({})),
+        reqsRes.json().catch(() => ({}))
+      ]);
+
+      const rawLeads = leadsData.success && Array.isArray(leadsData.leads)
+        ? leadsData.leads.filter((l) => !isAdventureItem(l))
+        : [];
+      const rawRequests = reqsData.success && Array.isArray(reqsData.data)
+        ? reqsData.data.filter((r) => !isAdventureItem(r))
+        : [];
+
+      const leadByOriginalReqId = new Map();
+      rawLeads.forEach((l) => {
+        if (l.originalRequestId) leadByOriginalReqId.set(l.originalRequestId, l);
       });
-      const data = await res.json();
-      if (data.success && Array.isArray(data.leads)) {
-        setAvailableLeads(data.leads);
-        if (!selectedLead && data.leads.length > 0) {
-          const target = data.leads.find(l => ['VERIFIED', 'SITE_VISIT_SCHEDULED', 'NEW', 'SUBMITTED'].includes(l.status)) || data.leads[0];
-          setCurrentLead(target);
-          if (target) fetchExistingRequirements(target.id);
-        }
+
+      const requestOptions = rawRequests.map((r) => {
+        const linked = leadByOriginalReqId.get(r.id);
+        return {
+          id: r.id,
+          requestId: r.id,
+          leadId: linked?.id || null,
+          leadNumber: r.requestNumber,
+          requestNumber: r.requestNumber,
+          customerName: r.user?.name || r.customerName || 'Customer',
+          city: r.city || r.location || 'Bhilwara',
+          addressline: r.addressline || r.location || '',
+          serviceCategory: r.servicecode || 'Inspection Request',
+          servicecode: r.servicecode || 'Inspection Request',
+          subServiceCode: r.subServiceCode || '',
+          status: r.status || 'SUBMITTED',
+          _itemType: 'REQUEST'
+        };
+      });
+
+      const standaloneLeads = rawLeads
+        .filter((l) => !l.originalRequestId || !rawRequests.some((r) => r.id === l.originalRequestId))
+        .map((l) => ({
+          ...l,
+          leadId: l.id,
+          _itemType: 'LEAD'
+        }));
+
+      const combined = [...requestOptions, ...standaloneLeads];
+      setAvailableLeads(combined);
+
+      if (!selectedLead && combined.length > 0) {
+        const target = combined.find(l => ['SUBMITTED', 'AUDIT_SCHEDULED', 'VERIFIED', 'SITE_VISIT_SCHEDULED', 'NEW'].includes(l.status)) || combined[0];
+        setCurrentLead(target);
+        if (target) fetchExistingRequirements(target.leadId || target.id);
       }
     } catch (e) {
       console.error('Fetch leads error:', e);
@@ -274,11 +318,14 @@ export default function RequirementBuilderView({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const lead = currentLead || selectedLead;
-    if (!lead || !lead.id) {
-      setErrorMsg('Please select a project / lead to create requirements for.');
+    const target = currentLead || selectedLead;
+    if (!target || !target.id) {
+      setErrorMsg('Please select an inspection request or project lead to create BOQ for.');
       return;
     }
+
+    const resolvedLeadId = target.leadId || (target._itemType === 'LEAD' || target.leadNumber ? target.id : undefined);
+    const resolvedRequestId = target.requestId || target.originalRequestId || (target._itemType === 'REQUEST' || target.requestNumber ? target.id : undefined);
 
     if (materials.length === 0 && labors.length === 0) {
       setErrorMsg('Please add at least one material or labor requirement.');
@@ -298,7 +345,8 @@ export default function RequirementBuilderView({
           'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
-          leadId: lead.id,
+          ...(resolvedLeadId ? { leadId: resolvedLeadId } : {}),
+          ...(resolvedRequestId ? { requestId: resolvedRequestId } : {}),
           siteNotes,
           inspectionDate,
           estimatedBudget: grandTotal,
@@ -312,7 +360,7 @@ export default function RequirementBuilderView({
       if (data.success) {
         setSuccessMsg('Requisition successfully submitted! Routed to Purchase Person for vendor RFQ creation.');
         setTimeout(() => {
-          if (onRequirementCreated) onRequirementCreated(data.analysis || lead);
+          if (onRequirementCreated) onRequirementCreated(data.analysis || target);
         }, 1200);
       } else {
         setErrorMsg(data.message || 'Failed to submit requirements');
@@ -340,7 +388,7 @@ export default function RequirementBuilderView({
           )}
           <div>
             <div className="flex items-center gap-2">
-              <HardHat className="w-5 h-5 text-emerald-600" />
+              <HardHat className="w-5 h-5 text-blue-600" />
               <h2 className="font-heading font-bold text-lg text-slate-900">
                 Site Materials & Labor List
               </h2>
@@ -353,7 +401,7 @@ export default function RequirementBuilderView({
 
         {(currentLead || selectedLead) && (
           <div className="text-right">
-            <span className="font-mono font-bold text-xs text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+            <span className="font-mono font-bold text-xs text-blue-800 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
               {(currentLead || selectedLead).leadNumber || (currentLead || selectedLead).requestNumber}
             </span>
             <p className="text-[11px] text-slate-600 font-medium mt-0.5">
@@ -364,16 +412,16 @@ export default function RequirementBuilderView({
       </div>
 
       {/* Project / Lead Selection Card */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
+      <div className="bg-white p-3 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-emerald-700" />
+            <Building2 className="w-4 h-4 text-blue-700" />
             <span className="font-heading font-bold text-sm text-slate-800">
               Select Site Inspection Project / Lead
             </span>
           </div>
           {currentLead && (
-            <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 self-start sm:self-auto">
+            <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200 self-start sm:self-auto">
               {currentLead.leadNumber || currentLead.requestNumber || 'LEAD-SEL'}
             </span>
           )}
@@ -382,23 +430,24 @@ export default function RequirementBuilderView({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
           <div className="md:col-span-2">
             <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">
-              Choose Project from Pipeline *
+              Choose Inspection Request or Lead *
             </label>
             <div className="relative">
               <select
                 value={currentLead?.id || ''}
                 onChange={(e) => {
-                  const leadId = e.target.value;
-                  const found = availableLeads.find(l => l.id === leadId);
+                  const selId = e.target.value;
+                  const found = availableLeads.find(l => l.id === selId);
                   setCurrentLead(found || null);
-                  if (leadId) fetchExistingRequirements(leadId);
+                  if (selId) fetchExistingRequirements(found?.leadId || selId);
                 }}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               >
-                <option value="">-- Choose active lead or site inspection --</option>
+                <option value="">-- Choose request or site lead --</option>
                 {availableLeads.map(l => (
                   <option key={l.id} value={l.id}>
-                    {l.leadNumber || l.requestNumber} — {l.customerName || l.user?.name || 'Client'} ({l.serviceCategory || l.servicecode || 'Service'} • {l.city || 'City'}) [{l.status}]
+                    {l._itemType === 'REQUEST' ? '[Request] ' : '[Lead] '}
+                    {l.requestNumber || l.leadNumber} — {l.customerName || l.user?.name || 'Client'} ({l.serviceCategory || l.serviceName || l.servicecode || 'Service'} • {l.city || 'City'}) [{l.status}]
                   </option>
                 ))}
               </select>
@@ -426,15 +475,15 @@ export default function RequirementBuilderView({
       )}
 
       {successMsg && (
-        <div className="p-3 bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-200 text-xs flex items-center gap-2">
+        <div className="p-3 bg-blue-50 text-blue-800 rounded-xl border border-blue-200 text-xs flex items-center gap-2">
           <CheckCircle className="w-4 h-4 shrink-0" />
           <span>{successMsg}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
         {/* Site Inspection Overview */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs space-y-4 text-xs">
+        <div className="bg-white p-3 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs space-y-3.5 text-xs">
           <h3 className="font-heading font-bold text-sm text-slate-900 flex items-center gap-2">
             <FileText className="w-4 h-4 text-slate-500" />
             <span>Site Visit Findings & Overall Estimates</span>
@@ -481,14 +530,14 @@ export default function RequirementBuilderView({
         </div>
 
         {/* Section 1: Materials */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold text-xs">
+        <div className="bg-white p-3 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-lg bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold text-xs shrink-0">
                 <Package className="w-3.5 h-3.5" />
               </span>
-              <div>
-                <h3 className="font-heading font-bold text-sm text-slate-900">
+              <div className="min-w-0">
+                <h3 className="font-heading font-bold text-sm text-slate-900 truncate">
                   1. Materials Needed (सामग्री)
                 </h3>
               </div>
@@ -497,14 +546,112 @@ export default function RequirementBuilderView({
             <button
               type="button"
               onClick={addMaterialRow}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-cyan-700 bg-cyan-50 hover:bg-cyan-100 rounded-lg border border-cyan-200 transition-all"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-cyan-700 bg-cyan-50 hover:bg-cyan-100 rounded-lg border border-cyan-200 transition-all shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>+ Add Material</span>
+              <span>Add Material</span>
             </button>
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+          {/* Mobile Stacked Material Cards */}
+          <div className="md:hidden space-y-2.5">
+            {materials.map((m, idx) => {
+              const lineTotal = (parseFloat(m.quantity) || 0) * (parseFloat(m.estimatedRate) || 0);
+              return (
+                <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                      Material #{idx + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeMaterialRow(idx)}
+                      className="p-1 text-slate-400 hover:text-red-600 rounded"
+                      aria-label="Remove material"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Material Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={m.materialName}
+                      onChange={(e) => updateMaterialRow(idx, 'materialName', e.target.value)}
+                      placeholder="e.g. TMT Steel Bar 12mm"
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Category</label>
+                      <select
+                        value={m.materialCategory}
+                        onChange={(e) => updateMaterialRow(idx, 'materialCategory', e.target.value)}
+                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                      >
+                        {MATERIAL_CATEGORIES.map(cat => (
+                          <option key={cat} value={cat}>{cat}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Specification</label>
+                      <input
+                        type="text"
+                        value={m.specification}
+                        onChange={(e) => updateMaterialRow(idx, 'specification', e.target.value)}
+                        placeholder="e.g. Fe-550D ISI"
+                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Qty</label>
+                      <input
+                        type="number"
+                        step="any"
+                        value={m.quantity}
+                        onChange={(e) => updateMaterialRow(idx, 'quantity', e.target.value)}
+                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-center"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Unit</label>
+                      <select
+                        value={m.unit}
+                        onChange={(e) => updateMaterialRow(idx, 'unit', e.target.value)}
+                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                      >
+                        {UNIT_OPTIONS.map(u => (
+                          <option key={u} value={u}>{u}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Rate (₹)</label>
+                      <input
+                        type="number"
+                        value={m.estimatedRate}
+                        onChange={(e) => updateMaterialRow(idx, 'estimatedRate', e.target.value)}
+                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-right"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/80">
+                    <span className="text-[11px] font-semibold text-slate-500">Line Amount</span>
+                    <span className="font-mono font-bold text-xs text-slate-900">
+                      ₹{lineTotal.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
                 <tr>
@@ -606,14 +753,14 @@ export default function RequirementBuilderView({
         </div>
 
         {/* Section 2: Labor */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xs">
+        <div className="bg-white p-3 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xs shrink-0">
                 <Users className="w-3.5 h-3.5" />
               </span>
-              <div>
-                <h3 className="font-heading font-bold text-sm text-slate-900">
+              <div className="min-w-0">
+                <h3 className="font-heading font-bold text-sm text-slate-900 truncate">
                   2. Labor Needed (कारीगर / मजदूर)
                 </h3>
               </div>
@@ -622,14 +769,101 @@ export default function RequirementBuilderView({
             <button
               type="button"
               onClick={addLaborRow}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg border border-amber-200 transition-all"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg border border-amber-200 transition-all shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>+ Add Labor</span>
+              <span>Add Labor</span>
             </button>
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+          {/* Mobile Stacked Labor Cards */}
+          <div className="md:hidden space-y-2.5">
+            {labors.map((l, idx) => {
+              const lineTotal = (parseInt(l.numberOfWorkers, 10) || 0) * (parseInt(l.durationDays, 10) || 1) * (parseFloat(l.estimatedRate) || 0);
+              return (
+                <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                      Labor #{idx + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeLaborRow(idx)}
+                      className="p-1 text-slate-400 hover:text-red-600 rounded"
+                      aria-label="Remove labor"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Labor Trade *</label>
+                      <select
+                        value={l.laborType}
+                        onChange={(e) => updateLaborRow(idx, 'laborType', e.target.value)}
+                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold"
+                      >
+                        {LABOR_TYPES.map(trade => (
+                          <option key={trade} value={trade}>{trade}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Skill Level</label>
+                      <select
+                        value={l.skillLevel}
+                        onChange={(e) => updateLaborRow(idx, 'skillLevel', e.target.value)}
+                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
+                      >
+                        <option value="Skilled">Skilled</option>
+                        <option value="Semi-Skilled">Semi-Skilled</option>
+                        <option value="Unskilled">Unskilled</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Workers</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={l.numberOfWorkers}
+                        onChange={(e) => updateLaborRow(idx, 'numberOfWorkers', e.target.value)}
+                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-center"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Days</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={l.durationDays}
+                        onChange={(e) => updateLaborRow(idx, 'durationDays', e.target.value)}
+                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-center"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Rate/Day (₹)</label>
+                      <input
+                        type="number"
+                        value={l.estimatedRate}
+                        onChange={(e) => updateLaborRow(idx, 'estimatedRate', e.target.value)}
+                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-right"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/80">
+                    <span className="text-[11px] font-semibold text-slate-500">Estimated Cost</span>
+                    <span className="font-mono font-bold text-xs text-slate-900">
+                      ₹{lineTotal.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
                 <tr>
@@ -720,25 +954,25 @@ export default function RequirementBuilderView({
         </div>
 
         {/* Grand Total & Submit Actions */}
-        <div className="bg-slate-900 text-white p-5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="bg-blue-700 text-white p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            <span className="text-[11px] font-semibold text-blue-100 uppercase tracking-wider">
               Total Project Estimated Budget
             </span>
-            <div className="font-heading font-extrabold text-2xl text-emerald-400 mt-0.5">
+            <div className="font-heading font-extrabold text-2xl text-white mt-0.5">
               ₹{grandTotal.toLocaleString('en-IN')}
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-blue-100">
               {materials.length} material lines + {labors.length} labor trades
             </p>
           </div>
 
-          <div className="flex items-center gap-3 w-full sm:w-auto">
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
             {onBack && (
               <button
                 type="button"
                 onClick={onBack}
-                className="py-2.5 px-4 text-xs font-bold text-slate-300 hover:text-white rounded-xl bg-slate-800 hover:bg-slate-700"
+                className="py-2.5 px-4 text-xs font-bold text-white rounded-xl bg-blue-800 hover:bg-blue-900"
               >
                 Back
               </button>
@@ -747,7 +981,7 @@ export default function RequirementBuilderView({
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 sm:flex-none py-2.5 px-6 rounded-xl bg-primary-600 hover:bg-primary-500 text-white font-bold text-xs shadow-lg shadow-primary-600/30 transition-all flex items-center justify-center gap-2"
+              className="flex-1 sm:flex-none py-2.5 px-5 rounded-xl bg-white text-blue-700 hover:bg-blue-50 font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-2"
             >
               <Send className="w-4 h-4" />
               <span>{submitting ? 'Sending...' : 'Send to Purchase Team →'}</span>

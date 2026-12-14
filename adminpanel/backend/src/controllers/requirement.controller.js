@@ -1,4 +1,5 @@
 const prisma = require('../prisma');
+const { isAdventureItem } = require('../utils/domainScope');
 
 /**
  * Civil Engineer creates Requirement Analysis for a Lead after site visit
@@ -8,6 +9,7 @@ async function createRequirementAnalysis(req, res) {
   try {
     const {
       leadId,
+      requestId,
       siteNotes,
       sitePhotos = [],
       siteVideos = [],
@@ -18,64 +20,181 @@ async function createRequirementAnalysis(req, res) {
       labors = []
     } = req.body;
 
-    if (!leadId) {
-      return res.status(400).json({ success: false, message: 'Lead ID is required' });
+    if (!leadId && !requestId) {
+      return res.status(400).json({ success: false, message: 'Lead ID or Request ID is required' });
     }
 
-    const lead = await prisma.lead.findUnique({ where: { id: leadId } });
+    let lead = leadId
+      ? await prisma.lead.findUnique({
+          where: { id: leadId },
+          include: {
+            service: { select: { id: true, name: true, code: true } },
+            subService: { select: { id: true, titleEn: true, titleHi: true } }
+          }
+        })
+      : null;
+
+    // Allow selecting a ServiceRequest directly (auto-resolve or create linked Lead)
+    const reqLookupId = requestId || (!lead ? leadId : null);
+    let linkedRequest = null;
+    if (!lead && reqLookupId) {
+      linkedRequest = await prisma.serviceRequest.findFirst({
+        where: { OR: [{ id: reqLookupId }, { requestNumber: reqLookupId }] },
+        include: {
+          user: { select: { id: true, name: true, email: true, phoneNumber: true } },
+          service: { select: { id: true, name: true, code: true } },
+          subService: { select: { id: true, titleEn: true, titleHi: true } },
+          vendor: { select: { id: true, category: true } }
+        }
+      });
+
+      if (linkedRequest) {
+        if (isAdventureItem(linkedRequest)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Site Engineers never work in the Adventure category.'
+          });
+        }
+
+        lead = await prisma.lead.findFirst({
+          where: { originalRequestId: linkedRequest.id },
+          include: {
+            service: { select: { id: true, name: true, code: true } },
+            subService: { select: { id: true, titleEn: true, titleHi: true } }
+          }
+        });
+
+        if (!lead) {
+          lead = await prisma.lead.create({
+            data: {
+              leadNumber: `LEAD-${Date.now().toString().slice(-8)}-${Math.floor(100 + Math.random() * 900)}`,
+              source: 'INSPECTION',
+              customerId: linkedRequest.userId || null,
+              customerName: linkedRequest.user?.name || 'Customer',
+              customerPhone: linkedRequest.user?.phoneNumber || '',
+              customerEmail: linkedRequest.user?.email || null,
+              customerAddress: linkedRequest.addressline || linkedRequest.location || null,
+              serviceId: linkedRequest.serviceId || null,
+              subServiceId: linkedRequest.subServiceId || null,
+              serviceName: linkedRequest.servicecode || 'Construction Inspection',
+              subServiceName: linkedRequest.subServiceCode || null,
+              issueDescription: linkedRequest.issueDescription || null,
+              mediaUrl: Array.isArray(linkedRequest.mediaUrl) ? linkedRequest.mediaUrl : [],
+              propertyType: linkedRequest.propertyType || null,
+              propertySize: linkedRequest.propertySize || null,
+              location: linkedRequest.location || linkedRequest.addressline || null,
+              city: linkedRequest.city || 'Bhilwara',
+              latitude: linkedRequest.latitude ?? null,
+              longitude: linkedRequest.longitude ?? null,
+              preferredDate: linkedRequest.preferredDate || null,
+              preferredTime: linkedRequest.preferredTime || null,
+              status: 'SITE_VISITED',
+              originalRequestId: linkedRequest.id,
+              assignedToId: req.user.staffId || req.user.id,
+              assignedAt: new Date(),
+              statusHistory: {
+                create: {
+                  fromStatus: 'NONE',
+                  toStatus: 'SITE_VISITED',
+                  changedBy: req.user.name || 'Civil Engineer',
+                  notes: `Lead auto-linked from request ${linkedRequest.requestNumber} during BOQ creation`
+                }
+              }
+            },
+            include: {
+              service: { select: { id: true, name: true, code: true } },
+              subService: { select: { id: true, titleEn: true, titleHi: true } }
+            }
+          });
+        }
+      }
+    }
+
     if (!lead) {
-      return res.status(404).json({ success: false, message: 'Lead not found' });
+      return res.status(404).json({ success: false, message: 'Lead or inspection request not found' });
+    }
+
+    if (isAdventureItem(lead)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Site Engineers never work in the Adventure category.'
+      });
     }
 
     const engineerId = req.user.staffId || req.user.id;
     const engineerName = req.user.name || 'Civil Engineer';
+    const materialCreateRows = materials.map(m => ({
+      materialName: m.materialName || 'Material Item',
+      materialCategory: m.materialCategory || 'General',
+      specification: m.specification || null,
+      quantity: parseFloat(m.quantity) || 1,
+      unit: m.unit || 'Pieces',
+      estimatedRate: m.estimatedRate ? parseFloat(m.estimatedRate) : null,
+      notes: m.notes || null,
+      status: 'PENDING'
+    }));
+    const laborCreateRows = labors.map(l => ({
+      laborType: l.laborType || 'Mason',
+      laborCategory: l.laborCategory || 'Civil',
+      numberOfWorkers: parseInt(l.numberOfWorkers, 10) || 1,
+      durationDays: l.durationDays ? parseInt(l.durationDays, 10) : null,
+      skillLevel: l.skillLevel || 'Skilled',
+      description: l.description || null,
+      estimatedRate: l.estimatedRate ? parseFloat(l.estimatedRate) : null,
+      status: 'PENDING'
+    }));
 
-    // Create Requirement Analysis with nested materials and labors
-    const analysis = await prisma.requirementAnalysis.create({
-      data: {
-        leadId,
-        engineerId,
-        siteNotes: siteNotes || null,
-        sitePhotos: Array.isArray(sitePhotos) ? sitePhotos : [],
-        siteVideos: Array.isArray(siteVideos) ? siteVideos : [],
-        inspectionDate: inspectionDate ? new Date(inspectionDate) : new Date(),
-        estimatedBudget: estimatedBudget ? parseFloat(estimatedBudget) : null,
-        estimatedDuration: estimatedDuration || null,
-        materialRequirements: {
-          create: materials.map(m => ({
-            materialName: m.materialName || 'Material Item',
-            materialCategory: m.materialCategory || 'General',
-            specification: m.specification || null,
-            quantity: parseFloat(m.quantity) || 1,
-            unit: m.unit || 'Pieces',
-            estimatedRate: m.estimatedRate ? parseFloat(m.estimatedRate) : null,
-            notes: m.notes || null,
-            status: 'PENDING'
-          }))
-        },
-        laborRequirements: {
-          create: labors.map(l => ({
-            laborType: l.laborType || 'Mason',
-            laborCategory: l.laborCategory || 'Civil',
-            numberOfWorkers: parseInt(l.numberOfWorkers, 10) || 1,
-            durationDays: l.durationDays ? parseInt(l.durationDays, 10) : null,
-            skillLevel: l.skillLevel || 'Skilled',
-            description: l.description || null,
-            estimatedRate: l.estimatedRate ? parseFloat(l.estimatedRate) : null,
-            status: 'PENDING'
-          }))
-        }
-      },
-      include: {
-        engineer: { select: { id: true, name: true, phone: true } },
-        materialRequirements: true,
-        laborRequirements: true
-      }
+    const existingAnalysis = await prisma.requirementAnalysis.findUnique({
+      where: { leadId: lead.id }
     });
+
+    const analysis = existingAnalysis
+      ? await prisma.$transaction(async (tx) => {
+          await tx.materialRequirement.deleteMany({ where: { requirementAnalysisId: existingAnalysis.id } });
+          await tx.laborRequirement.deleteMany({ where: { requirementAnalysisId: existingAnalysis.id } });
+          return tx.requirementAnalysis.update({
+            where: { id: existingAnalysis.id },
+            data: {
+              engineerId,
+              siteNotes: siteNotes || null,
+              sitePhotos: Array.isArray(sitePhotos) ? sitePhotos : existingAnalysis.sitePhotos,
+              siteVideos: Array.isArray(siteVideos) ? siteVideos : existingAnalysis.siteVideos,
+              inspectionDate: inspectionDate ? new Date(inspectionDate) : new Date(),
+              estimatedBudget: estimatedBudget ? parseFloat(estimatedBudget) : null,
+              estimatedDuration: estimatedDuration || null,
+              materialRequirements: { create: materialCreateRows },
+              laborRequirements: { create: laborCreateRows }
+            },
+            include: {
+              engineer: { select: { id: true, name: true, phone: true } },
+              materialRequirements: true,
+              laborRequirements: true
+            }
+          });
+        })
+      : await prisma.requirementAnalysis.create({
+          data: {
+            leadId: lead.id,
+            engineerId,
+            siteNotes: siteNotes || null,
+            sitePhotos: Array.isArray(sitePhotos) ? sitePhotos : [],
+            siteVideos: Array.isArray(siteVideos) ? siteVideos : [],
+            inspectionDate: inspectionDate ? new Date(inspectionDate) : new Date(),
+            estimatedBudget: estimatedBudget ? parseFloat(estimatedBudget) : null,
+            estimatedDuration: estimatedDuration || null,
+            materialRequirements: { create: materialCreateRows },
+            laborRequirements: { create: laborCreateRows }
+          },
+          include: {
+            engineer: { select: { id: true, name: true, phone: true } },
+            materialRequirements: true,
+            laborRequirements: true
+          }
+        });
 
     // Advance Lead status to REQUIREMENTS_CREATED
     await prisma.lead.update({
-      where: { id: leadId },
+      where: { id: lead.id },
       data: {
         status: 'REQUIREMENTS_CREATED',
         statusHistory: {
@@ -89,12 +208,24 @@ async function createRequirementAnalysis(req, res) {
       }
     });
 
+    // Sync linked ServiceRequest status if still awaiting estimation
+    const targetRequestId = linkedRequest?.id || lead.originalRequestId;
+    if (targetRequestId) {
+      await prisma.serviceRequest.updateMany({
+        where: {
+          id: targetRequestId,
+          status: { in: ['SUBMITTED', 'AUDIT_SCHEDULED', 'SITE_AUDIT'] }
+        },
+        data: { status: 'ESTIMATING' }
+      }).catch(() => {});
+    }
+
     // Notify Purchase Person & Super Admin in real-time
     try {
       const io = req.app.get('io');
       if (io) {
         io.emit('requirements_created', {
-          leadId,
+          leadId: lead.id,
           leadNumber: lead.leadNumber,
           engineerName,
           materialCount: materials.length,
@@ -125,8 +256,9 @@ async function getRequirementsByLead(req, res) {
   try {
     const { leadId } = req.params;
 
-    const analysis = await prisma.requirementAnalysis.findUnique({
-      where: { leadId },
+    let resolvedLeadId = leadId;
+    let analysis = await prisma.requirementAnalysis.findUnique({
+      where: { leadId: resolvedLeadId },
       include: {
         engineer: { select: { id: true, name: true, phone: true, email: true } },
         materialRequirements: {
@@ -151,6 +283,38 @@ async function getRequirementsByLead(req, res) {
         }
       }
     });
+
+    if (!analysis) {
+      const linkedLead = await prisma.lead.findFirst({ where: { originalRequestId: leadId } });
+      if (linkedLead) {
+        analysis = await prisma.requirementAnalysis.findUnique({
+          where: { leadId: linkedLead.id },
+          include: {
+            engineer: { select: { id: true, name: true, phone: true, email: true } },
+            materialRequirements: {
+              include: {
+                assignedVendor: { select: { id: true, name: true, businessName: true, phone: true } },
+                rfqs: {
+                  include: {
+                    vendor: { select: { id: true, name: true, businessName: true, rating: true, phone: true } }
+                  }
+                }
+              }
+            },
+            laborRequirements: {
+              include: {
+                assignedVendor: { select: { id: true, name: true, businessName: true, phone: true } },
+                rfqs: {
+                  include: {
+                    vendor: { select: { id: true, name: true, businessName: true, rating: true, phone: true } }
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
+    }
 
     if (!analysis) {
       return res.status(404).json({

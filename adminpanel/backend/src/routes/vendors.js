@@ -11,6 +11,7 @@ const {
   deleteVendor,
   toggleVendorStatus,
   toggleVendorKYC,
+  updateVendorDocuments,
   getVendorQuotes,
   createVendorQuote,
   updateVendorQuote,
@@ -82,6 +83,7 @@ router.get('/my-jobs', authenticate, requireVendor, preventVendorIDOR, getMyVend
 // Admin status & KYC toggles (must match specific subpaths before generic /:id)
 router.patch('/:id/status', authenticate, requireAdmin, toggleVendorStatus);
 router.patch('/:id/verify-kyc', authenticate, requireAdmin, toggleVendorKYC);
+router.patch('/:id/documents', authenticate, updateVendorDocuments);
 
 // ==========================================
 // 2. ROOT & PARAMETERIZED VENDOR ROUTES

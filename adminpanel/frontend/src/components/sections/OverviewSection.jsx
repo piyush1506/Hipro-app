@@ -33,6 +33,7 @@ const findLinkedQuote = (r, quotes) => r.quotations?.[0] || quotes.find((q) => q
 const isReqReady = (r, q) => (r.status || '').toUpperCase() === 'ACCEPTED' || (q && (q.status || '').toUpperCase() === 'ACCEPTED');
 const isReqNeedsQuote = (r, q) => ['SUBMITTED', 'ESTIMATING'].includes((r.status || '').toUpperCase()) && (!q || !['QUOTED', 'ACCEPTED'].includes((q.status || '').toUpperCase()));
 const isReqAudit = (r) => ['AUDIT_SCHEDULED', 'SITE_AUDIT'].includes((r.status || '').toUpperCase()) || !!r.requiresSiteAudit;
+const isAdventureVendor = (v) => String(v?.category || '').trim().toLowerCase().includes('adventure');
 
 const categorizeService = (serviceCode) => {
   const c = (serviceCode || 'General Repair').trim().toLowerCase();
@@ -178,10 +179,14 @@ function RequestsTable({
         const isAssigning = assigningReqId === req.id;
 
         return (
-          <tr key={req.id} className={accepted ? 'bg-emerald-50/40 hover:bg-emerald-50' : 'hover:bg-slate-50'}>
+          <tr
+            key={req.id}
+            onClick={() => onOpenRequestDetail && onOpenRequestDetail(req)}
+            className={`${accepted ? 'bg-emerald-50/40 hover:bg-emerald-50' : 'hover:bg-slate-50'} cursor-pointer transition-colors`}
+          >
             <td className="py-3 px-3 align-top">
               <div className="flex items-center gap-1.5">
-                <button type="button" onClick={() => onOpenRequestDetail && onOpenRequestDetail(req)} className="font-mono font-bold text-blue-600 hover:underline">{req.requestNumber}</button>
+                <button type="button" onClick={(e) => { e.stopPropagation(); onOpenRequestDetail && onOpenRequestDetail(req); }} className="font-mono font-bold text-blue-600 hover:underline">{req.requestNumber}</button>
                 {['URGENT', 'HIGH', 'CRITICAL'].includes((req.urgency || '').toUpperCase()) && <span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-red-50 text-red-700 border border-red-200">{req.urgency}</span>}
               </div>
               <div className="font-semibold text-slate-900 mt-0.5">{req.user?.name || 'Customer'}</div>
@@ -197,7 +202,7 @@ function RequestsTable({
               {req.subServiceCode && <div className="text-blue-700">{req.subServiceCode}</div>}
               <div className="text-slate-500 truncate">{req.issueDescription || 'Repair inspection requested.'}</div>
               {media.length > 0 && (
-                <button type="button" onClick={() => onOpenPhotoModal({ photos: media, index: 0, title: `Damage Photos - ${req.requestNumber}` })} className="mt-1 inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold">
+                <button type="button" onClick={(e) => { e.stopPropagation(); onOpenPhotoModal({ photos: media, index: 0, title: `Damage Photos - ${req.requestNumber}` }); }} className="mt-1 inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold">
                   <Camera className="w-3.5 h-3.5" /> Inspect {media.length} Photos
                 </button>
               )}
@@ -206,7 +211,7 @@ function RequestsTable({
               <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(accepted ? 'ACCEPTED' : req.status)}`}>{accepted ? 'READY' : req.status}</span>
               {q && <div className="mt-1 font-mono font-bold text-slate-800">{q.quoteNumber ? `${q.quoteNumber} • ` : ''}{formatInr(q.grandtotal || q.amount)}</div>}
             </td>
-            <td className="py-3 px-3 align-top relative">
+            <td className="py-3 px-3 align-top relative" onClick={(e) => e.stopPropagation()}>
               {assignedName ? (
                 <div className="space-y-1">
                   <div className="font-semibold text-emerald-800 flex items-center gap-1"><HardHat className="w-3.5 h-3.5 text-emerald-600" /> {assignedName}</div>
@@ -234,7 +239,7 @@ function RequestsTable({
                 </div>
               )}
             </td>
-            <td className="py-3 px-3 align-top text-right space-y-1.5">
+            <td className="py-3 px-3 align-top text-right space-y-1.5" onClick={(e) => e.stopPropagation()}>
               {!q || needsQuote
                 ? <button type="button" onClick={() => onCreateQuote(req)} className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold whitespace-nowrap">Create Quote</button>
                 : <button type="button" onClick={() => onOpenQuoteModal(q)} className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold whitespace-nowrap">View Quote</button>}
@@ -259,12 +264,12 @@ function BookingsTable({ bookings, activeVendors, onOpenAssignModal, onQuickAssi
       emptyText="No direct maintenance bookings match the current filter."
     >
       {bookings.map((b) => (
-        <tr key={b.id} className="hover:bg-slate-50">
+        <tr key={b.id} onClick={() => onOpenDrawer(b)} className="hover:bg-slate-50 cursor-pointer transition-colors">
           <td className="py-3 px-3 font-mono font-bold text-slate-900">{b.bookingNumber}</td>
           <td className="py-3 px-3 text-slate-700 font-medium">{b.city || 'Bhilwara'}</td>
-          <td className="py-3 px-3"><div className="font-semibold text-slate-900">{b.customerName}</div><a href={`tel:${b.customerPhone}`} className="text-blue-600 font-mono hover:underline">{b.customerPhone}</a></td>
+          <td className="py-3 px-3"><div className="font-semibold text-slate-900">{b.customerName}</div><a href={`tel:${b.customerPhone}`} onClick={(e) => e.stopPropagation()} className="text-blue-600 font-mono hover:underline">{b.customerPhone}</a></td>
           <td className="py-3 px-3"><div className="font-semibold text-slate-800">{b.serviceName}</div><div className="text-slate-500">{b.subServiceName} • {b.scheduledDate} ({b.scheduledSlot})</div></td>
-          <td className="py-3 px-3">
+          <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
             {b.technicianName ? (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold"><HardHat className="w-3.5 h-3.5" /> {b.technicianName}</span>
             ) : (
@@ -276,7 +281,7 @@ function BookingsTable({ bookings, activeVendors, onOpenAssignModal, onQuickAssi
             )}
           </td>
           <td className="py-3 px-3 font-mono"><div className="font-bold text-slate-900">{formatInr(b.totalAmount || b.onlinePaidAmount || 199)}</div><span className="text-emerald-700 font-semibold">{b.paymentStatus || 'PAID'}</span></td>
-          <td className="py-3 px-3 text-right space-x-1.5 whitespace-nowrap">
+          <td className="py-3 px-3 text-right space-x-1.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
             <button type="button" onClick={() => onOpenChat({ name: b.customerName, phoneNumber: b.customerPhone }, b.customerPhone)} className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 align-middle" title="Chat with customer"><MessageCircle className="w-3.5 h-3.5" /></button>
             <button type="button" onClick={() => onOpenDrawer(b)} className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Details</button>
           </td>
@@ -322,13 +327,13 @@ function QuotationsPanel({ quotes, metrics, totalQuotesCount, requestCount, onOp
       <div className="border border-slate-200 rounded-lg overflow-hidden">
         <SimpleTable columns={[{ label: 'Quote #' }, { label: 'Customer' }, { label: 'Contact' }, { label: 'Status' }, { label: 'Grand Total', right: true }, { label: 'Action', right: true }]} isEmpty={quotes.length === 0} emptyText="No quotations match the current filter.">
           {quotes.slice(0, 10).map((q) => (
-            <tr key={q.id} className="hover:bg-slate-50">
+            <tr key={q.id} onClick={() => onOpenQuote(q)} className="hover:bg-slate-50 cursor-pointer transition-colors">
               <td className="py-2.5 px-3 font-mono font-bold text-blue-600">{q.quoteNumber}</td>
               <td className="py-2.5 px-3 font-semibold text-slate-800">{q.customerName || 'Customer'}</td>
               <td className="py-2.5 px-3 font-mono text-slate-600">{q.customerPhone || '—'}</td>
               <td className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(q.status || 'QUOTED')}`}>{q.status || 'QUOTED'}</span></td>
               <td className="py-2.5 px-3 font-mono font-bold text-slate-900 text-right">{formatInr(q.grandtotal || q.amount)}</td>
-              <td className="py-2.5 px-3 text-right"><button type="button" onClick={() => onOpenQuote(q)} className="text-blue-600 hover:underline font-semibold">Preview</button></td>
+              <td className="py-2.5 px-3 text-right"><button type="button" onClick={(e) => { e.stopPropagation(); onOpenQuote(q); }} className="text-blue-600 hover:underline font-semibold">Preview</button></td>
             </tr>
           ))}
         </SimpleTable>
@@ -341,8 +346,8 @@ function VendorsTable({ vendors, cityFilter, onManageVendors, onOpenVendorDetail
   return (
     <div className="space-y-3">
       <div className="px-4 pt-4 flex items-center justify-between">
-        <div><h4 className="text-sm font-bold text-slate-900">Vendor Network ({cityFilter === 'ALL' ? 'All Cities' : cityFilter})</h4><p className="text-xs text-slate-500">Connected contractors and local service partners.</p></div>
-        <button type="button" onClick={onManageVendors} className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold">Manage Vendors & Quoting</button>
+        <h4 className="text-sm font-bold text-slate-900">Vendors ({cityFilter === 'ALL' ? 'All Cities' : cityFilter})</h4>
+        <button type="button" onClick={onManageVendors} className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold">Manage Vendors</button>
       </div>
       <SimpleTable columns={[{ label: 'Vendor & Business' }, { label: 'City' }, { label: 'Category & Specialization' }, { label: 'Rating & Min Charge' }, { label: 'Status' }, { label: 'Actions', right: true }]} isEmpty={vendors.length === 0} emptyText="No connected vendors found for the selected filter.">
         {vendors.map((v) => (
@@ -378,7 +383,7 @@ export default function OverviewSection(props) {
   }, [requests, quotations, vendors, directBookings, customerLeads, operationalCities]);
 
   const [cityFilter, setCityFilter] = useState('ALL');
-  const [activeSection, setActiveSection] = useState('requests');
+  const [activeSection, setActiveSection] = useState('bookings');
   const [requestFilter, setRequestFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [isSyncing, setIsSyncing] = useState(false);
@@ -443,12 +448,13 @@ export default function OverviewSection(props) {
   });
 
   const metrics = computeMetrics({ cityRequests, cityBookings, cityVendors, cityLeads, cityQuotes, allQuotes: data.quotations });
-  const allActiveVendors = data.vendors.filter((v) => v.status === 'active');
+  const allActiveVendors = data.vendors.filter((v) => v.status === 'active' && !isAdventureVendor(v));
 
   const searchLower = searchQuery.toLowerCase().trim();
   const matchesSearch = (vals) => !searchLower || vals.some((v) => (v || '').toLowerCase().includes(searchLower));
   const displayRequests = cityRequests.filter((req) => {
     const q = findLinkedQuote(req, data.quotations);
+    if (requestFilter === 'PAID_BOOKINGS' && !isPaidReq(req)) return false;
     if (requestFilter === 'READY' && !isReqReady(req, q)) return false;
     if (requestFilter === 'NEEDS_QUOTE' && !isReqNeedsQuote(req, q)) return false;
     if (requestFilter === 'AUDIT' && !isReqAudit(req)) return false;
@@ -573,36 +579,32 @@ export default function OverviewSection(props) {
   const handleCreateQuote = (req) => { if (onStartQuote) onStartQuote(req); else navigate('builder'); };
 
   const kpiCards = [
-    { id: 'received', section: 'bookings', label: 'Received Payments', value: formatInr(metrics.totalReceivedPayment), sub: `Instant: ${formatInr(metrics.instantBookingsReceived)} • BOQ: ${formatInr(metrics.inspectionReceived)}`, icon: CreditCard, accent: 'text-emerald-700', ring: 'border-slate-200 hover:border-emerald-400' },
-    { id: 'requests', section: 'requests', resetReqFilter: true, label: 'Inspection Requests', value: cityRequests.length, sub: `${metrics.paidBookingRequests.length} Paid • ${metrics.customerLeadRequests.length} Leads • ${metrics.needsQuoteRequests.length} Need BOQ`, icon: ClipboardList, accent: 'text-blue-600', ring: activeSection === 'requests' ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200 hover:border-slate-300' },
-    { id: 'bookings', section: 'bookings', label: 'Instant Bookings', value: cityBookings.length, sub: `${metrics.confirmedBookings.length} Confirmed • ${metrics.assignedBookings.length} Assigned • ${metrics.completedBookings.length} Done (${formatInr(metrics.directBookingsRev)})`, icon: Zap, accent: 'text-amber-700', ring: activeSection === 'bookings' ? 'border-amber-500 ring-1 ring-amber-500' : 'border-slate-200 hover:border-slate-300' },
-    { id: 'quotations', section: 'quotations', label: 'Quotations & Won', value: `${cityQuotes.length} (${metrics.conversionRatePct}%)`, sub: `${metrics.acceptedQuotes.length} Won • Gross ${formatInr(metrics.totalAcceptedRev)}`, icon: FileCheck2, accent: 'text-emerald-700', ring: activeSection === 'quotations' ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-slate-200 hover:border-slate-300' },
-    { id: 'vendors', section: 'vendors', label: 'Connected Vendors', value: cityVendors.length, sub: `${metrics.activeVendors.length} Active • Avg Rating ${metrics.avgVendorRating} / 5.0`, icon: Users, accent: 'text-blue-600', ring: activeSection === 'vendors' ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200 hover:border-slate-300' }
+    { id: 'received', section: 'bookings', label: 'Payments', value: formatInr(metrics.totalReceivedPayment), sub: 'Total collected', icon: CreditCard, accent: 'text-emerald-700', ring: 'border-slate-200 hover:border-emerald-400' },
+    { id: 'requests', section: 'requests', resetReqFilter: true, label: 'Requests', value: cityRequests.length, sub: `${metrics.needsQuoteRequests.length} need quote`, icon: ClipboardList, accent: 'text-blue-600', ring: activeSection === 'requests' ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200 hover:border-slate-300' },
+    { id: 'bookings', section: 'bookings', label: 'Bookings', value: cityBookings.length, sub: `${metrics.confirmedBookings.length > 0 ? `${metrics.confirmedBookings.length} pending` : `${metrics.completedBookings.length} completed`}`, icon: Zap, accent: 'text-amber-700', ring: activeSection === 'bookings' ? 'border-amber-500 ring-1 ring-amber-500' : 'border-slate-200 hover:border-slate-300' },
+    { id: 'quotations', section: 'quotations', label: 'Quotations', value: cityQuotes.length, sub: `${metrics.acceptedQuotes.length} accepted`, icon: FileCheck2, accent: 'text-emerald-700', ring: activeSection === 'quotations' ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-slate-200 hover:border-slate-300' },
+    { id: 'vendors', section: 'vendors', label: 'Vendors', value: cityVendors.length, sub: `${metrics.activeVendors.length} active`, icon: Users, accent: 'text-blue-600', ring: activeSection === 'vendors' ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200 hover:border-slate-300' }
   ];
 
   const workbenchTabs = [
-    { id: 'requests', label: 'Inspection Requests', count: displayRequests.length },
-    { id: 'bookings', label: 'Instant Bookings', count: displayBookings.length },
-    { id: 'quotations', label: 'Quotations & BOQ', count: displayQuotes.length },
-    { id: 'vendors', label: 'Connected Vendors', count: displayVendors.length }
+    { id: 'bookings', label: 'Bookings', count: displayBookings.length },
+    { id: 'requests', label: 'Requests', count: displayRequests.length },
+    { id: 'quotations', label: 'Quotations', count: displayQuotes.length },
+    { id: 'vendors', label: 'Vendors', count: displayVendors.length }
   ];
 
   return (
     <div className="space-y-5">
       <div className="bg-white rounded-xl p-4 border border-slate-200 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Hipro Operations Live</span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200"><MapPin className="w-3.5 h-3.5 text-slate-500" /> {activeCities.length} Hubs</span>
-            </div>
-            <h2 className="text-xl font-bold text-slate-900">Hindustan Projects • Operations Overview</h2>
-            <p className="text-xs text-slate-500">Civil construction, waterproofing, structural repairs, BOQ quotations, and field dispatch.</p>
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-bold text-slate-900">Operations Overview</h2>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200"><MapPin className="w-3.5 h-3.5 text-slate-500" /> {activeCities.length} Hubs</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button type="button" onClick={() => navigate('builder')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"><PlusCircle className="w-4 h-4" /> Issue BOQ Quote</button>
-            <button type="button" onClick={() => navigate('chat')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200"><MessageCircle className="w-4 h-4" /> Chat Desk ({chatThreads.length})</button>
-            <button type="button" onClick={() => handleRefreshData(true)} disabled={isSyncing} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 disabled:opacity-50"><RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} /> Sync</button>
+            <button type="button" onClick={() => navigate('builder')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"><PlusCircle className="w-4 h-4" /> New Quote</button>
+            <button type="button" onClick={() => navigate('chat')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200"><MessageCircle className="w-4 h-4" /> Chat ({chatThreads.length})</button>
+            <button type="button" onClick={() => handleRefreshData(true)} disabled={isSyncing} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 disabled:opacity-50"><RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} /> Refresh</button>
           </div>
         </div>
         <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -636,7 +638,20 @@ export default function OverviewSection(props) {
         })}
       </div>
 
-      <CustomerLeadsPanel leads={cityLeads} cityFilter={cityFilter} activeCartCount={metrics.activeCartLeads.length} totalCartValue={metrics.totalCartValue} onNavigateLeads={() => navigate('customer-activity')} onWhatsApp={openWhatsAppForLead} onCall={callCustomer} onOpenChat={handleOpenChat} />
+      <div className="bg-white rounded-xl border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2 text-slate-600">
+          <span className="font-semibold text-slate-800">Customer Activity:</span>
+          <span>{cityLeads.length} browsing</span>
+          {metrics.activeCartLeads.length > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+              {metrics.activeCartLeads.length} active cart(s) • {formatInr(metrics.totalCartValue)}
+            </span>
+          )}
+        </div>
+        <button type="button" onClick={() => navigate('customer-activity')} className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:text-blue-800">
+          View Activity <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="p-4 border-b border-slate-200 bg-slate-50 space-y-3">
@@ -658,6 +673,7 @@ export default function OverviewSection(props) {
             <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-slate-200">
               {[
                 { id: 'ALL', label: 'All Requests', count: cityRequests.length },
+                { id: 'PAID_BOOKINGS', label: 'Paid Bookings', count: metrics.paidBookingRequests.length },
                 { id: 'READY', label: 'Ready For Execution', count: metrics.readyRequests.length },
                 { id: 'NEEDS_QUOTE', label: 'Needs BOQ', count: metrics.needsQuoteRequests.length },
                 { id: 'AUDIT', label: 'Site Audit', count: metrics.auditRequests.length }
@@ -684,7 +700,7 @@ export default function OverviewSection(props) {
       </div>
 
       {cityModalOpen && (
-        <ModalShell title="Add New Hipro Service Hub" subtitle="Enable operations in a new city" maxWidth="max-w-md" onClose={() => setCityModalOpen(false)}>
+        <ModalShell title="Add City Hub" maxWidth="max-w-md" onClose={() => setCityModalOpen(false)}>
           <form onSubmit={handleSaveCity} className="space-y-3">
             {[
               { key: 'name', label: 'City Name *', req: true, placeholder: 'e.g. Jodhpur, Kota, Ajmer' },

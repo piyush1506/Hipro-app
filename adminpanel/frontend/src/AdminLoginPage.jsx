@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Briefcase, Lock, Mail, ArrowRight, Eye, EyeOff,
+  Briefcase, Lock, Phone, ArrowRight, Eye, EyeOff,
   ShieldCheck, AlertCircle, CheckCircle2, ChevronDown, Store, UserPlus
 } from 'lucide-react';
 import {
@@ -16,6 +16,7 @@ const API_BASE = (typeof window !== 'undefined' && (
   window.location.hostname === '127.0.0.1' ||
   window.location.hostname.startsWith('192.168.') ||
   window.location.hostname.startsWith('10.') ||
+  window.location.hostname.startsWith('172.') ||
   window.location.hostname.endsWith('.local')
 ))
   ? (import.meta.env.VITE_API_BASE_URL || '')
@@ -39,7 +40,7 @@ export default function AdminLoginPage({ onLoginSuccess }) {
     const password = adminPassword.trim();
 
     if (!email) {
-      setError('Please provide your registered operator email or phone.');
+      setError('Please enter your registered mobile number.');
       return;
     }
     if (!password) {
@@ -54,7 +55,7 @@ export default function AdminLoginPage({ onLoginSuccess }) {
         const res = await fetch(`${API_BASE}/api/v1/auth/staff/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ phone: email, email, password }),
         });
         const data = await res.json().catch(() => ({}));
 
@@ -292,27 +293,28 @@ export default function AdminLoginPage({ onLoginSuccess }) {
               {/* Field 2: Registered Mobile Number or Email * */}
               <div>
                 <label className="block text-[12px] font-semibold text-[#1F2937] mb-1.5">
-                  Registered Mobile Number or Email *
+                  Registered Mobile Number *
                 </label>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                    <Mail className="w-4 h-4" strokeWidth={1.8} />
+                    <Phone className="w-4 h-4" strokeWidth={1.8} />
                   </div>
                   <input
                     type="text"
+                    inputMode="text"
                     required
                     value={adminEmail}
                     onChange={(e) => setAdminEmail(e.target.value)}
-                    placeholder="Enter mobile number or email"
+                    placeholder="Enter 10-digit mobile number or email"
                     className="w-full h-11 pl-10 pr-4 bg-white border border-[#E2E8F0] rounded-xl text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
                   />
                 </div>
               </div>
 
-              {/* Field 3: Security PIN / Passcode */}
+              {/* Field 3: Password / Security PIN */}
               <div>
                 <label className="block text-[12px] font-semibold text-[#1F2937] mb-1.5">
-                  Security PIN / Passcode
+                  Password / Security PIN *
                 </label>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
@@ -320,9 +322,10 @@ export default function AdminLoginPage({ onLoginSuccess }) {
                   </div>
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    required
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
-                    placeholder="Enter 4–6 digits"
+                    placeholder="Enter your password or PIN"
                     className="w-full h-11 pl-10 pr-10 bg-white border border-[#E2E8F0] rounded-xl text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
                   />
                   <button

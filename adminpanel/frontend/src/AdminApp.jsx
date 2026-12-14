@@ -4,7 +4,7 @@ import {
   LayoutDashboard, ClipboardList, Receipt, HardHat, Users, MessageCircle,
   Store, Wrench, Sparkles, Tag, Compass, Zap, Activity, ShieldCheck,
   GitPullRequest, Package, FolderKanban, Menu, X, RefreshCw, PlusCircle,
-  LogOut, ArrowRight, CheckCircle2, AlertCircle, Info
+  LogOut, ArrowRight, CheckCircle2, AlertCircle, Info, Building2, Ticket
 } from 'lucide-react';
 import LeadsPipelineView from './components/pipeline/LeadsPipelineView.jsx';
 import ProcurementRFQView from './components/pipeline/ProcurementRFQView.jsx';
@@ -12,6 +12,10 @@ import ProjectsExecutionView from './components/pipeline/ProjectsExecutionView.j
 import StaffRoleManagerView from './components/pipeline/StaffRoleManagerView.jsx';
 import OverviewSection from './components/sections/OverviewSection.jsx';
 import RequestsSection from './components/sections/RequestsSection.jsx';
+import SiteEngineerPanel from './components/engineer/SiteEngineerPanel.jsx';
+import TelecallerPanel from './components/telecaller/TelecallerPanel.jsx';
+import PurchaserPanel from './components/purchaser/PurchaserPanel.jsx';
+import { isAdventureVendor, isAdventureItem } from './utils/domainScope.js';
 import QuotationsSection from './components/sections/QuotationsSection.jsx';
 import VendorsSection from './components/sections/VendorsSection.jsx';
 import ChatSection from './components/sections/ChatSection.jsx';
@@ -46,41 +50,40 @@ const ROLE_SUBTITLES = {
 
 const TAB_TITLES = {
   overview: 'Overview',
-  leads: 'Leads Pipeline',
-  requests: 'Inspection Requests',
-  quotations: 'Quotations Desk',
-  builder: 'Requirement & Quote Builder',
-  procurement: 'Procurement & RFQ',
+  leads: 'Customer Leads',
+  procurement: 'Procurement & RFQs',
   projects: 'Projects Execution',
-  vendors: 'Vendor Network',
+  requests: 'Inspection Requests',
+  quotations: 'Quotations',
+  builder: 'Quote Builder',
+  vendors: 'Vendors & KYC',
   chat: 'Live Chat',
-  'direct-bookings': 'Direct Bookings',
-  'customer-activity': 'Customer Activity',
-  users: 'Customer Directory',
+  'direct-bookings': 'Instant Bookings',
+  'customer-activity': 'Carts & Activity',
+  users: 'Customers',
   'store-settings': 'Store Settings',
-  services: 'Services & Sub-Services',
-  slides: 'Slides & Banners',
-  offers: 'Offers & Coupons',
-  adventure: 'Adventure Catalog',
+  services: 'Services',
+  slides: 'Slides',
+  offers: 'Offers',
+  adventure: 'Activities',
+  'adventure-bookings': 'Adventure Bookings',
   'staff-roles': 'Staff & Roles'
 };
 
 const INITIAL_TAB_PRIORITY = [
   'overview',
-  'leads',
+  'direct-bookings',
   'requests',
   'quotations',
   'builder',
-  'procurement',
-  'projects',
   'vendors',
   'chat',
-  'direct-bookings',
-  'customer-activity',
   'users',
+  'customer-activity',
   'services',
   'slides',
   'offers',
+  'adventure-bookings',
   'adventure',
   'staff-roles'
 ];
@@ -163,7 +166,8 @@ function hasRoleAccess(roleValue, permissionsValue, tabKey) {
       allowed = hasPerm('services.view') || hasPerm('services.edit');
       break;
     case 'adventure':
-      allowed = hasPerm('adventure.view');
+    case 'adventure-bookings':
+      allowed = role !== 'CIVIL_ENGINEER' && hasPerm('adventure.view');
       break;
     case 'slides':
       allowed = hasPerm('slides.view');
@@ -208,6 +212,7 @@ const STORE_TABS = new Set([
   'slides',
   'offers',
   'adventure',
+  'adventure-bookings',
   'direct-bookings',
   'customer-activity',
   'users'
@@ -243,6 +248,9 @@ export default function AdminApp({
   const [stats, setStats] = useState(null);
   const [requests, setRequests] = useState([]);
   const [quotations, setQuotations] = useState([]);
+  const [adminWorkspace, setAdminWorkspace] = useState('construction'); // 'construction' | 'adventure'
+  const [vendorDomainFilter, setVendorDomainFilter] = useState('Services');
+  const [vendorDomainNonce, setVendorDomainNonce] = useState(0);
   const [vendors, setVendors] = useState([]);
   const [vendorQuotesHistory, setVendorQuotesHistory] = useState([]);
   const [services, setServices] = useState([]);
@@ -384,7 +392,7 @@ export default function AdminApp({
 
   const fetchVendors = async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/vendors`);
+      const res = await fetch(`${API_BASE}/api/v1/vendors`, { headers: getAuthHeaders() });
       const data = await res.json();
       if (data.success && Array.isArray(data.vendors)) setVendors(data.vendors);
       const qRes = await fetch(`${API_BASE}/api/v1/vendors/quotes`, { headers: getAuthHeaders() });
@@ -540,7 +548,7 @@ export default function AdminApp({
         fetchChatThreads(),
         fetchDirectBookings(),
         fetchCustomerActivity(),
-        fetchEntData(),
+        ['CIVIL_ENGINEER', 'TELECALLER', 'PURCHASE_PERSON'].includes(currentUserRole) ? Promise.resolve() : fetchEntData(),
         fetchOperationalCities(),
         fetchPartners()
       ]);
@@ -633,6 +641,9 @@ export default function AdminApp({
       fetchRequests();
       fetchStats();
     });
+    socket.on('vendor_synced', () => {
+      fetchVendors();
+    });
 
     return () => {
       socket.disconnect();
@@ -640,7 +651,51 @@ export default function AdminApp({
     };
   }, []);
 
+  useEffect(() => {
+    if (activeTab === 'vendors') {
+      fetchVendors();
+    }
+  }, [activeTab]);
+
+  const switchWorkspace = (nextWorkspace) => {
+    const isCivilEng = currentUserRole === 'CIVIL_ENGINEER';
+    const mode = !isCivilEng && nextWorkspace === 'adventure' ? 'adventure' : 'construction';
+    if (isCivilEng && nextWorkspace === 'adventure') {
+      showToastMsg?.('Site Engineers work exclusively in the Construction category.', 'info');
+    }
+    setAdminWorkspace(mode);
+    if (mode === 'adventure') {
+      setVendorDomainFilter('Adventure');
+      setVendorDomainNonce((n) => n + 1);
+      if (!['adventure-bookings', 'adventure', 'vendors', 'users', 'staff-roles'].includes(activeTab)) {
+        setActiveTab(canAccess('adventure') ? 'adventure-bookings' : 'vendors');
+      }
+    } else {
+      setVendorDomainFilter('Services');
+      setVendorDomainNonce((n) => n + 1);
+      if (['adventure-bookings', 'adventure'].includes(activeTab)) {
+        setActiveTab('overview');
+      }
+    }
+    setSidebarOpen(false);
+  };
+
   const handleNavigateTo = (tabKey, context = {}) => {
+    const isCivilEng = currentUserRole === 'CIVIL_ENGINEER';
+    if (tabKey === 'adventure' || tabKey === 'adventure-bookings') {
+      if (isCivilEng) {
+        setAdminWorkspace('construction');
+        setVendorDomainFilter('Services');
+        setActiveTab('overview');
+        setSidebarOpen(false);
+        return;
+      }
+      setAdminWorkspace('adventure');
+      setVendorDomainFilter('Adventure');
+    } else if (tabKey !== 'vendors' && tabKey !== 'users' && tabKey !== 'staff-roles') {
+      setAdminWorkspace('construction');
+      setVendorDomainFilter('Services');
+    }
     if (context?.request) {
       if (tabKey === 'builder') setBuilderInitialRequest(context.request);
       if (tabKey === 'chat') handleOpenChatWithCustomer(context.request.user || {}, context.request.user?.phoneNumber || context.request.customerPhone, context.request);
@@ -678,41 +733,130 @@ export default function AdminApp({
   };
 
   const unreadChatCount = chatThreads.reduce((s, t) => s + (t.unreadCountAdmin || 0), 0);
+  const constructionVendorsList = vendors.filter((v) => !String(v?.category || '').toLowerCase().includes('adventure'));
+  const adventureVendorsList = vendors.filter((v) => String(v?.category || '').toLowerCase().includes('adventure'));
+  const constructionVendorCount = constructionVendorsList.length;
+  const adventureVendorCount = adventureVendorsList.length;
 
-  const navGroups = [
-    {
-      label: 'Operations',
-      items: [
-        { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-        { id: 'leads', label: 'Leads Pipeline', icon: GitPullRequest },
-        { id: 'requests', label: 'Requests', icon: ClipboardList, badge: requests.length },
-        { id: 'quotations', label: 'Quotations', icon: Receipt, badge: quotations.length },
-        { id: 'builder', label: 'Quote Builder', icon: HardHat },
-        { id: 'procurement', label: 'Procurement / RFQ', icon: Package },
-        { id: 'projects', label: 'Projects', icon: FolderKanban },
-        { id: 'vendors', label: 'Vendors', icon: Users, badge: vendors.length }
+  const navGroups = adminWorkspace === 'adventure'
+    ? [
+        {
+          label: 'Adventure',
+          items: [
+            { id: 'adventure-bookings', label: 'Adventure Bookings', icon: Ticket, badge: entBookings.length || null },
+            { id: 'adventure', label: 'Activities', icon: Compass, badge: entExperiences.length || null },
+            { id: 'vendors', key: 'vendors-adventure', label: 'Operators & KYC', icon: Users, badge: adventureVendorCount || null, domainFilter: 'Adventure' },
+          ]
+        },
+        {
+          label: 'Customers & Admin',
+          items: [
+            { id: 'users', label: 'Customers', icon: Users, badge: users.length || null },
+            { id: 'staff-roles', label: 'Staff & Roles', icon: ShieldCheck }
+          ]
+        }
       ]
-    },
-    {
-      label: 'Customers',
-      items: [
-        { id: 'chat', label: 'Live Chat', icon: MessageCircle, badge: unreadChatCount || null },
-        { id: 'direct-bookings', label: 'Direct Bookings', icon: Zap, badge: directBookings.length || null },
-        { id: 'customer-activity', label: 'Activity & Carts', icon: Activity },
-        { id: 'users', label: 'Customers', icon: Users, badge: users.length || null }
-      ]
-    },
-    {
-      label: 'Catalog & Admin',
-      items: [
-        { id: 'services', label: 'Services', icon: Wrench },
-        { id: 'slides', label: 'Slides', icon: Sparkles },
-        { id: 'offers', label: 'Offers', icon: Tag },
-        { id: 'adventure', label: 'Adventure', icon: Compass },
-        { id: 'staff-roles', label: 'Staff & Roles', icon: ShieldCheck }
-      ]
-    }
-  ];
+    : [
+        {
+          label: 'Bookings & Quotes',
+          items: [
+            { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+            { id: 'direct-bookings', label: 'Instant Bookings', icon: Zap, badge: directBookings.length || null },
+            { id: 'requests', label: 'Inspection Requests', icon: ClipboardList, badge: requests.length },
+            { id: 'quotations', label: 'Quotations', icon: Receipt, badge: quotations.length },
+            { id: 'builder', label: 'Quote Builder', icon: HardHat },
+            { id: 'vendors', key: 'vendors-construction', label: 'Vendors & KYC', icon: Users, badge: constructionVendorCount, domainFilter: 'Services' },
+          ]
+        },
+        {
+          label: 'Customers',
+          items: [
+            { id: 'chat', label: 'Live Chat', icon: MessageCircle, badge: unreadChatCount || null },
+            { id: 'users', label: 'Customers', icon: Users, badge: users.length || null },
+            { id: 'customer-activity', label: 'Carts & Activity', icon: Activity }
+          ]
+        },
+        {
+          label: 'App & Settings',
+          items: [
+            { id: 'services', label: 'Services', icon: Wrench },
+            { id: 'slides', label: 'Slides', icon: Sparkles },
+            { id: 'offers', label: 'Offers', icon: Tag },
+            { id: 'staff-roles', label: 'Staff & Roles', icon: ShieldCheck }
+          ]
+        }
+      ];
+
+  if (!currentUserRole) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="flex flex-col items-center gap-3 text-slate-600 text-xs font-medium">
+          <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
+          <span>Loading your workspace...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (currentUserRole === 'CIVIL_ENGINEER') {
+    return (
+      <SiteEngineerPanel
+        API_BASE={API_BASE}
+        currentUserStaff={currentUserStaff}
+        requests={requests.filter((r) => !isAdventureItem(r))}
+        vendors={vendors.filter((v) => !isAdventureVendor(v))}
+        quotations={quotations}
+        onLogout={onLogout}
+        showToastMsg={showToastMsg}
+        toast={toast}
+        refreshRequests={fetchRequests}
+      />
+    );
+  }
+
+  if (currentUserRole === 'TELECALLER') {
+    return (
+      <TelecallerPanel
+        API_BASE={API_BASE}
+        currentUserStaff={currentUserStaff}
+        userPermissions={userPermissions}
+        customerLeads={customerLeads}
+        activityMetrics={activityMetrics}
+        chatThreads={chatThreads}
+        activeThreadId={activeThreadId}
+        threadMessages={threadMessages}
+        adminReplyText={adminReplyText}
+        socketConnected={socketConnected}
+        socketRef={socketRef}
+        directBookings={directBookings}
+        setChatThreads={setChatThreads}
+        setActiveThreadId={setActiveThreadId}
+        setThreadMessages={setThreadMessages}
+        setAdminReplyText={setAdminReplyText}
+        onOpenChatWithCustomer={handleOpenChatWithCustomer}
+        onLogout={onLogout}
+        showToastMsg={showToastMsg}
+        toast={toast}
+        fetchAllData={fetchAllData}
+      />
+    );
+  }
+
+  if (currentUserRole === 'PURCHASE_PERSON') {
+    return (
+      <PurchaserPanel
+        API_BASE={API_BASE}
+        currentUserStaff={currentUserStaff}
+        vendors={vendors.filter((v) => !isAdventureVendor(v))}
+        quotations={quotations}
+        onLogout={onLogout}
+        showToastMsg={showToastMsg}
+        toast={toast}
+        fetchVendors={fetchVendors}
+        fetchQuotations={fetchQuotations}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900 text-sm">
@@ -746,6 +890,43 @@ export default function AdminApp({
           </button>
         </div>
 
+        {/* Top Category Workspace Switcher */}
+        <div className="px-2.5 pt-3 pb-1 border-b border-slate-100">
+          {currentUserRole === 'CIVIL_ENGINEER' ? (
+            <div className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5">
+              <Building2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Construction Desk</span>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
+            <button
+              type="button"
+              onClick={() => switchWorkspace('construction')}
+              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                adminWorkspace === 'construction'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Construction</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => switchWorkspace('adventure')}
+              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                adminWorkspace === 'adventure'
+                  ? 'bg-[#0F766E] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5 shrink-0" />
+              <span>Adventure</span>
+            </button>
+            </div>
+          )}
+        </div>
+
         <nav className="flex-1 px-2.5 py-3 space-y-4 overflow-y-auto">
           {navGroups.map((group) => {
             const visible = group.items.filter((it) => canAccess(it.id));
@@ -757,19 +938,25 @@ export default function AdminApp({
                 </div>
                 {visible.map((item) => {
                   const Icon = item.icon;
-                  const active = activeTab === item.id;
+                  const active = item.domainFilter
+                    ? (activeTab === 'vendors' && vendorDomainFilter === item.domainFilter)
+                    : activeTab === item.id;
                   return (
                     <button
-                      key={item.id}
+                      key={item.key || item.id}
                       type="button"
                       onClick={() => {
+                        if (item.domainFilter) {
+                          setVendorDomainFilter(item.domainFilter);
+                          setVendorDomainNonce((n) => n + 1);
+                        }
                         setActiveTab(item.id);
                         setSidebarOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium ${
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                         active
-                          ? 'bg-slate-900 text-white'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                          ? (adminWorkspace === 'adventure' ? 'bg-[#0F766E] text-white shadow-xs' : 'bg-blue-600 text-white shadow-xs')
+                          : (adminWorkspace === 'adventure' ? 'text-slate-600 hover:bg-teal-50 hover:text-[#0F766E]' : 'text-slate-600 hover:bg-blue-50 hover:text-blue-700')
                       }`}
                     >
                       <span className="flex items-center gap-2 truncate">
@@ -861,7 +1048,7 @@ export default function AdminApp({
               </button>
             )}
 
-            {canAccess('builder') && (
+            {adminWorkspace === 'construction' && canAccess('builder') && (
               <button
                 type="button"
                 onClick={() => {
@@ -881,9 +1068,9 @@ export default function AdminApp({
           {activeTab === 'overview' && (
             <OverviewSection
               API_BASE={API_BASE}
-              requests={requests}
+              requests={currentUserRole === 'CIVIL_ENGINEER' ? requests.filter((r) => !isAdventureItem(r)) : requests}
               quotations={quotations}
-              vendors={vendors}
+              vendors={constructionVendorsList}
               stats={stats}
               users={users}
               directBookings={directBookings}
@@ -912,8 +1099,10 @@ export default function AdminApp({
 
           {activeTab === 'leads' && (
             <LeadsPipelineView
+              API_BASE={API_BASE}
               currentUserRole={currentUserRole}
               userPermissions={userPermissions}
+              showToastMsg={showToastMsg}
               onOpenRequirementBuilder={(lead) => {
                 setSelectedLeadForReq(lead);
                 setActiveTab('builder');
@@ -941,9 +1130,9 @@ export default function AdminApp({
           {activeTab === 'requests' && (
             <RequestsSection
               API_BASE={API_BASE}
-              requests={requests}
+              requests={currentUserRole === 'CIVIL_ENGINEER' ? requests.filter((r) => !isAdventureItem(r)) : requests}
               quotations={quotations}
-              vendors={vendors}
+              vendors={constructionVendorsList}
               operationalCities={operationalCities}
               partners={partners}
               currentUserRole={currentUserRole}
@@ -970,7 +1159,7 @@ export default function AdminApp({
               API_BASE={API_BASE}
               quotations={quotations}
               requests={requests}
-              vendors={vendors}
+              vendors={constructionVendorsList}
               vendorQuotesHistory={vendorQuotesHistory}
               currentUserRole={currentUserRole}
               showToastMsg={showToastMsg}
@@ -991,14 +1180,17 @@ export default function AdminApp({
           {activeTab === 'vendors' && (
             <VendorsSection
               API_BASE={API_BASE}
-              vendors={vendors}
-              requests={requests}
+              vendors={currentUserRole === 'CIVIL_ENGINEER' ? vendors.filter((v) => !isAdventureVendor(v)) : vendors}
+              requests={currentUserRole === 'CIVIL_ENGINEER' ? requests.filter((r) => !isAdventureItem(r)) : requests}
               vendorQuotesHistory={vendorQuotesHistory}
               operationalCities={operationalCities}
               currentUserRole={currentUserRole}
               showToastMsg={showToastMsg}
               fetchVendors={fetchVendors}
               onNavigateTo={handleNavigateTo}
+              initialCategoryFilter={currentUserRole === 'CIVIL_ENGINEER' ? 'Services' : vendorDomainFilter}
+              categoryFilterNonce={vendorDomainNonce}
+              domainScope={currentUserRole === 'CIVIL_ENGINEER' ? 'Services' : (adminWorkspace === 'adventure' ? 'Adventure' : 'Services')}
             />
           )}
 
@@ -1044,6 +1236,8 @@ export default function AdminApp({
             <StoreSettingsSection
               API_BASE={API_BASE}
               initialTab={activeTab}
+              workspace={adminWorkspace}
+              vendors={vendors}
               services={services}
               slides={slides}
               offers={offers}

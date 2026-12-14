@@ -7,29 +7,36 @@ const {
   verifyLead,
   assignLeadToEngineer,
   contactLead,
-  rejectLead
+  rejectLead,
+  updateLeadSchedule,
+  deleteLead
 } = require('../controllers/lead.controller');
 const {
   authenticate,
+  requireAdmin,
   requirePermission
 } = require('../middleware/auth');
 
-// List leads (role-filtered, requires leads.view)
-router.get('/', authenticate, requirePermission('leads.view'), listLeads);
+// List leads (role-filtered, requires leads.view or procurement.view)
+router.get('/', authenticate, requirePermission('leads.view', 'procurement.view'), listLeads);
 
 // Get single lead details
-router.get('/:id', authenticate, requirePermission('leads.view'), getLeadById);
+router.get('/:id', authenticate, requirePermission('leads.view', 'procurement.view'), getLeadById);
 
 // Create lead manually
 router.post('/', authenticate, requirePermission('leads.view'), createLead);
 
-// Telecaller actions:
+// Telecaller / Admin actions:
 router.patch('/:id/contact', authenticate, requirePermission('leads.contact'), contactLead);
 router.patch('/:id/verify', authenticate, requirePermission('leads.verify'), verifyLead);
 router.patch('/:id/reject', authenticate, requirePermission('leads.reject'), rejectLead);
+router.patch('/:id/schedule', authenticate, requirePermission('leads.view'), updateLeadSchedule);
 
 // Lead assignment to Civil Engineer:
 router.patch('/:id/assign', authenticate, requirePermission('leads.assign'), assignLeadToEngineer);
+
+// Delete lead (Admin / Super Admin cleanup)
+router.delete('/:id', authenticate, requireAdmin, deleteLead);
 
 module.exports = router;
 

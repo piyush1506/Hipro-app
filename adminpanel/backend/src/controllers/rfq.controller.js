@@ -1,4 +1,5 @@
 const prisma = require('../prisma');
+const { isVendorApproved } = require('../middleware/auth');
 
 function generateRFQNumber() {
   const dateStr = new Date().toISOString().slice(2, 10).replace(/-/g, '');
@@ -60,9 +61,9 @@ async function sendRFQ(req, res) {
     // Create RFQs for each selected vendor
     const createdRFQs = [];
     for (const vendorId of vendorIds) {
-      // Check if vendor exists
+      // Check if vendor exists and belongs to Construction/Services (not Adventure)
       const vendor = await prisma.vendor.findUnique({ where: { id: vendorId } });
-      if (!vendor) continue;
+      if (!vendor || String(vendor.category || '').toLowerCase().includes('adventure')) continue;
 
       const rfq = await prisma.rFQ.create({
         data: {
@@ -140,6 +141,24 @@ async function getVendorRFQs(req, res) {
   try {
     const vendorId = req.vendorId || req.user?.vendorId || req.user?.id || req.query.vendorId;
     const { status, type } = req.query;
+
+    const isAdmin = req.user?.role === 'ADMIN' || req.user?.role === 'SUPER_ADMIN';
+    if (!isAdmin && vendorId) {
+      const vendor = await prisma.vendor.findUnique({
+        where: { id: String(vendorId) },
+        select: { id: true, status: true, empanelmentStatus: true, documentsVerified: true }
+      });
+      if (!isVendorApproved(vendor)) {
+        return res.status(200).json({
+          success: true,
+          count: 0,
+          rfqs: [],
+          approvalRequired: true,
+          empanelmentStatus: vendor?.empanelmentStatus || 'PENDING_VERIFICATION',
+          message: 'Your vendor profile must be approved before viewing procurement RFQs.'
+        });
+      }
+    }
 
     const where = { vendorId };
     if (status) where.status = status.toUpperCase();
@@ -222,11 +241,25 @@ async function respondToRFQ(req, res) {
 
     if (!rfq) return res.status(404).json({ success: false, message: 'RFQ not found' });
 
-    // Enforce vendor authorization
+    // Enforce vendor authorization & approval check
     const callerVendorId = req.vendorId || req.user?.vendorId || req.user?.id;
     const isAdmin = req.user?.role === 'ADMIN' || req.user?.role === 'SUPER_ADMIN';
     if (!isAdmin && callerVendorId && rfq.vendorId !== callerVendorId) {
       return res.status(403).json({ success: false, message: 'Unauthorized: This RFQ belongs to another vendor' });
+    }
+    if (!isAdmin) {
+      const vendor = await prisma.vendor.findUnique({
+        where: { id: String(callerVendorId || rfq.vendorId) },
+        select: { id: true, status: true, empanelmentStatus: true, documentsVerified: true }
+      });
+      if (!isVendorApproved(vendor)) {
+        return res.status(403).json({
+          success: false,
+          code: 'VENDOR_APPROVAL_REQUIRED',
+          empanelmentStatus: vendor?.empanelmentStatus || 'PENDING_VERIFICATION',
+          message: 'Only approved vendor profiles can submit quotations for procurement RFQs.'
+        });
+      }
     }
 
     const updated = await prisma.rFQ.update({
