@@ -8,15 +8,21 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "ecommerce": "vite ecommerce_demo --host --port 3001 --open",
-    "ecommerce:build": "vite build ecommerce_demo"
+    "ecommerce:build": "vite build ecommerce_demo",
+    "cap:sync": "npm run build && npx cap sync android",
+    "cap:open": "npx cap open android",
+    "cap:apk": "npm run build && npx cap sync android && cd android && gradlew.bat assembleDebug"
   },
   "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
     "lucide-react": "^0.475.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
+    "@capacitor/cli": "^6.2.4",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.6.1",
     "postcss": "^8.5.29",

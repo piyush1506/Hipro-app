@@ -11,8 +11,12 @@ const app = express();
 app.set('trust proxy', 1); // Trust Render/Vercel reverse proxy so rate limiters use real client IP
 const server = http.createServer(app);
 
-// Allowed origins for CORS — restrict to known frontends
+// Allowed origins for CORS — restrict to known frontends (plus Capacitor native WebView origins)
 const ALLOWED_ORIGINS = [
+  'http://localhost',
+  'https://localhost',
+  'capacitor://localhost',
+  'ionic://localhost',
   'http://localhost:3000',
   'http://localhost:5173',
   'http://localhost:5174',
@@ -27,6 +31,7 @@ const isOriginAllowed = (origin) => {
   if (ALLOWED_ORIGINS.includes(origin)) return true;
   if (/^https:\/\/.*\.vercel\.app$/.test(origin)) return true;
   if (/^https:\/\/.*\.onrender\.com$/.test(origin)) return true;
+  if (process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/.test(origin)) return true;
   return false;
 };
 

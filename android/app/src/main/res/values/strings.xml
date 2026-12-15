@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Hipro</string>
+    <string name="title_activity_main">Hipro</string>
+    <string name="package_name">in.hindustanprojects.app</string>
+    <string name="custom_url_scheme">in.hindustanprojects.app</string>
+</resources>

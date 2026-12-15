@@ -314,41 +314,7 @@ export default function App() {
         console.log('Adventure backend offline or loading defaults:', err);
       });
 
-    // Animate counter numbers on mount
-    useEffect(() => {
-      const animateCounter = (element, target) => {
-        const start = 0;
-        const end = target;
-        const duration = 1000;
-        const startTime = performance.now();
-
-        const animate = (currentTime) => {
-          const elapsed = currentTime - startTime;
-          const progress = Math.min(elapsed / duration, 1);
-          const easeOut = 1 - Math.pow(1 - progress, 3);
-          const current = Math.round(start + (end - start) * easeOut);
-          element.textContent = current >= end ? end : current;
-
-          if (progress < 1) {
-            requestAnimationFrame(animate);
-          }
-        };
-
-        requestAnimationFrame(animate);
-      };
-
-      const requestsEl = document.getElementById('kpi-requests');
-      const quotesEl = document.getElementById('kpi-quotes');
-      const bookingsEl = document.getElementById('kpi-bookings');
-      const valueEl = document.getElementById('kpi-value');
-
-      if (requestsEl) animateCounter(requestsEl, allBackendRequests.length);
-      if (quotesEl) animateCounter(quotesEl, allBackendRequests.filter(r => r.quotations?.[0]?.status === 'ACCEPTED').length);
-      if (bookingsEl) animateCounter(bookingsEl, allBackendRequests.filter(r => r.directBookings?.length > 0).length);
-      if (valueEl) animateCounter(valueEl, allBackendRequests.reduce((sum, r) => sum + (r.quotations?.[0]?.grandtotal || 0), 0));
-    }, [allBackendRequests]);
-
-    // Auto-fetch existing requests from Neon backend
+    // Auto-fetch existing requests from backend
     loadAdminRequests();
     loadCustomerBookings();
   }, []);
@@ -364,6 +330,40 @@ export default function App() {
   const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
   const [showAdminDesk, setShowAdminDesk] = useState(false);
   const [allBackendRequests, setAllBackendRequests] = useState([]);
+
+  // Animate counter numbers when backend requests update
+  useEffect(() => {
+    const animateCounter = (element, target) => {
+      const start = 0;
+      const end = target;
+      const duration = 1000;
+      const startTime = performance.now();
+
+      const animate = (currentTime) => {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const easeOut = 1 - Math.pow(1 - progress, 3);
+        const current = Math.round(start + (end - start) * easeOut);
+        element.textContent = current >= end ? end : current;
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        }
+      };
+
+      requestAnimationFrame(animate);
+    };
+
+    const requestsEl = document.getElementById('kpi-requests');
+    const quotesEl = document.getElementById('kpi-quotes');
+    const bookingsEl = document.getElementById('kpi-bookings');
+    const valueEl = document.getElementById('kpi-value');
+
+    if (requestsEl) animateCounter(requestsEl, allBackendRequests.length);
+    if (quotesEl) animateCounter(quotesEl, allBackendRequests.filter(r => r.quotations?.[0]?.status === 'ACCEPTED').length);
+    if (bookingsEl) animateCounter(bookingsEl, allBackendRequests.filter(r => r.directBookings?.length > 0).length);
+    if (valueEl) animateCounter(valueEl, allBackendRequests.reduce((sum, r) => sum + (r.quotations?.[0]?.grandtotal || 0), 0));
+  }, [allBackendRequests]);
 
   // Admin Custom Quote Form State
   const [adminQuoteForm, setAdminQuoteForm] = useState({

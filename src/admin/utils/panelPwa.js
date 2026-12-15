@@ -4,8 +4,12 @@ let swRegistrationAttempted = false;
 let globalListenersAttached = false;
 const promptSubscribers = new Set();
 
+function isNativeCapacitor() {
+  return typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.());
+}
+
 function attachGlobalPwaListeners() {
-  if (typeof window === 'undefined' || globalListenersAttached) return;
+  if (typeof window === 'undefined' || globalListenersAttached || isNativeCapacitor()) return;
   globalListenersAttached = true;
 
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -36,6 +40,7 @@ function attachGlobalPwaListeners() {
 
 function isStandaloneMode() {
   if (typeof window === 'undefined') return false;
+  if (isNativeCapacitor()) return true;
   return Boolean(
     window.__hiproPwaInstalled ||
       window.matchMedia?.('(display-mode: standalone)')?.matches ||
@@ -95,7 +100,7 @@ export function usePanelPwa({
 
   // Dynamically configure per-panel manifest, theme-color, and title
   useEffect(() => {
-    if (!enabled || typeof document === 'undefined' || typeof window === 'undefined') return undefined;
+    if (!enabled || isNativeCapacitor() || typeof document === 'undefined' || typeof window === 'undefined') return undefined;
 
     const origin = window.location.origin;
     const resolvedStartUrl = startUrl || `${window.location.pathname}${window.location.search}` || '/';

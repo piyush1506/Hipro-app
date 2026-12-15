@@ -107,7 +107,7 @@ export default function AdminLoginPage({ onLoginSuccess }) {
       setError(vData.message || `Access Denied: Invalid credentials (HTTP ${vRes.status}).`);
     } catch (err) {
       console.error('Admin login network error:', err);
-      setError(`Authentication server unreachable (${err.message || 'connection failed'}). Please verify backend is running on port 5000.`);
+      setError(`Authentication server unreachable (${err.message || 'connection failed'}) at ${API_BASE || (typeof window !== 'undefined' ? window.location.origin : '')}. Verify backend server URL and connectivity.`);
     } finally {
       setLoading(false);
     }
