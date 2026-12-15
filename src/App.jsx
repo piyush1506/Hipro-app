@@ -828,7 +828,19 @@ export default function App() {
   const showBottomNav = ['home', 'services', 'my_bookings', 'projects', 'profile'].includes(currentScreen);
 
   if (viewMode === 'admin_login') {
-    return <AdminLoginPage onLoginSuccess={() => setViewMode('admin')} />;
+    return (
+      <AdminLoginPage
+        onLoginSuccess={() => setViewMode('admin')}
+        onSwitchToVendorLogin={() => {
+          try { window.history.pushState(null, '', '/'); } catch (e) { }
+          setViewMode('login');
+        }}
+        onSwitchToRegister={() => {
+          try { window.history.pushState(null, '', '/register'); } catch (e) { }
+          setViewMode('register');
+        }}
+      />
+    );
   }
   if (viewMode === 'register') {
     return (
@@ -858,6 +870,10 @@ export default function App() {
           try { window.history.pushState(null, '', '/'); } catch (e) { }
           setViewMode('login');
         }}
+        onSwitchToStaffLogin={() => {
+          try { window.history.pushState(null, '', ADMIN_ROUTE); } catch (e) { }
+          setViewMode('admin_login');
+        }}
         onSwitchToRegister={() => {
           try { window.history.pushState(null, '', '/register'); } catch (e) { }
           setViewMode('register');
@@ -878,6 +894,10 @@ export default function App() {
         onSwitchToAdventureLogin={() => {
           try { window.history.pushState(null, '', '/adventure-login'); } catch (e) { }
           setViewMode('adventure_login');
+        }}
+        onSwitchToStaffLogin={() => {
+          try { window.history.pushState(null, '', ADMIN_ROUTE); } catch (e) { }
+          setViewMode('admin_login');
         }}
         onSwitchToRegister={() => {
           try { window.history.pushState(null, '', '/register'); } catch (e) { }

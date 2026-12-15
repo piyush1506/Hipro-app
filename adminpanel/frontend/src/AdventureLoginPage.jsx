@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { clearLegacyRoleCache, clearStoredSession } from './authUtils.js';
 import { API_BASE } from './utils/apiConfig.js';
+import AuthPortalSwitch from './components/auth/AuthPortalSwitch.jsx';
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -94,6 +95,7 @@ export default function AdventureLoginPage({
   onLoginSuccess,
   onSwitchToRegister,
   onSwitchToConstructionLogin,
+  onSwitchToStaffLogin,
 }) {
   const [lang, setLang] = useState('en');
   const [authMode, setAuthMode] = useState('otp'); // 'otp' | 'pin'
@@ -353,51 +355,44 @@ export default function AdventureLoginPage({
       <main className="flex-1 flex items-center justify-center px-3 sm:px-4 py-5 sm:py-10">
         <div className="w-full max-w-md space-y-3">
           <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xl shadow-slate-200/40 p-4 sm:p-8">
-            {/* Top Portal Switcher Pill + Language Toggle (matches LoginPage layout) */}
-            <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
-              {onSwitchToConstructionLogin ? (
-                <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200 text-[10px] sm:text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={onSwitchToConstructionLogin}
-                    className="px-2.5 py-1 rounded-lg text-slate-600 hover:text-[#dc2626] inline-flex items-center gap-1 transition-colors"
-                  >
-                    <Building2 className="w-3 h-3 text-[#dc2626]" />
-                    <span>Construction</span>
-                  </button>
-                  <span className="px-2.5 py-1 rounded-lg bg-white text-slate-900 shadow-xs inline-flex items-center gap-1">
-                    <Compass className="w-3 h-3 text-[#0F766E]" />
-                    <span>Adventure</span>
-                  </span>
-                </div>
-              ) : (
+            {/* Mobile-First Portal Switcher (Vendor Auth <-> Staff Login) + Language Toggle */}
+            <div className="space-y-3 mb-5">
+              <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 text-[#0F766E] border border-teal-200 text-[10px] font-black uppercase tracking-wider">
                   <Compass className="w-3 h-3" />
-                  <span>Adventure Portal</span>
+                  <span>{lang === 'hi' ? 'एडवेंचर पोर्टल' : 'Adventure Portal'}</span>
                 </span>
-              )}
 
-              <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold">
-                <button
-                  type="button"
-                  onClick={() => toggleLanguage('en')}
-                  className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all ${
-                    lang === 'en' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                  }`}
-                >
-                  <Languages className="w-3 h-3" />
-                  <span>English</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleLanguage('hi')}
-                  className={`px-2.5 py-1 rounded-lg transition-all ${
-                    lang === 'hi' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                  }`}
-                >
-                  <span>हिन्दी</span>
-                </button>
+                <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => toggleLanguage('en')}
+                    className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all ${
+                      lang === 'en' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    <Languages className="w-3 h-3" />
+                    <span>English</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleLanguage('hi')}
+                    className={`px-2.5 py-1 rounded-lg transition-all ${
+                      lang === 'hi' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    <span>हिन्दी</span>
+                  </button>
+                </div>
               </div>
+
+              <AuthPortalSwitch
+                activePortal="vendor"
+                vendorDomain="adventure"
+                lang={lang}
+                onSelectStaff={onSwitchToStaffLogin}
+                onSelectConstruction={onSwitchToConstructionLogin}
+              />
             </div>
 
             {/* Header */}
@@ -640,8 +635,10 @@ export default function AdventureLoginPage({
                   <a
                     href="/master-console"
                     onClick={(e) => {
-                      if (typeof window !== 'undefined') {
-                        e.preventDefault();
+                      e.preventDefault();
+                      if (onSwitchToStaffLogin) {
+                        onSwitchToStaffLogin();
+                      } else if (typeof window !== 'undefined') {
                         window.history.pushState(null, '', '/master-console');
                         window.dispatchEvent(new PopStateEvent('popstate'));
                       }

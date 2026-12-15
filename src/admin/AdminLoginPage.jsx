@@ -11,8 +11,9 @@ import {
   getStaffRoleName
 } from './authUtils.js';
 import { API_BASE } from './utils/apiConfig.js';
+import AuthPortalSwitch from './components/auth/AuthPortalSwitch.jsx';
 
-export default function AdminLoginPage({ onLoginSuccess }) {
+export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendorLogin, onSwitchToRegister }) {
   const [operatorCategory, setOperatorCategory] = useState('Staff');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
@@ -129,38 +130,54 @@ export default function AdminLoginPage({ onLoginSuccess }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFD] text-slate-800 flex flex-col justify-between font-sans antialiased relative overflow-hidden select-none">
+    <div className="min-h-[100dvh] overflow-x-hidden bg-[#F8FAFD] text-slate-800 flex flex-col justify-between font-sans antialiased relative">
       
       {/* Background Soft Ambient Light-Blue Glows */}
       <div className="absolute -top-32 -right-32 w-[520px] h-[520px] rounded-full bg-[#EBF3FE]/80 blur-3xl pointer-events-none"></div>
       <div className="absolute -bottom-32 -left-32 w-[480px] h-[480px] rounded-full bg-[#EEF5FF]/90 blur-3xl pointer-events-none"></div>
 
       {/* Top Navbar */}
-      <header className="relative z-10 w-full px-8 sm:px-14 py-6 flex items-center justify-between">
+      <header className="relative z-10 w-full px-4 sm:px-12 py-3.5 sm:py-5 flex items-center justify-between gap-2 bg-white/70 sm:bg-transparent backdrop-blur-sm sm:backdrop-blur-none border-b border-slate-200/60 sm:border-none">
         {/* Left Brand: Blue H icon + Hipro | Partner Access */}
-        <div className="flex items-center gap-3">
-          <div className="w-[34px] h-[34px] rounded-[10px] bg-[#0B63F6] flex items-center justify-center font-bold text-white text-[17px] shadow-sm tracking-tight">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-[32px] h-[32px] sm:w-[34px] sm:h-[34px] rounded-[10px] bg-[#0B63F6] flex items-center justify-center font-bold text-white text-[16px] sm:text-[17px] shadow-sm tracking-tight shrink-0">
             H
           </div>
-          <div className="flex items-center">
-            <span className="font-heading font-bold text-[20px] text-[#0F172A] tracking-tight">Hipro</span>
-            <span className="text-slate-300 font-light text-base mx-3">|</span>
-            <span className="text-[14px] font-normal text-slate-500">Partner Access</span>
+          <div className="flex items-center min-w-0">
+            <span className="font-heading font-bold text-[18px] sm:text-[20px] text-[#0F172A] tracking-tight">Hipro</span>
+            <span className="text-slate-300 font-light text-base mx-2 sm:mx-3">|</span>
+            <span className="text-[12px] sm:text-[14px] font-normal text-slate-500 truncate">Staff &amp; Operations</span>
           </div>
         </div>
 
-        {/* Right: Secure & Trusted with green shield */}
-        <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-          <svg className="w-4 h-4 text-[#10B981]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-            <path d="m9 12 2 2 4-4" />
-          </svg>
-          <span className="text-[12.5px] text-slate-700 font-medium">Secure & Trusted</span>
+        {/* Right: Quick Vendor Switch on mobile + Secure badge */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (onSwitchToVendorLogin) onSwitchToVendorLogin();
+              else if (typeof window !== 'undefined') {
+                window.history.pushState(null, '', '/');
+                window.dispatchEvent(new PopStateEvent('popstate'));
+              }
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-[#EBF3FE] hover:bg-blue-100 text-[#0B63F6] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+          >
+            <Store className="w-3.5 h-3.5" />
+            <span>Vendor Auth</span>
+          </button>
+          <div className="hidden sm:flex items-center gap-1.5 text-xs font-medium text-slate-600">
+            <svg className="w-4 h-4 text-[#10B981]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <span className="text-[12.5px] text-slate-700 font-medium">Secure &amp; Trusted</span>
+          </div>
         </div>
       </header>
 
       {/* Main Container */}
-      <main className="relative z-10 flex-1 max-w-6xl mx-auto w-full px-6 py-4 sm:py-6 flex flex-col lg:flex-row items-center justify-center gap-10 lg:gap-20">
+      <main className="relative z-10 flex-1 max-w-6xl mx-auto w-full px-3 sm:px-6 py-4 sm:py-6 flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-20">
         
         {/* Left Side: Handshake Graphic + Stronger Together */}
         <div className="hidden lg:flex flex-col items-start text-left max-w-[360px] pl-4">
@@ -234,19 +251,27 @@ export default function AdminLoginPage({ onLoginSuccess }) {
 
         {/* Right Side: The White Login Card */}
         <div className="w-full max-w-[430px]">
-          <div className="bg-white rounded-[28px] px-8 sm:px-9 py-9 shadow-[0_12px_45px_rgba(15,23,42,0.05)] border border-slate-100">
-            
+          <div className="bg-white rounded-2xl sm:rounded-[28px] px-4 sm:px-8 py-5 sm:py-8 shadow-[0_12px_45px_rgba(15,23,42,0.05)] border border-slate-100">
+
+            {/* Mobile-First Switcher: Vendor Login <-> Staff Login */}
+            <div className="mb-5">
+              <AuthPortalSwitch
+                activePortal="staff"
+                onSelectVendor={onSwitchToVendorLogin}
+              />
+            </div>
+
             {/* Top Icon: Blue Briefcase in Light Blue Circle */}
-            <div className="w-14 h-14 rounded-full bg-[#EBF3FE] flex items-center justify-center mx-auto mb-4.5">
-              <Briefcase className="w-6 h-6 text-[#0B63F6]" strokeWidth={2} />
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#EBF3FE] flex items-center justify-center mx-auto mb-3.5 sm:mb-4.5">
+              <Briefcase className="w-5 h-5 sm:w-6 sm:h-6 text-[#0B63F6]" strokeWidth={2} />
             </div>
 
             {/* Title & Subtitle */}
-            <div className="text-center mb-6">
-              <h1 className="font-heading font-bold text-[23px] text-[#0F172A] tracking-tight">
-                Operations & Admin Login
+            <div className="text-center mb-5">
+              <h1 className="font-heading font-bold text-[20px] sm:text-[23px] text-[#0F172A] tracking-tight">
+                Operations &amp; Admin Login
               </h1>
-              <p className="text-[12.5px] text-slate-500 font-normal mt-1 leading-normal">
+              <p className="text-[12px] sm:text-[12.5px] text-slate-500 font-normal mt-1 leading-normal">
                 Sign in with your staff, engineer or administrator credentials.
               </p>
             </div>
@@ -296,7 +321,7 @@ export default function AdminLoginPage({ onLoginSuccess }) {
                     value={adminEmail}
                     onChange={(e) => setAdminEmail(e.target.value)}
                     placeholder="Enter 10-digit mobile number or email"
-                    className="w-full h-11 pl-10 pr-4 bg-white border border-[#E2E8F0] rounded-xl text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
+                    className="w-full h-11 pl-10 pr-4 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
                   />
                 </div>
               </div>
@@ -316,7 +341,7 @@ export default function AdminLoginPage({ onLoginSuccess }) {
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
                     placeholder="Enter your password or PIN"
-                    className="w-full h-11 pl-10 pr-10 bg-white border border-[#E2E8F0] rounded-xl text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
+                    className="w-full h-11 pl-10 pr-10 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
                   />
                   <button
                     type="button"
@@ -348,10 +373,19 @@ export default function AdminLoginPage({ onLoginSuccess }) {
                 </span>
               </div>
 
-              {/* Register Link */}
-              <div className="text-center pt-0.5">
+              {/* Register & Vendor Auth Links */}
+              <div className="text-center pt-0.5 space-y-2">
                 <a
                   href="/#register"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (onSwitchToRegister) {
+                      onSwitchToRegister();
+                    } else if (typeof window !== 'undefined') {
+                      window.history.pushState(null, '', '/register');
+                      window.dispatchEvent(new PopStateEvent('popstate'));
+                    }
+                  }}
                   className="text-[12.5px] text-[#0B63F6] hover:text-[#0954D8] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <UserPlus className="w-3.5 h-3.5" strokeWidth={2} />
