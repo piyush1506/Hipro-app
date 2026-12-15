@@ -12,34 +12,52 @@ const normalizeOrigin = (raw) => {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const pickEnv = (keys) => {
+  const pickEnvWithKey = (keys) => {
     for (const key of keys) {
       const val = env[key] || process.env[key];
-      if (val && String(val).trim()) return String(val).trim();
+      if (val && String(val).trim()) return { key, value: String(val).trim() };
     }
-    return '';
+    return { key: '', value: '' };
   };
 
-  const resolvedApiBase = normalizeOrigin(
-    pickEnv([
-      'VITE_API_BASE_URL',
-      'VITE_BACKEND_URL',
-      'VITE_BACKEND_ENDPOINT',
-      'VITE_API_URL',
-      'VITE_API_ENDPOINT',
-      'API_BASE_URL',
-      'BACKEND_URL',
-      'BACKEND_ENDPOINT',
-      'API_ENDPOINT',
-      'REACT_APP_API_URL',
-      'REACT_APP_BACKEND_URL',
-      'NEXT_PUBLIC_API_URL',
-      'NEXT_PUBLIC_BACKEND_URL',
-    ])
-  );
-  const resolvedSocketUrl = normalizeOrigin(pickEnv(['VITE_SOCKET_URL', 'SOCKET_URL']));
-  const resolvedHiproWebUrl = normalizeOrigin(pickEnv(['VITE_HIPRO_WEB_API_URL', 'HIPRO_WEB_API_URL']));
-  const proxyTarget = normalizeOrigin(pickEnv(['VITE_DEV_API_PROXY'])) || resolvedApiBase || 'http://127.0.0.1:5005';
+  const apiPick = pickEnvWithKey([
+    'VITE_API_BASE_URL',
+    'VITE_BACKEND_URL',
+    'VITE_BACKEND_ENDPOINT',
+    'VITE_API_URL',
+    'VITE_API_ENDPOINT',
+    'VITE_SERVER_URL',
+    'VITE_BASE_URL',
+    'VITE_APP_API_URL',
+    'VITE_BACKEND',
+    'VITE_API',
+    'API_BASE_URL',
+    'BACKEND_URL',
+    'BACKEND_ENDPOINT',
+    'BACKEND_API_URL',
+    'API_ENDPOINT',
+    'API_URL',
+    'SERVER_URL',
+    'BASE_URL',
+    'RENDER_BACKEND_URL',
+    'REACT_APP_API_URL',
+    'REACT_APP_BACKEND_URL',
+    'NEXT_PUBLIC_API_URL',
+    'NEXT_PUBLIC_BACKEND_URL',
+    'NEXT_PUBLIC_API_BASE_URL',
+  ]);
+  const resolvedApiBase = normalizeOrigin(apiPick.value);
+  const resolvedSocketUrl = normalizeOrigin(pickEnvWithKey(['VITE_SOCKET_URL', 'SOCKET_URL']).value);
+  const resolvedHiproWebUrl = normalizeOrigin(pickEnvWithKey(['VITE_HIPRO_WEB_API_URL', 'HIPRO_WEB_API_URL']).value);
+  const proxyTarget = normalizeOrigin(pickEnvWithKey(['VITE_DEV_API_PROXY']).value) || resolvedApiBase || 'http://127.0.0.1:5005';
+
+  if (mode === 'production') {
+    console.log(
+      resolvedApiBase
+        ? `[vite] Using backend API from ${apiPick.key}: ${resolvedApiBase}`
+        : '[vite] No backend API env var found at build time (set VITE_API_BASE_URL in Vercel Environment Variables)'
+    );
+  }
 
   return {
     plugins: [react()],

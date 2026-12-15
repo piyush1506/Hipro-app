@@ -23,8 +23,12 @@ function isLocalHostname() {
 export function getApiBaseUrl() {
   const envUrl = normalizeOrigin(import.meta.env.VITE_API_BASE_URL);
   if (envUrl) return envUrl;
-  if (isLocalHostname()) return '';
-  return normalizeOrigin(import.meta.env.VITE_FALLBACK_API_BASE_URL || 'https://app.hindustanprojects.in');
+  const fallbackUrl = normalizeOrigin(import.meta.env.VITE_FALLBACK_API_BASE_URL);
+  if (fallbackUrl) return fallbackUrl;
+  if (typeof window !== 'undefined' && !isLocalHostname()) {
+    console.warn('[Hipro] VITE_API_BASE_URL is not configured. Set VITE_API_BASE_URL in Vercel Environment Variables and redeploy.');
+  }
+  return '';
 }
 
 export const API_BASE = getApiBaseUrl();

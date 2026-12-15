@@ -8,8 +8,7 @@ import {
   Calendar, Home, User, Phone, Info, Send, RotateCcw,
   Server, Database, AlertCircle, Droplets, Share2, UserPlus
 } from 'lucide-react';
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL || (typeof window !== 'undefined' && window.location.hostname !== 'localhost' ? '' : 'https://app.hindustanprojects.in');
+import { API_BASE } from './utils/apiConfig.js';
 
 export default function AdminApp({ onSwitchToCustomerApp }) {
   const [activeTab, setActiveTab] = useState('overview');
