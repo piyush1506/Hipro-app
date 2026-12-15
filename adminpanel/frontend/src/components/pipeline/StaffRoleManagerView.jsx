@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Search
 } from 'lucide-react';
+import { API_BASE } from '../../utils/apiConfig.js';
 
 const ALL_PERMISSION_MODULES = [
   {
@@ -154,8 +155,8 @@ export default function StaffRoleManagerView() {
     setLoading(true);
     try {
       const [staffRes, rolesRes] = await Promise.all([
-        fetch('/api/v1/staff'),
-        fetch('/api/v1/roles')
+        fetch(`${API_BASE}/api/v1/staff`),
+        fetch(`${API_BASE}/api/v1/roles`)
       ]);
       const staffData = await staffRes.json();
       const rolesData = await rolesRes.json();

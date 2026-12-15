@@ -17,6 +17,7 @@ import TelecallerPanel from './components/telecaller/TelecallerPanel.jsx';
 import PurchaserPanel from './components/purchaser/PurchaserPanel.jsx';
 import { isAdventureVendor, isAdventureItem } from './utils/domainScope.js';
 import { usePanelPwa } from './utils/panelPwa.js';
+import { API_BASE, getSocketUrl } from './utils/apiConfig.js';
 import { PwaInstallButton, PwaOfflineBanner } from './components/ui/PwaControls.jsx';
 import QuotationsSection from './components/sections/QuotationsSection.jsx';
 import VendorsSection from './components/sections/VendorsSection.jsx';
@@ -31,16 +32,6 @@ import {
   getStaffRoleName,
   normalizeRoleName
 } from './authUtils.js';
-
-const API_BASE =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' ||
-    window.location.hostname === '127.0.0.1' ||
-    window.location.hostname.startsWith('192.168.') ||
-    window.location.hostname.startsWith('10.') ||
-    window.location.hostname.endsWith('.local'))
-    ? import.meta.env.VITE_API_BASE_URL || ''
-    : import.meta.env.VITE_API_BASE_URL || 'https://app.hindustanprojects.in';
 
 const ROLE_SUBTITLES = {
   SUPER_ADMIN: 'Operations Command',
@@ -585,7 +576,7 @@ export default function AdminApp({
   // Real-Time Socket.IO
   useEffect(() => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
-    const socket = io(import.meta.env.VITE_SOCKET_URL || '', {
+    const socket = io(getSocketUrl(), {
       transports: ['websocket', 'polling'],
       auth: { token }
     });

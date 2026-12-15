@@ -10,17 +10,7 @@ import {
   getStaffPermissions,
   getStaffRoleName
 } from './authUtils.js';
-
-const API_BASE = (typeof window !== 'undefined' && (
-  window.location.hostname === 'localhost' || 
-  window.location.hostname === '127.0.0.1' ||
-  window.location.hostname.startsWith('192.168.') ||
-  window.location.hostname.startsWith('10.') ||
-  window.location.hostname.startsWith('172.') ||
-  window.location.hostname.endsWith('.local')
-))
-  ? (import.meta.env.VITE_API_BASE_URL || '')
-  : (import.meta.env.VITE_API_BASE_URL || 'https://app.hindustanprojects.in');
+import { API_BASE } from './utils/apiConfig.js';
 
 export default function AdminLoginPage({ onLoginSuccess }) {
   const [operatorCategory, setOperatorCategory] = useState('Staff');

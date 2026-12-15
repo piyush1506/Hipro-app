@@ -13,6 +13,7 @@ import {
   Building,
   Check
 } from 'lucide-react';
+import { API_BASE } from '../../utils/apiConfig.js';
 
 const PROJECT_STAGES = [
   'PLANNING',
@@ -37,7 +38,7 @@ export default function ProjectsExecutionView({
   const fetchProjects = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/v1/projects');
+      const res = await fetch(`${API_BASE}/api/v1/projects`);
       const data = await res.json();
       if (data.success) {
         setProjects(data.projects || []);
@@ -52,7 +53,7 @@ export default function ProjectsExecutionView({
   const handleUpdateStatus = async (projectId, newStatus) => {
     setUpdatingId(projectId);
     try {
-      const res = await fetch(`/api/v1/projects/${projectId}/status`, {
+      const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })

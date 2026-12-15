@@ -14,6 +14,7 @@ import AdventureLoginPage from './admin/AdventureLoginPage.jsx';
 import VendorRegisterPage from './admin/VendorRegisterPage.jsx';
 import AdminLoginPage from './admin/AdminLoginPage.jsx';
 import { usePanelPwa } from './admin/utils/panelPwa.js';
+import { API_BASE } from './admin/utils/apiConfig.js';
 
 // The 8 Primary Construction & Maintenance Categories with Subcategories
 
@@ -252,7 +253,7 @@ export default function App() {
   // Fetch Services & SubServices dynamically from Backend API on mount
   useEffect(() => {
     // Fetch services from backend
-    fetch('http://localhost:5000/api/v1/services')
+    fetch(`${API_BASE}/api/v1/services`)
       .then(res => res.json())
       .then(data => {
         const backendServices = data.services || data.data || [];
@@ -296,7 +297,7 @@ export default function App() {
       });
 
     // Fetch adventure experiences from backend
-    fetch('http://localhost:5000/api/v1/ent')
+    fetch(`${API_BASE}/api/v1/ent`)
       .then(res => res.json())
       .then(data => {
         const adventures = data.data || data || [];
@@ -403,7 +404,7 @@ export default function App() {
   const loadCustomerBookings = async () => {
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
-      const res = await fetch('http://localhost:5000/api/v1/direct-bookings', {
+      const res = await fetch(`${API_BASE}/api/v1/direct-bookings`, {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       const data = await res.json();
@@ -424,7 +425,7 @@ export default function App() {
 
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
-      const res = await fetch(`http://localhost:5000/api/v1/requests/${requestId}/rate`, {
+      const res = await fetch(`${API_BASE}/api/v1/requests/${requestId}/rate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -461,7 +462,7 @@ export default function App() {
 
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
-      const res = await fetch(`http://localhost:5000/api/v1/direct-bookings/${bookingId}/rate`, {
+      const res = await fetch(`${API_BASE}/api/v1/direct-bookings/${bookingId}/rate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -504,7 +505,7 @@ export default function App() {
   const fetchWebChatMessages = async (context) => {
     const threadId = resolveChatThreadId(context);
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/chat/threads/${threadId}/messages`);
+      const res = await fetch(`${API_BASE}/api/v1/chat/threads/${threadId}/messages`);
       const data = await res.json();
       if (data.success && data.data && data.data.length > 0) {
         setChatMessages(data.data.map(m => ({
@@ -514,7 +515,7 @@ export default function App() {
           time: new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         })));
       }
-      fetch(`http://localhost:5000/api/v1/chat/threads/${threadId}/read`, {
+      fetch(`${API_BASE}/api/v1/chat/threads/${threadId}/read`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reader: 'customer' })
@@ -550,7 +551,7 @@ export default function App() {
 
     const threadId = resolveChatThreadId(activeChat);
     try {
-      await fetch('http://localhost:5000/api/v1/chat/messages', {
+      await fetch(`${API_BASE}/api/v1/chat/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -575,7 +576,7 @@ export default function App() {
   // Fetch all requests for Admin Desk
   const loadAdminRequests = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/v1/requests');
+      const res = await fetch(`${API_BASE}/api/v1/requests`);
       const data = await res.json();
       if (data && data.data && data.data.length > 0) {
         setAllBackendRequests(data.data);
@@ -597,7 +598,7 @@ export default function App() {
   // Helper to create a quick demo request if none exist
   const handleCreateDemoRequest = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/v1/requests', {
+      const res = await fetch(`${API_BASE}/api/v1/requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -638,7 +639,7 @@ export default function App() {
       formData.append('preferredTime', selectedTimeSlot);
       formData.append('addressline', 'B-42, Shastri Nagar, Bhilwara');
 
-      const res = await fetch('http://localhost:5000/api/v1/requests', {
+      const res = await fetch(`${API_BASE}/api/v1/requests`, {
         method: 'POST',
         body: formData
       });
@@ -666,7 +667,7 @@ export default function App() {
     }
 
     try {
-      const res = await fetch('http://localhost:5000/api/v1/quotations', {
+      const res = await fetch(`${API_BASE}/api/v1/quotations`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -702,7 +703,7 @@ export default function App() {
   const handleApproveQuotation = async () => {
     if (liveQuotation?.id) {
       try {
-        await fetch(`http://localhost:5000/api/v1/quotations/${liveQuotation.id}/decision`, {
+        await fetch(`${API_BASE}/api/v1/quotations/${liveQuotation.id}/decision`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ decision: 'ACCEPTED' })

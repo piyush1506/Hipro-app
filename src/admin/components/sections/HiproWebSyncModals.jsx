@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
+import { API_BASE, HIPRO_WEB_API_BASE } from '../../utils/apiConfig.js';
 
 const getAuthHeaders = () => {
   const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
@@ -27,7 +28,7 @@ export function HiproWebSyncModal({
   showToastMsg,
 }) {
   const [mode, setMode] = useState('live'); // 'live' | 'tracking'
-  const [apiUrl, setApiUrl] = useState('https://hindustanprojects.in');
+  const [apiUrl, setApiUrl] = useState(HIPRO_WEB_API_BASE);
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [adminToken, setAdminToken] = useState('');
@@ -68,7 +69,7 @@ export function HiproWebSyncModal({
     setLoadingLive(true);
     setLiveError('');
     try {
-      const res = await fetch('/api/v1/empanelment/live-vendors', {
+      const res = await fetch(`${API_BASE}/api/v1/empanelment/live-vendors`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -103,7 +104,7 @@ export function HiproWebSyncModal({
     setSyncingAll(true);
     setLiveError('');
     try {
-      const res = await fetch('/api/v1/empanelment/sync-from-web', {
+      const res = await fetch(`${API_BASE}/api/v1/empanelment/sync-from-web`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -143,7 +144,7 @@ export function HiproWebSyncModal({
     setVerifying2FA(true);
     setLiveError('');
     try {
-      const res = await fetch('/api/v1/empanelment/verify-hipro-2fa', {
+      const res = await fetch(`${API_BASE}/api/v1/empanelment/verify-hipro-2fa`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -176,7 +177,7 @@ export function HiproWebSyncModal({
   const handleSyncSingleApp = async (app) => {
     setImportingId(app.id || app.trackingId);
     try {
-      const res = await fetch('/api/v1/empanelment/import-tracking', {
+      const res = await fetch(`${API_BASE}/api/v1/empanelment/import-tracking`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({ application: app, apiUrl: apiUrl.trim() || undefined }),
@@ -205,7 +206,7 @@ export function HiproWebSyncModal({
     setImportingTrack(true);
     setLiveError('');
     try {
-      const res = await fetch('/api/v1/empanelment/import-tracking', {
+      const res = await fetch(`${API_BASE}/api/v1/empanelment/import-tracking`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -555,7 +556,7 @@ export function AskQuotationModal({
     }
     setSubmitting(true);
     try {
-      const res = await fetch('/api/v1/empanelment/ask-quotation', {
+      const res = await fetch(`${API_BASE}/api/v1/empanelment/ask-quotation`, {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({

@@ -29,17 +29,7 @@ import {
 } from './components/sections/AdventureVendorSections.jsx';
 import { usePanelPwa } from './utils/panelPwa.js';
 import { PwaInstallButton, PwaOfflineBanner } from './components/ui/PwaControls.jsx';
-
-const API_BASE = (typeof window !== 'undefined' && (
-  window.location.hostname === 'localhost' || 
-  window.location.hostname === '127.0.0.1' ||
-  window.location.hostname.startsWith('192.168.') ||
-  window.location.hostname.startsWith('10.') ||
-  window.location.hostname.startsWith('172.') ||
-  window.location.hostname.endsWith('.local')
-))
-  ? (import.meta.env.VITE_API_BASE_URL || '')
-  : (import.meta.env.VITE_API_BASE_URL || 'https://app.hindustanprojects.in');
+import { API_BASE, getSocketUrl } from './utils/apiConfig.js';
 
 export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -258,7 +248,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
     const currentThreadId = `thread_vendor_${vendorProfile.id}`;
     fetchVendorChatMessages(currentThreadId);
 
-    const socketBase = import.meta.env.VITE_SOCKET_URL || '';
+    const socketBase = getSocketUrl();
 
     const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
     const socket = io(socketBase, {

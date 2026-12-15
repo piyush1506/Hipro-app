@@ -42,6 +42,7 @@ import {
   ChevronDown,
   Layers,
 } from 'lucide-react';
+import { API_BASE } from '../../utils/apiConfig.js';
 
 const CANONICAL_HOST = 'https://www.hindustanprojects.in';
 
@@ -1797,7 +1798,7 @@ export function HiproSmartCardModal({ vendor, isOpen, onClose, t }) {
     setShowBothSides(false);
     setDownloadSuccess('');
     setDownloadMenuOpen(false);
-    fetch('/api/empanelment/content', { cache: 'no-store' })
+    fetch(`${API_BASE}/api/empanelment/content`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         if (json?.success && json.content) {

@@ -20,6 +20,7 @@ import {
   TrendingDown,
   Building2
 } from 'lucide-react';
+import { API_BASE } from '../../utils/apiConfig.js';
 
 export default function ProcurementRFQView({
   selectedLead,
@@ -59,7 +60,7 @@ export default function ProcurementRFQView({
   const fetchProcurementLeads = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/v1/leads');
+      const res = await fetch(`${API_BASE}/api/v1/leads`);
       const data = await res.json();
       if (data.success && Array.isArray(data.leads) && data.leads.length > 0) {
         setAvailableLeads(data.leads);
@@ -88,7 +89,7 @@ export default function ProcurementRFQView({
     }
     setLoading(true);
     try {
-      const res = await fetch(`/api/v1/requirements/lead/${id}`);
+      const res = await fetch(`${API_BASE}/api/v1/requirements/lead/${id}`);
       const data = await res.json();
       if (data.success) {
         setRequirementsData(data.analysis);
@@ -114,13 +115,13 @@ export default function ProcurementRFQView({
         ? `vendorType=MATERIAL&materialCategory=${encodeURIComponent(reqItem.materialCategory)}`
         : `vendorType=LABOR&laborCategory=${encodeURIComponent(reqItem.laborType || reqItem.laborCategory)}`;
 
-      const res = await fetch(`/api/v1/vendors?${categoryParam}&status=active`);
+      const res = await fetch(`${API_BASE}/api/v1/vendors?${categoryParam}&status=active`);
       const data = await res.json();
       if (data.success) {
         const isAdv = (v) => String(v?.category || '').trim().toLowerCase().includes('adventure');
         // If no vendors matched specific category, fetch all vendors of that type
         if (data.vendors.length === 0) {
-          const fallbackRes = await fetch(`/api/v1/vendors?vendorType=${type}&status=active`);
+          const fallbackRes = await fetch(`${API_BASE}/api/v1/vendors?vendorType=${type}&status=active`);
           const fallbackData = await fallbackRes.json();
           setMatchingVendors((fallbackData.vendors || []).filter((v) => !isAdv(v)));
         } else {
@@ -136,7 +137,7 @@ export default function ProcurementRFQView({
     if (!selectedReq || selectedVendorIds.length === 0) return;
     setSendingRFQ(true);
     try {
-      const res = await fetch('/api/v1/rfq/send', {
+      const res = await fetch(`${API_BASE}/api/v1/rfq/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -166,7 +167,7 @@ export default function ProcurementRFQView({
     setComparingReq({ ...reqItem, type });
     setLoadingQuotes(true);
     try {
-      const res = await fetch(`/api/v1/rfq/compare/${reqItem.id}?type=${type}`);
+      const res = await fetch(`${API_BASE}/api/v1/rfq/compare/${reqItem.id}?type=${type}`);
       const data = await res.json();
       if (data.success) {
         setRfqQuotes(data.rfqs || []);
@@ -182,7 +183,7 @@ export default function ProcurementRFQView({
     if (!confirm('Confirm assignment of this vendor quotation? This will lock in the budget and notify the vendor.')) return;
     setAssigningId(rfqId);
     try {
-      const res = await fetch(`/api/v1/rfq/${rfqId}/assign`, {
+      const res = await fetch(`${API_BASE}/api/v1/rfq/${rfqId}/assign`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' }
       });
