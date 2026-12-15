@@ -16,6 +16,8 @@ import SiteEngineerPanel from './components/engineer/SiteEngineerPanel.jsx';
 import TelecallerPanel from './components/telecaller/TelecallerPanel.jsx';
 import PurchaserPanel from './components/purchaser/PurchaserPanel.jsx';
 import { isAdventureVendor, isAdventureItem } from './utils/domainScope.js';
+import { usePanelPwa } from './utils/panelPwa.js';
+import { PwaInstallButton, PwaOfflineBanner } from './components/ui/PwaControls.jsx';
 import QuotationsSection from './components/sections/QuotationsSection.jsx';
 import VendorsSection from './components/sections/VendorsSection.jsx';
 import ChatSection from './components/sections/ChatSection.jsx';
@@ -238,6 +240,16 @@ export default function AdminApp({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [isSyncing, setIsSyncing] = useState(false);
+
+  const isDedicatedMobilePanel = ['CIVIL_ENGINEER', 'TELECALLER', 'PURCHASE_PERSON'].includes(currentUserRole);
+  const adminPwa = usePanelPwa({
+    id: 'operations-console',
+    name: 'Hipro Operations Console',
+    shortName: 'Hipro Admin',
+    description: 'Master operations console for Hindustan Projects.',
+    themeColor: '#2563EB',
+    enabled: Boolean(currentUserRole && !isDedicatedMobilePanel),
+  });
 
   // Cross-section navigation context
   const [selectedLeadForReq, setSelectedLeadForReq] = useState(null);
@@ -1012,6 +1024,7 @@ export default function AdminApp({
 
       {/* Main Content */}
       <div className="flex-1 md:ml-60 flex flex-col min-w-0">
+        <PwaOfflineBanner isOnline={adminPwa.isOnline} />
         <header className="h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
           <div className="flex items-center gap-3">
             <button
@@ -1027,6 +1040,7 @@ export default function AdminApp({
           </div>
 
           <div className="flex items-center gap-2">
+            <PwaInstallButton pwa={adminPwa} panelName="Operations Console" />
             <button
               type="button"
               onClick={() => fetchAllData(true)}

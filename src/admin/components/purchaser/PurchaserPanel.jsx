@@ -19,6 +19,8 @@ import {
   X,
 } from 'lucide-react';
 import { isAdventureItem, isAdventureVendor } from '../../utils/domainScope.js';
+import { usePanelPwa } from '../../utils/panelPwa.js';
+import { PwaInstallButton, PwaOfflineBanner, PwaStatusCard } from '../ui/PwaControls.jsx';
 
 const getAuthHeaders = () => {
   const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
@@ -302,6 +304,14 @@ export default function PurchaserPanel({
   const priorityLead =
     constructionLeads.find((l) => l.status === 'REQUIREMENTS_CREATED') || constructionLeads[0] || null;
 
+  const pwa = usePanelPwa({
+    id: 'purchaser-desk',
+    name: 'Hipro Purchaser Desk',
+    shortName: 'Purchaser',
+    description: 'Procurement console for material RFQs, vendor quotes, and supplier sourcing.',
+    themeColor: '#2563EB',
+  });
+
   const navItems = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'sourcing', label: 'RFQs', icon: Package, badge: constructionLeads.length },
@@ -329,6 +339,7 @@ export default function PurchaserPanel({
 
       {/* Mobile-First Sticky App Bar (No Admin Sidebar) */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
+        <PwaOfflineBanner isOnline={pwa.isOnline} />
         <div className="max-w-3xl mx-auto px-2.5 sm:px-4 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -350,6 +361,7 @@ export default function PurchaserPanel({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <PwaInstallButton pwa={pwa} panelName="Purchaser Desk" />
             <button
               type="button"
               onClick={() => syncAll(true)}
@@ -935,6 +947,8 @@ export default function PurchaserPanel({
                 </button>
               )}
             </div>
+
+            <PwaStatusCard pwa={pwa} panelName="Purchaser Desk" />
           </div>
         )}
       </main>

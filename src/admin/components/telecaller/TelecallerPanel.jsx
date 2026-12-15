@@ -26,6 +26,8 @@ import {
 } from 'lucide-react';
 import ChatSection from '../sections/ChatSection.jsx';
 import { isAdventureItem } from '../../utils/domainScope.js';
+import { usePanelPwa } from '../../utils/panelPwa.js';
+import { PwaInstallButton, PwaOfflineBanner, PwaStatusCard } from '../ui/PwaControls.jsx';
 
 const LEAD_STATUS_META = {
   NEW: { label: 'New Lead', badge: 'bg-blue-50 text-blue-700 border-blue-200' },
@@ -422,6 +424,14 @@ export default function TelecallerPanel({
   const priorityLead = newLeads[0] || contactedLeads[0] || null;
   const activeCartCount = Number(activityMetrics?.activeCartLeads) || activeCartExplorers.filter((c) => c.hasActiveCart).length;
 
+  const pwa = usePanelPwa({
+    id: 'telecaller-desk',
+    name: 'Hipro Telecaller Desk',
+    shortName: 'Telecaller',
+    description: 'Mobile call desk for lead qualification, active carts, and customer chat.',
+    themeColor: '#2563EB',
+  });
+
   const navItems = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'leads', label: 'Leads', icon: ClipboardList, badge: newLeads.length },
@@ -449,6 +459,7 @@ export default function TelecallerPanel({
 
       {/* Mobile-First Sticky App Bar (No Admin Sidebar) */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
+        <PwaOfflineBanner isOnline={pwa.isOnline} />
         <div className="max-w-3xl mx-auto px-2.5 sm:px-4 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -471,6 +482,7 @@ export default function TelecallerPanel({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <PwaInstallButton pwa={pwa} panelName="Telecaller Desk" />
             <button
               type="button"
               onClick={() => syncAll(true)}
@@ -1193,6 +1205,8 @@ export default function TelecallerPanel({
                 </button>
               )}
             </div>
+
+            <PwaStatusCard pwa={pwa} panelName="Telecaller Desk" />
           </div>
         )}
       </main>

@@ -27,6 +27,8 @@ import {
   AdventureVendorDashboardOverview,
   AdventureExperiencesCatalogTab,
 } from './components/sections/AdventureVendorSections.jsx';
+import { usePanelPwa } from './utils/panelPwa.js';
+import { PwaInstallButton, PwaOfflineBanner } from './components/ui/PwaControls.jsx';
 
 const API_BASE = (typeof window !== 'undefined' && (
   window.location.hostname === 'localhost' || 
@@ -197,6 +199,17 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
     return empStatus === 'APPROVED' || Boolean(vendorProfile.documentsVerified);
   }, [vendorProfile]);
   const isAdventure = !!vendorProfile && (vendorProfile.category || '').toLowerCase().includes('adventure');
+
+  const pwa = usePanelPwa({
+    id: isAdventure ? 'adventure-partner' : 'vendor-partner',
+    name: isAdventure ? 'Hipro Adventure Partner' : 'Hipro Vendor Partner',
+    shortName: isAdventure ? 'Adventure' : 'Vendor App',
+    description: isAdventure
+      ? 'Adventure partner portal for bookings, experiences, and schedules.'
+      : 'Vendor portal for quotation requests, RFQs, and Smart ID Card.',
+    themeColor: isAdventure ? '#0F766E' : '#DC2626',
+    enabled: Boolean(vendorProfile),
+  });
 
   // Guard: render loading state until vendor profile is available
   if (!vendorProfile) {
@@ -1202,6 +1215,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
       {/* MAIN CONTENT */}
       <div className="flex-1 md:pl-64 lg:pl-72 flex flex-col min-w-0">
+        <PwaOfflineBanner isOnline={pwa.isOnline} />
         <header className="h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 px-4 sm:px-8 flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
             <button onClick={() => setSidebarOpen(!sidebarOpen)} className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 border border-slate-200/80 transition-all">
@@ -1230,6 +1244,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <PwaInstallButton pwa={pwa} panelName={isAdventure ? 'Adventure Partner' : 'Vendor Partner'} />
             <button
               type="button"
               onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}

@@ -13,6 +13,7 @@ import LoginPage from './admin/LoginPage.jsx';
 import AdventureLoginPage from './admin/AdventureLoginPage.jsx';
 import VendorRegisterPage from './admin/VendorRegisterPage.jsx';
 import AdminLoginPage from './admin/AdminLoginPage.jsx';
+import { usePanelPwa } from './admin/utils/panelPwa.js';
 
 // The 8 Primary Construction & Maintenance Categories with Subcategories
 
@@ -167,6 +168,15 @@ export default function App() {
       return (token && role === 'VENDOR') ? 'vendor' : 'login';
     }
     return 'login';
+  });
+
+  usePanelPwa({
+    id: 'customer-app',
+    name: 'Hipro - Hindustan Projects',
+    shortName: 'Hipro',
+    description: 'Construction inspections, home renovations, and adventure bookings.',
+    themeColor: '#1D4ED8',
+    enabled: !['admin', 'vendor'].includes(viewMode),
   });
 
   // Listen for navigation changes

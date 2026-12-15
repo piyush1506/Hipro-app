@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import RequirementBuilderView from '../pipeline/RequirementBuilderView.jsx';
 import { isAdventureItem, isAdventureVendor } from '../../utils/domainScope.js';
+import { usePanelPwa } from '../../utils/panelPwa.js';
+import { PwaInstallButton, PwaOfflineBanner, PwaStatusCard } from '../ui/PwaControls.jsx';
 
 const PROJECT_STAGES = [
   { key: 'PLANNING', short: 'Plan' },
@@ -110,6 +112,14 @@ export default function SiteEngineerPanel({
   const notify = (msg, type = 'info') => {
     if (showToastMsg) showToastMsg(msg, type);
   };
+
+  const pwa = usePanelPwa({
+    id: 'site-engineer',
+    name: 'Hipro Site Engineer',
+    shortName: 'Engineer',
+    description: 'Field inspection console for site visits, BOQs, and active construction sites.',
+    themeColor: '#2563EB',
+  });
 
   // Strict Construction-only scoping for all lists
   const constructionLeads = useMemo(
@@ -368,6 +378,7 @@ export default function SiteEngineerPanel({
 
       {/* Mobile-First Sticky App Bar (No Admin Sidebar) */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
+        <PwaOfflineBanner isOnline={pwa.isOnline} />
         <div className="max-w-3xl mx-auto px-2.5 sm:px-4 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -389,6 +400,7 @@ export default function SiteEngineerPanel({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <PwaInstallButton pwa={pwa} panelName="Site Engineer" />
             <button
               type="button"
               onClick={() => syncAll(true)}
@@ -1194,6 +1206,8 @@ export default function SiteEngineerPanel({
                 </button>
               )}
             </div>
+
+            <PwaStatusCard pwa={pwa} panelName="Site Engineer" />
 
             {/* Verified Construction Vendors Directory */}
             <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
