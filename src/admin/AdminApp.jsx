@@ -327,12 +327,19 @@ export default function AdminApp({
             return;
           }
           const verifiedPerms = getStaffPermissions(data.staff);
+          const verifiedDisplay = getRoleDisplayName(data.staff);
           setCurrentUserRole(verifiedRole);
-          setRoleDisplayName(getRoleDisplayName(data.staff));
+          setRoleDisplayName(verifiedDisplay);
           setUserPermissions(verifiedPerms);
           setCurrentUserStaff(data.staff);
           setActiveTab(findInitialTab(verifiedRole, verifiedPerms));
           clearLegacyRoleCache();
+          try {
+            localStorage.setItem('hipro_user_role', verifiedRole);
+            localStorage.setItem('hipro_user_role_display', verifiedDisplay || verifiedRole);
+            localStorage.setItem('hipro_user', JSON.stringify(data.staff));
+            localStorage.setItem('hipro_permissions', JSON.stringify(verifiedPerms));
+          } catch (_) {}
         }
       } catch (err) {
         console.error('Session verification error:', err);

@@ -14,6 +14,14 @@ import VendorRegisterPage from './admin/VendorRegisterPage.jsx';
 import AdminLoginPage from './admin/AdminLoginPage.jsx';
 import { usePanelPwa } from './admin/utils/panelPwa.js';
 import { API_BASE } from './admin/utils/apiConfig.js';
+import {
+  clearStoredSession,
+  getRoleDisplayName,
+  getStaffPermissions,
+  getStaffRoleName,
+  isStaffRole,
+  normalizeRoleName
+} from './admin/authUtils.js';
 
 // The 8 Primary Construction & Maintenance Categories with Subcategories
 
@@ -147,25 +155,36 @@ const isAdminRouteMatch = (pathname, hash, search) => {
   );
 };
 
+const resolveStoredViewMode = (pathname, hash, search) => {
+  const token = localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token');
+  const rawRole = localStorage.getItem('hipro_user_role');
+  const role = normalizeRoleName(rawRole);
+
+  if (hash === '#client') return 'client';
+  if (isAdminRouteMatch(pathname, hash, search)) {
+    if (search.includes('redirect=')) {
+      try { window.history.replaceState(null, '', ADMIN_ROUTE); } catch (e) { }
+    }
+    return (token && isStaffRole(role)) ? 'admin' : 'admin_login';
+  }
+  if (hash.includes('register') || pathname.includes('/register')) return 'register';
+
+  if (token) {
+    if (role === 'VENDOR' || (!role && localStorage.getItem('hipro_vendor'))) return 'vendor';
+    if (isStaffRole(role)) return 'admin';
+  }
+  if (hash.includes('adventure-login') || pathname.includes('/adventure-login')) return 'adventure_login';
+  return 'login';
+};
+
 export default function App() {
   const [viewMode, setViewMode] = useState(() => {
     if (typeof window !== 'undefined') {
-      const hash = window.location.hash.toLowerCase();
-      const path = window.location.pathname.toLowerCase();
-      const search = window.location.search.toLowerCase();
-      const token = localStorage.getItem('hipro_auth_token');
-      const role = localStorage.getItem('hipro_user_role');
-
-      if (hash === '#client') return 'client';
-      if (isAdminRouteMatch(path, hash, search)) {
-        if (search.includes('redirect=')) {
-          try { window.history.replaceState(null, '', ADMIN_ROUTE); } catch (e) { }
-        }
-        return (token && role && role !== 'VENDOR') ? 'admin' : 'admin_login';
-      }
-      if (hash.includes('register') || path.includes('/register')) return 'register';
-      if (hash.includes('adventure-login') || path.includes('/adventure-login')) return 'adventure_login';
-      return (token && role === 'VENDOR') ? 'vendor' : 'login';
+      return resolveStoredViewMode(
+        window.location.pathname.toLowerCase(),
+        window.location.hash.toLowerCase(),
+        window.location.search.toLowerCase()
+      );
     }
     return 'login';
   });
@@ -182,23 +201,13 @@ export default function App() {
   // Listen for navigation changes
   useEffect(() => {
     const handleLocationChange = () => {
-      const hash = window.location.hash.toLowerCase();
-      const path = window.location.pathname.toLowerCase();
-      const search = window.location.search.toLowerCase();
-      const token = localStorage.getItem('hipro_auth_token');
-      const role = localStorage.getItem('hipro_user_role');
-
-      if (hash === '#client') {
-        setViewMode('client');
-      } else if (isAdminRouteMatch(path, hash, search)) {
-        setViewMode((token && role && role !== 'VENDOR') ? 'admin' : 'admin_login');
-      } else if (hash.includes('register') || path.includes('/register')) {
-        setViewMode('register');
-      } else if (hash.includes('adventure-login') || path.includes('/adventure-login')) {
-        setViewMode('adventure_login');
-      } else {
-        setViewMode((token && role === 'VENDOR') ? 'vendor' : 'login');
-      }
+      setViewMode(
+        resolveStoredViewMode(
+          window.location.pathname.toLowerCase(),
+          window.location.hash.toLowerCase(),
+          window.location.search.toLowerCase()
+        )
+      );
     };
 
     window.addEventListener('popstate', handleLocationChange);
@@ -207,6 +216,44 @@ export default function App() {
       window.removeEventListener('popstate', handleLocationChange);
       window.removeEventListener('hashchange', handleLocationChange);
     };
+  }, []);
+
+  // Recover session role if token exists in storage without a cached role
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const token = localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token');
+    const cachedRole = normalizeRoleName(localStorage.getItem('hipro_user_role'));
+    if (!token || cachedRole) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const headers = { Authorization: `Bearer ${token}` };
+        const staffRes = await fetch(`${API_BASE}/api/v1/staff/me`, { headers, cache: 'no-store' });
+        if (staffRes.ok) {
+          const data = await staffRes.json().catch(() => ({}));
+          const staff = data?.staff;
+          const role = getStaffRoleName(staff);
+          if (role && !cancelled) {
+            localStorage.setItem('hipro_auth_token', token);
+            localStorage.setItem('hipro_user_role', role);
+            localStorage.setItem('hipro_user_role_display', getRoleDisplayName(staff) || role);
+            localStorage.setItem('hipro_user', JSON.stringify(staff));
+            localStorage.setItem('hipro_permissions', JSON.stringify(getStaffPermissions(staff)));
+            setViewMode('admin');
+            return;
+          }
+        }
+        const vendorRes = await fetch(`${API_BASE}/api/v1/vendors/my-jobs`, { headers, cache: 'no-store' });
+        if (vendorRes.ok && !cancelled) {
+          localStorage.setItem('hipro_auth_token', token);
+          localStorage.setItem('hipro_user_role', 'VENDOR');
+          setViewMode('vendor');
+        }
+      } catch (_) {}
+    })();
+
+    return () => { cancelled = true; };
   }, []);
 
   const [currentScreen, setCurrentScreen] = useState('home');
@@ -876,10 +923,7 @@ export default function App() {
     return (
       <VendorPanel
         onLogout={() => {
-          localStorage.removeItem('hipro_auth_token');
-          localStorage.removeItem('hipro_user_role');
-          localStorage.removeItem('hipro_user');
-          localStorage.removeItem('hipro_vendor');
+          clearStoredSession();
           try { window.history.replaceState(null, '', '/'); } catch (e) { }
           setViewMode('login');
         }}
@@ -891,18 +935,12 @@ export default function App() {
       <AdminApp
         onSwitchToCustomerApp={() => setViewMode('client')}
         onSwitchToVendor={() => {
-          localStorage.removeItem('hipro_auth_token');
-          localStorage.removeItem('hipro_user_role');
-          localStorage.removeItem('hipro_user');
-          localStorage.removeItem('hipro_vendor');
+          clearStoredSession();
           try { window.history.replaceState(null, '', '/'); } catch (e) { }
           setViewMode('login');
         }}
         onLogout={() => {
-          localStorage.removeItem('hipro_auth_token');
-          localStorage.removeItem('hipro_user_role');
-          localStorage.removeItem('hipro_user');
-          localStorage.removeItem('hipro_vendor');
+          clearStoredSession();
           try { window.history.replaceState(null, '', ADMIN_ROUTE); } catch (e) { }
           setViewMode('admin_login');
         }}

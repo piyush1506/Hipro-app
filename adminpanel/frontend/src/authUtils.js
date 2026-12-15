@@ -1,5 +1,7 @@
 const AUTH_STORAGE_KEYS = [
   'hipro_auth_token',
+  'vendor_token',
+  'hipro_vendor_token',
   'hipro_user_role',
   'hipro_user_role_display',
   'hipro_permissions',
@@ -8,10 +10,9 @@ const AUTH_STORAGE_KEYS = [
 ];
 
 const LEGACY_ROLE_STORAGE_KEYS = [
-  'hipro_user_role',
-  'hipro_user_role_display',
-  'hipro_permissions',
-  'hipro_user'
+  'hipro_role',
+  'user_role',
+  'admin_role'
 ];
 
 export function normalizeRoleName(value) {

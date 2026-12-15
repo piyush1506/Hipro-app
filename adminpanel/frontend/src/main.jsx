@@ -98,12 +98,20 @@ function AppRoot() {
           const role = getStaffRoleName(staff);
 
           if (role) {
+            const perms = getStaffPermissions(staff);
+            const displayRole = getRoleDisplayName(staff);
             clearLegacyRoleCache();
+            try {
+              localStorage.setItem('hipro_user_role', role);
+              localStorage.setItem('hipro_user_role_display', displayRole || role);
+              localStorage.setItem('hipro_user', JSON.stringify(staff));
+              localStorage.setItem('hipro_permissions', JSON.stringify(perms));
+            } catch (_) {}
             if (!cancelled) {
               setAuthState({
                 isAuthenticated: true,
                 role,
-                permissions: getStaffPermissions(staff),
+                permissions: perms,
                 staff,
                 isVerifying: false
               });
@@ -120,6 +128,9 @@ function AppRoot() {
 
         if (vendorRes.ok) {
           clearLegacyRoleCache();
+          try {
+            localStorage.setItem('hipro_user_role', 'VENDOR');
+          } catch (_) {}
           if (!cancelled) {
             setAuthState({
               isAuthenticated: true,
@@ -132,10 +143,37 @@ function AppRoot() {
           return;
         }
 
-        console.warn('Invalid, expired, or deactivated session. Resetting authentication.');
-        clearStoredSession();
+        // Only wipe stored session if server explicitly rejects the token (401/403/404),
+        // not when backend is waking up / transiently returning 5xx.
+        const isTransientError = staffRes.status >= 500 || vendorRes.status >= 500;
+        if (!isTransientError) {
+          console.warn('Invalid, expired, or deactivated session. Resetting authentication.');
+          clearStoredSession();
+          if (!cancelled) {
+            setAuthState({ isAuthenticated: false, role: null, permissions: [], staff: null, isVerifying: false });
+          }
+          return;
+        }
+
+        const cachedRole = normalizeRoleName(localStorage.getItem('hipro_user_role'));
         if (!cancelled) {
-          setAuthState({ isAuthenticated: false, role: null, permissions: [], staff: null, isVerifying: false });
+          if (cachedRole) {
+            let cachedStaff = null;
+            let cachedPerms = [];
+            try {
+              cachedStaff = JSON.parse(localStorage.getItem('hipro_user') || 'null');
+              cachedPerms = JSON.parse(localStorage.getItem('hipro_permissions') || '[]');
+            } catch (_) {}
+            setAuthState({
+              isAuthenticated: true,
+              role: cachedRole,
+              permissions: Array.isArray(cachedPerms) ? cachedPerms : [],
+              staff: cachedStaff,
+              isVerifying: false
+            });
+          } else {
+            setAuthState({ isAuthenticated: false, role: null, permissions: [], staff: null, isVerifying: false });
+          }
         }
       } catch (err) {
         // Fail closed for the UI. Keep the token so a later reload can retry when the server is reachable.
