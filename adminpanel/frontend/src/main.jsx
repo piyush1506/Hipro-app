@@ -3,7 +3,6 @@ import ReactDOM from 'react-dom/client';
 import AdminApp from './AdminApp.jsx';
 import VendorPanel from './VendorPanel.jsx';
 import LoginPage from './LoginPage.jsx';
-import AdventureLoginPage from './AdventureLoginPage.jsx';
 import AdminLoginPage from './AdminLoginPage.jsx';
 import VendorRegisterPage from './VendorRegisterPage.jsx';
 import {
@@ -258,7 +257,7 @@ function AppRoot() {
     clearStoredSession();
     if (typeof window !== 'undefined') {
       try {
-        const nextPath = nextView === 'admin' ? ADMIN_ROUTE : nextView === 'adventure_login' ? '/adventure-login' : '/';
+        const nextPath = nextView === 'admin' ? ADMIN_ROUTE : '/';
         window.history.replaceState(null, '', nextPath);
       } catch (e) { }
     }
@@ -286,7 +285,12 @@ function AppRoot() {
   // Dedicated Admin & Staff Route (`/master-console`)
   if (targetPortal === 'admin') {
     if (!authState.isAuthenticated || !isStaffRole(authState.role)) {
-      return <AdminLoginPage onLoginSuccess={handleLoginSuccess} />;
+      return (
+        <AdminLoginPage
+          onLoginSuccess={handleLoginSuccess}
+          onSwitchToVendor={() => navigatePortal('vendor')}
+        />
+      );
     }
     return (
       <AdminApp
@@ -311,30 +315,18 @@ function AppRoot() {
         <VendorRegisterPage
           initialCategory={selectedRegisterCategory}
           onRegisterSuccess={handleLoginSuccess}
-          onSwitchToLogin={() => navigatePortal(selectedRegisterCategory === 'Adventure' ? 'adventure_login' : 'vendor')}
-        />
-      );
-    }
-    if (targetPortal === 'adventure_login') {
-      return (
-        <AdventureLoginPage
-          onLoginSuccess={handleLoginSuccess}
-          onSwitchToConstructionLogin={() => navigatePortal('vendor')}
-          onSwitchToRegister={(cat) => {
-            setSelectedRegisterCategory(cat || 'Adventure');
-            navigatePortal('register');
-          }}
+          onSwitchToLogin={() => navigatePortal('vendor')}
         />
       );
     }
     return (
       <LoginPage
         onLoginSuccess={handleLoginSuccess}
-        onSwitchToAdventureLogin={() => navigatePortal('adventure_login')}
         onSwitchToRegister={(cat) => {
           if (cat) setSelectedRegisterCategory(cat);
           navigatePortal('register');
         }}
+        onSwitchToStaff={() => navigatePortal('admin')}
       />
     );
   }
@@ -342,7 +334,7 @@ function AppRoot() {
   // Authenticated: Render Vendor & Operator Portal
   return (
     <VendorPanel
-      onLogout={(next) => handleLogout(next === 'adventure_login' ? 'adventure_login' : 'vendor')}
+      onLogout={() => handleLogout('vendor')}
     />
   );
 }

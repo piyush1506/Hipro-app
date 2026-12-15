@@ -12,7 +12,7 @@ import {
 } from './authUtils.js';
 import { API_BASE } from './utils/apiConfig.js';
 
-export default function AdminLoginPage({ onLoginSuccess }) {
+export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendor }) {
   const [operatorCategory, setOperatorCategory] = useState('Staff');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
@@ -318,6 +318,19 @@ export default function AdminLoginPage({ onLoginSuccess }) {
           </div>
         </div>
       </main>
+
+      <footer className="relative z-10 py-4 px-4 text-center">
+        <button
+          type="button"
+          onClick={() => {
+            if (onSwitchToVendor) onSwitchToVendor();
+            else if (typeof window !== 'undefined') window.location.href = '/';
+          }}
+          className="text-[11px] font-normal text-slate-400/80 hover:text-slate-600 transition-colors cursor-pointer"
+        >
+          ← Vendor Login
+        </button>
+      </footer>
     </div>
   );
 }

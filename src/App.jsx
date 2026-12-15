@@ -10,7 +10,6 @@ import {
 import AdminApp from './admin/AdminApp.jsx';
 import VendorPanel from './admin/VendorPanel.jsx';
 import LoginPage from './admin/LoginPage.jsx';
-import AdventureLoginPage from './admin/AdventureLoginPage.jsx';
 import VendorRegisterPage from './admin/VendorRegisterPage.jsx';
 import AdminLoginPage from './admin/AdminLoginPage.jsx';
 import { usePanelPwa } from './admin/utils/panelPwa.js';
@@ -828,7 +827,15 @@ export default function App() {
   const showBottomNav = ['home', 'services', 'my_bookings', 'projects', 'profile'].includes(currentScreen);
 
   if (viewMode === 'admin_login') {
-    return <AdminLoginPage onLoginSuccess={() => setViewMode('admin')} />;
+    return (
+      <AdminLoginPage
+        onLoginSuccess={() => setViewMode('admin')}
+        onSwitchToVendor={() => {
+          try { window.history.pushState(null, '', '/'); } catch (e) { }
+          setViewMode('login');
+        }}
+      />
+    );
   }
   if (viewMode === 'register') {
     return (
@@ -844,28 +851,7 @@ export default function App() {
       />
     );
   }
-  if (viewMode === 'adventure_login') {
-    return (
-      <AdventureLoginPage
-        onLoginSuccess={(role) => {
-          if (role && role !== 'VENDOR') {
-            setViewMode('admin');
-          } else {
-            setViewMode('vendor');
-          }
-        }}
-        onSwitchToConstructionLogin={() => {
-          try { window.history.pushState(null, '', '/'); } catch (e) { }
-          setViewMode('login');
-        }}
-        onSwitchToRegister={() => {
-          try { window.history.pushState(null, '', '/register'); } catch (e) { }
-          setViewMode('register');
-        }}
-      />
-    );
-  }
-  if (viewMode === 'login') {
+  if (viewMode === 'login' || viewMode === 'adventure_login') {
     return (
       <LoginPage
         onLoginSuccess={(role) => {
@@ -875,13 +861,13 @@ export default function App() {
             setViewMode('vendor');
           }
         }}
-        onSwitchToAdventureLogin={() => {
-          try { window.history.pushState(null, '', '/adventure-login'); } catch (e) { }
-          setViewMode('adventure_login');
-        }}
         onSwitchToRegister={() => {
           try { window.history.pushState(null, '', '/register'); } catch (e) { }
           setViewMode('register');
+        }}
+        onSwitchToStaff={() => {
+          try { window.history.pushState(null, '', ADMIN_ROUTE); } catch (e) { }
+          setViewMode('admin_login');
         }}
       />
     );
@@ -889,14 +875,13 @@ export default function App() {
   if (viewMode === 'vendor') {
     return (
       <VendorPanel
-        onLogout={(next) => {
+        onLogout={() => {
           localStorage.removeItem('hipro_auth_token');
           localStorage.removeItem('hipro_user_role');
           localStorage.removeItem('hipro_user');
           localStorage.removeItem('hipro_vendor');
-          const nextMode = next === 'adventure_login' ? 'adventure_login' : 'login';
-          try { window.history.replaceState(null, '', nextMode === 'adventure_login' ? '/adventure-login' : '/'); } catch (e) { }
-          setViewMode(nextMode);
+          try { window.history.replaceState(null, '', '/'); } catch (e) { }
+          setViewMode('login');
         }}
       />
     );
