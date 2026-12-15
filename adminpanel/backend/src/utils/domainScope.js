@@ -91,18 +91,32 @@ function isAdventureItem(record) {
   return candidates.some((val) => isAdventureText(val));
 }
 
-function buildNonAdventureAndConditions(fields = ['serviceName', 'subServiceName']) {
+function buildNonAdventureAndConditions(fields = ['serviceName', 'subServiceName'], nullableFields = []) {
   const terms = getDynamicAdventureTerms();
-  const orMatchers = [];
+  const conditions = [];
+
   for (const field of fields) {
-    for (const term of terms) {
-      orMatchers.push({ [field]: { contains: term, mode: 'insensitive' } });
+    if (field === 'source') {
+      conditions.push({ source: { notIn: ['ENT', 'ADVENTURE'] } });
+      continue;
+    }
+
+    if (terms.length === 0) continue;
+
+    const matchAnyTerm = {
+      OR: terms.map((term) => ({ [field]: { contains: term, mode: 'insensitive' } }))
+    };
+
+    if (nullableFields.includes(field)) {
+      conditions.push({
+        OR: [{ [field]: null }, { NOT: matchAnyTerm }]
+      });
+    } else {
+      conditions.push({ NOT: matchAnyTerm });
     }
   }
-  if (fields.includes('source')) {
-    orMatchers.push({ source: { in: ['ENT', 'ADVENTURE'] } });
-  }
-  return orMatchers.length > 0 ? [{ NOT: { OR: orMatchers } }] : [];
+
+  return conditions;
 }
 
 module.exports = {

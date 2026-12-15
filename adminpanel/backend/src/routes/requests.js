@@ -405,7 +405,7 @@ router.get('/', authenticate, async (req, res) => {
     const where = {};
     const userRole = String(req.user.role || '').toUpperCase();
     const isAdmin = userRole === 'ADMIN' || userRole === 'SUPER_ADMIN';
-    const isCivilEngineer = userRole === 'CIVIL_ENGINEER';
+    const isCivilEngineer = userRole === 'CIVIL_ENGINEER' || userRole.includes('ENGINEER');
     const isVendor = userRole === 'VENDOR';
 
     if (isAdmin) {
@@ -509,7 +509,7 @@ router.get('/:id', authenticate, async (req, res) => {
 
     const reqRole = String(req.user.role || '').toUpperCase();
     const isAdmin = reqRole === 'ADMIN' || reqRole === 'SUPER_ADMIN';
-    const isCivilEngineer = reqRole === 'CIVIL_ENGINEER';
+    const isCivilEngineer = reqRole === 'CIVIL_ENGINEER' || reqRole.includes('ENGINEER');
     const isOwner = req.user.id === request.userId;
     const isAssignedVendor = reqRole === 'VENDOR' && (
       req.user.vendorId === request.vendorId || req.user.id === request.vendorId

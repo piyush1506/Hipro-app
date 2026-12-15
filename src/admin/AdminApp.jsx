@@ -536,25 +536,46 @@ export default function AdminApp({
     }
   };
 
-  const fetchAllData = async (showFeedback = false) => {
+  const fetchAllData = async (showFeedback = false, roleOverride = null) => {
+    const role = roleOverride || currentUserRole;
+    if (!role) return;
     setIsSyncing(true);
     try {
-      await Promise.all([
-        fetchStats(),
-        fetchRequests(),
-        fetchQuotations(),
-        fetchVendors(),
-        fetchServices(),
-        fetchUsers(),
-        fetchSlides(),
-        fetchOffers(),
-        fetchChatThreads(),
-        fetchDirectBookings(),
-        fetchCustomerActivity(),
-        ['CIVIL_ENGINEER', 'TELECALLER', 'PURCHASE_PERSON'].includes(currentUserRole) ? Promise.resolve() : fetchEntData(),
-        fetchOperationalCities(),
-        fetchPartners()
-      ]);
+      if (role === 'CIVIL_ENGINEER') {
+        await Promise.all([
+          fetchRequests(),
+          fetchVendors(),
+          fetchQuotations()
+        ]);
+      } else if (role === 'TELECALLER') {
+        await Promise.all([
+          fetchCustomerActivity(),
+          fetchChatThreads(),
+          fetchDirectBookings()
+        ]);
+      } else if (role === 'PURCHASE_PERSON') {
+        await Promise.all([
+          fetchVendors(),
+          fetchQuotations()
+        ]);
+      } else {
+        await Promise.all([
+          fetchStats(),
+          fetchRequests(),
+          fetchQuotations(),
+          fetchVendors(),
+          fetchServices(),
+          fetchUsers(),
+          fetchSlides(),
+          fetchOffers(),
+          fetchChatThreads(),
+          fetchDirectBookings(),
+          fetchCustomerActivity(),
+          fetchEntData(),
+          fetchOperationalCities(),
+          fetchPartners()
+        ]);
+      }
       if (showFeedback) showToastMsg('Data synced', 'success');
     } catch {
       if (showFeedback) showToastMsg('Failed to sync with API', 'error');
@@ -563,15 +584,20 @@ export default function AdminApp({
     }
   };
 
-  // Initial load + 15s background polling
+  // Initial load + 15s background polling once staff role is verified
   useEffect(() => {
-    fetchAllData();
+    if (!currentUserRole) return;
+    fetchAllData(false, currentUserRole);
     const interval = setInterval(() => {
-      fetchStats();
-      fetchRequests();
+      if (!['CIVIL_ENGINEER', 'TELECALLER', 'PURCHASE_PERSON'].includes(currentUserRole)) {
+        fetchStats();
+      }
+      if (!['TELECALLER', 'PURCHASE_PERSON'].includes(currentUserRole)) {
+        fetchRequests();
+      }
     }, 15000);
     return () => clearInterval(interval);
-  }, []);
+  }, [currentUserRole]);
 
   // Real-Time Socket.IO
   useEffect(() => {

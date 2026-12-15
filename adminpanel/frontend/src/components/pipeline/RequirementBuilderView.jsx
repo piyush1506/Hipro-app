@@ -16,7 +16,8 @@ import {
   ArrowLeft,
   ChevronDown,
   Building2,
-  ArrowRight
+  ArrowRight,
+  RefreshCw
 } from 'lucide-react';
 import { isAdventureItem } from '../../utils/domainScope.js';
 import { API_BASE } from '../../utils/apiConfig.js';
@@ -62,13 +63,83 @@ const UNIT_OPTIONS = [
   'Points'
 ];
 
+function buildCombinedBoqOptions(rawLeads = [], rawRequests = []) {
+  const cleanLeads = (Array.isArray(rawLeads) ? rawLeads : []).filter((l) => l && !isAdventureItem(l));
+  const cleanRequests = (Array.isArray(rawRequests) ? rawRequests : []).filter((r) => r && !isAdventureItem(r));
+
+  const leadByOriginalReqId = new Map();
+  cleanLeads.forEach((l) => {
+    if (l.originalRequestId) leadByOriginalReqId.set(l.originalRequestId, l);
+  });
+
+  const requestOptions = cleanRequests.map((r) => {
+    const linked = leadByOriginalReqId.get(r.id);
+    return {
+      id: r.id,
+      requestId: r.id,
+      leadId: linked?.id || null,
+      leadNumber: linked?.leadNumber || r.requestNumber,
+      requestNumber: r.requestNumber,
+      originalRequestId: r.id,
+      customerName: r.user?.name || r.customerName || linked?.customerName || 'Customer',
+      city: r.city || r.location || linked?.city || 'Bhilwara',
+      addressline: r.addressline || r.location || linked?.customerAddress || '',
+      serviceCategory: r.servicecode || linked?.serviceName || 'Inspection Request',
+      servicecode: r.servicecode || linked?.serviceName || 'Inspection Request',
+      subServiceCode: r.subServiceCode || linked?.subServiceName || '',
+      status: r.status || linked?.status || 'SUBMITTED',
+      _itemType: 'REQUEST'
+    };
+  });
+
+  const matchedReqIds = new Set(cleanRequests.map((r) => r.id));
+  const standaloneLeads = cleanLeads
+    .filter((l) => !l.originalRequestId || !matchedReqIds.has(l.originalRequestId))
+    .map((l) => ({
+      ...l,
+      leadId: l.id,
+      requestId: l.originalRequestId || null,
+      _itemType: 'LEAD'
+    }));
+
+  return [...requestOptions, ...standaloneLeads];
+}
+
+function findMatchingBoqOption(options = [], candidate = null) {
+  if (!candidate || !Array.isArray(options) || options.length === 0) return null;
+  const ids = [candidate.id, candidate.leadId, candidate.requestId, candidate.originalRequestId].filter(Boolean);
+  const byId = options.find((opt) =>
+    ids.includes(opt.id) ||
+    (opt.leadId && ids.includes(opt.leadId)) ||
+    (opt.requestId && ids.includes(opt.requestId))
+  );
+  if (byId) return byId;
+
+  const numbers = [candidate.requestNumber, candidate.leadNumber].filter(Boolean);
+  if (numbers.length === 0) return null;
+  return options.find((opt) => numbers.includes(opt.requestNumber) || numbers.includes(opt.leadNumber)) || null;
+}
+
 export default function RequirementBuilderView({
   selectedLead,
+  initialLeads = [],
+  initialRequests = [],
   onBack,
   onRequirementCreated
 }) {
-  const [availableLeads, setAvailableLeads] = useState([]);
-  const [currentLead, setCurrentLead] = useState(selectedLead || null);
+  const initialOptions = buildCombinedBoqOptions(
+    initialLeads,
+    initialRequests
+  );
+  const seededTarget = findMatchingBoqOption(initialOptions, selectedLead) || selectedLead || null;
+  const [availableLeads, setAvailableLeads] = useState(
+    seededTarget && !findMatchingBoqOption(initialOptions, seededTarget)
+      ? [seededTarget, ...initialOptions]
+      : initialOptions
+  );
+  const [currentLead, setCurrentLead] = useState(seededTarget);
+  const [loadingList, setLoadingList] = useState(false);
+  const [listError, setListError] = useState('');
   const [siteNotes, setSiteNotes] = useState('');
   const [estimatedDuration, setEstimatedDuration] = useState('2-3 Weeks');
   const [inspectionDate, setInspectionDate] = useState(new Date().toISOString().split('T')[0]);
@@ -136,74 +207,101 @@ export default function RequirementBuilderView({
   }, []);
 
   useEffect(() => {
+    if (availableLeads.length === 0 && (initialLeads.length > 0 || initialRequests.length > 0)) {
+      const seeded = buildCombinedBoqOptions(initialLeads, initialRequests);
+      if (seeded.length > 0) {
+        setAvailableLeads(seeded);
+        if (!currentLead) {
+          const target = findMatchingBoqOption(seeded, selectedLead) || seeded[0];
+          setCurrentLead(target);
+        }
+      }
+    }
+  }, [initialLeads, initialRequests]);
+
+  useEffect(() => {
     if (selectedLead) {
-      setCurrentLead(selectedLead);
-      fetchExistingRequirements(selectedLead.id);
+      const matched = findMatchingBoqOption(availableLeads, selectedLead);
+      if (matched) {
+        setCurrentLead(matched);
+        fetchExistingRequirements(matched.leadId || matched.id);
+      } else {
+        const normalizedSelected = {
+          ...selectedLead,
+          leadId: selectedLead.leadId || (selectedLead.leadNumber ? selectedLead.id : null),
+          requestId: selectedLead.requestId || selectedLead.originalRequestId || (selectedLead.requestNumber ? selectedLead.id : null),
+          _itemType: selectedLead._itemType || (selectedLead.requestNumber && !selectedLead.leadNumber ? 'REQUEST' : 'LEAD')
+        };
+        setCurrentLead(normalizedSelected);
+        setAvailableLeads((prev) => (
+          findMatchingBoqOption(prev, normalizedSelected) ? prev : [normalizedSelected, ...prev]
+        ));
+        fetchExistingRequirements(normalizedSelected.leadId || normalizedSelected.id);
+      }
     }
   }, [selectedLead]);
 
   const fetchLeads = async () => {
+    setLoadingList(true);
+    setListError('');
     try {
       const token = localStorage.getItem('hipro_auth_token') || '';
       const headers = { 'Authorization': `Bearer ${token}` };
-      const [leadsRes, reqsRes] = await Promise.all([
-        fetch(`${API_BASE}/api/v1/leads?limit=100`, { headers }),
-        fetch(`${API_BASE}/api/v1/requests`, { headers })
+
+      const reqsRes = await fetch(`${API_BASE}/api/v1/requests`, { headers });
+      const leadsRes = await fetch(`${API_BASE}/api/v1/leads?limit=100`, { headers });
+
+      const [reqsData, leadsData] = await Promise.all([
+        reqsRes.json().catch(() => ({})),
+        leadsRes.json().catch(() => ({}))
       ]);
-      const [leadsData, reqsData] = await Promise.all([
-        leadsRes.json().catch(() => ({})),
-        reqsRes.json().catch(() => ({}))
-      ]);
 
-      const rawLeads = leadsData.success && Array.isArray(leadsData.leads)
-        ? leadsData.leads.filter((l) => !isAdventureItem(l))
-        : [];
-      const rawRequests = reqsData.success && Array.isArray(reqsData.data)
-        ? reqsData.data.filter((r) => !isAdventureItem(r))
-        : [];
+      const fetchedRequests = reqsRes.ok && reqsData.success
+        ? (Array.isArray(reqsData.data) ? reqsData.data : Array.isArray(reqsData.requests) ? reqsData.requests : [])
+        : null;
+      const fetchedLeads = leadsRes.ok && leadsData.success
+        ? (Array.isArray(leadsData.leads) ? leadsData.leads : Array.isArray(leadsData.data) ? leadsData.data : [])
+        : null;
 
-      const leadByOriginalReqId = new Map();
-      rawLeads.forEach((l) => {
-        if (l.originalRequestId) leadByOriginalReqId.set(l.originalRequestId, l);
-      });
+      if (!reqsRes.ok && !leadsRes.ok) {
+        setListError(reqsData?.message || leadsData?.message || 'Could not load inspection requests and leads from server.');
+      }
 
-      const requestOptions = rawRequests.map((r) => {
-        const linked = leadByOriginalReqId.get(r.id);
-        return {
-          id: r.id,
-          requestId: r.id,
-          leadId: linked?.id || null,
-          leadNumber: r.requestNumber,
-          requestNumber: r.requestNumber,
-          customerName: r.user?.name || r.customerName || 'Customer',
-          city: r.city || r.location || 'Bhilwara',
-          addressline: r.addressline || r.location || '',
-          serviceCategory: r.servicecode || 'Inspection Request',
-          servicecode: r.servicecode || 'Inspection Request',
-          subServiceCode: r.subServiceCode || '',
-          status: r.status || 'SUBMITTED',
-          _itemType: 'REQUEST'
+      const effectiveRequests = fetchedRequests !== null ? fetchedRequests : initialRequests;
+      const effectiveLeads = fetchedLeads !== null ? fetchedLeads : initialLeads;
+
+      let combined = buildCombinedBoqOptions(effectiveLeads, effectiveRequests);
+
+      if (selectedLead && !findMatchingBoqOption(combined, selectedLead)) {
+        const normalizedSelected = {
+          ...selectedLead,
+          leadId: selectedLead.leadId || (selectedLead.leadNumber ? selectedLead.id : null),
+          requestId: selectedLead.requestId || selectedLead.originalRequestId || (selectedLead.requestNumber ? selectedLead.id : null),
+          _itemType: selectedLead._itemType || (selectedLead.requestNumber && !selectedLead.leadNumber ? 'REQUEST' : 'LEAD')
         };
-      });
+        combined = [normalizedSelected, ...combined];
+      }
 
-      const standaloneLeads = rawLeads
-        .filter((l) => !l.originalRequestId || !rawRequests.some((r) => r.id === l.originalRequestId))
-        .map((l) => ({
-          ...l,
-          leadId: l.id,
-          _itemType: 'LEAD'
-        }));
-
-      const combined = [...requestOptions, ...standaloneLeads];
       setAvailableLeads(combined);
 
-      if (!selectedLead && combined.length > 0) {
-        const target = combined.find(l => ['SUBMITTED', 'AUDIT_SCHEDULED', 'VERIFIED', 'SITE_VISIT_SCHEDULED', 'NEW'].includes(l.status)) || combined[0];
+      if (selectedLead) {
+        const matched = findMatchingBoqOption(combined, selectedLead);
+        if (matched) {
+          setCurrentLead(matched);
+          fetchExistingRequirements(matched.leadId || matched.id);
+        }
+      } else if (combined.length > 0 && (!currentLead || !findMatchingBoqOption(combined, currentLead))) {
+        const target = combined.find(l => ['SUBMITTED', 'AUDIT_SCHEDULED', 'VERIFIED', 'SITE_VISIT_SCHEDULED', 'SITE_VISITED', 'NEW'].includes(l.status)) || combined[0];
         setCurrentLead(target);
         if (target) fetchExistingRequirements(target.leadId || target.id);
       }
     } catch (e) {
       console.error('Fetch leads error:', e);
+      setListError('Network error loading inspection requests.');
+      const fallbackCombined = buildCombinedBoqOptions(initialLeads, initialRequests);
+      if (fallbackCombined.length > 0) setAvailableLeads(fallbackCombined);
+    } finally {
+      setLoadingList(false);
     }
   };
 
@@ -408,15 +506,39 @@ export default function RequirementBuilderView({
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-blue-700" />
             <span className="font-heading font-bold text-sm text-slate-800">
-              Select Site Inspection Project / Lead
+              Select Site Inspection Project / Lead ({availableLeads.length})
             </span>
           </div>
-          {currentLead && (
-            <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200 self-start sm:self-auto">
-              {currentLead.leadNumber || currentLead.requestNumber || 'LEAD-SEL'}
-            </span>
-          )}
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={fetchLeads}
+              disabled={loadingList}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1 disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3 h-3 ${loadingList ? 'animate-spin' : ''}`} />
+              <span>{loadingList ? 'Loading...' : 'Refresh'}</span>
+            </button>
+            {currentLead && (
+              <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200">
+                {currentLead.requestNumber || currentLead.leadNumber || 'LEAD-SEL'}
+              </span>
+            )}
+          </div>
         </div>
+
+        {listError && (
+          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between gap-2">
+            <span>{listError}</span>
+            <button
+              type="button"
+              onClick={fetchLeads}
+              className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 font-bold text-[11px] shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
           <div className="md:col-span-2">
@@ -434,7 +556,13 @@ export default function RequirementBuilderView({
                 }}
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               >
-                <option value="">-- Choose request or site lead --</option>
+                <option value="">
+                  {loadingList
+                    ? 'Loading inspection requests & leads...'
+                    : availableLeads.length === 0
+                    ? 'No inspection requests or leads found'
+                    : '-- Choose request or site lead --'}
+                </option>
                 {availableLeads.map(l => (
                   <option key={l.id} value={l.id}>
                     {l._itemType === 'REQUEST' ? '[Request] ' : '[Lead] '}

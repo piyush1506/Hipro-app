@@ -124,6 +124,10 @@ export default function SiteEngineerPanel({
     () => (Array.isArray(leads) ? leads.filter((l) => !isAdventureItem(l)) : []),
     [leads]
   );
+  const constructionRequests = useMemo(
+    () => (Array.isArray(requests) ? requests.filter((r) => !isAdventureItem(r)) : []),
+    [requests]
+  );
   const constructionProjects = useMemo(
     () => (Array.isArray(projects) ? projects.filter((p) => !isAdventureItem(p.lead)) : []),
     [projects]
@@ -572,7 +576,7 @@ export default function SiteEngineerPanel({
               <button
                 type="button"
                 onClick={() => {
-                  setBoqLead(priorityVisit || constructionLeads[0] || null);
+                  setBoqLead(priorityVisit || constructionLeads[0] || constructionRequests[0] || null);
                   setScreen('boq');
                 }}
                 className="p-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs flex items-center justify-between transition-colors"
@@ -864,10 +868,13 @@ export default function SiteEngineerPanel({
         {screen === 'boq' && (
           <RequirementBuilderView
             selectedLead={boqLead}
+            initialLeads={constructionLeads}
+            initialRequests={constructionRequests}
             onBack={() => setScreen('visits')}
             onRequirementCreated={() => {
               notify('BOQ submitted to Procurement!', 'success');
               fetchLeads();
+              if (refreshRequests) refreshRequests();
               setScreen('visits');
             }}
           />

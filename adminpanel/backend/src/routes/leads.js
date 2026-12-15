@@ -17,11 +17,11 @@ const {
   requirePermission
 } = require('../middleware/auth');
 
-// List leads (role-filtered, requires leads.view or procurement.view)
-router.get('/', authenticate, requirePermission('leads.view', 'procurement.view'), listLeads);
+// List leads (role-filtered, requires leads, procurement, or BOQ requirement access)
+router.get('/', authenticate, requirePermission('leads.view', 'procurement.view', 'requirements.create', 'requirements.view'), listLeads);
 
 // Get single lead details
-router.get('/:id', authenticate, requirePermission('leads.view', 'procurement.view'), getLeadById);
+router.get('/:id', authenticate, requirePermission('leads.view', 'procurement.view', 'requirements.create', 'requirements.view'), getLeadById);
 
 // Create lead manually
 router.post('/', authenticate, requirePermission('leads.view'), createLead);

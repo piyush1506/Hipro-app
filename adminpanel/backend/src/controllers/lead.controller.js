@@ -33,7 +33,7 @@ async function listLeads(req, res) {
     const userRole = (req.user?.role || '').toUpperCase();
     const permissions = req.user?.permissions || [];
     const isSuperAdmin = userRole === 'SUPER_ADMIN' || userRole === 'ADMIN' || permissions.includes('*');
-    const isCivilEngineer = userRole === 'CIVIL_ENGINEER';
+    const isCivilEngineer = userRole === 'CIVIL_ENGINEER' || userRole.includes('ENGINEER');
 
     if (!isSuperAdmin) {
       if (userRole === 'TELECALLER') {
@@ -43,7 +43,7 @@ async function listLeads(req, res) {
         }
       } else if (isCivilEngineer) {
         // Site/Civil Engineers strictly work in Construction only — never Adventure
-        andConditions.push(...buildNonAdventureAndConditions(['serviceName', 'subServiceName', 'source']));
+        andConditions.push(...buildNonAdventureAndConditions(['serviceName', 'subServiceName', 'source'], ['serviceName', 'subServiceName']));
         if (!assignedToId && !status) {
           andConditions.push({
             OR: [
@@ -54,7 +54,7 @@ async function listLeads(req, res) {
         }
       } else if (userRole === 'PURCHASE_PERSON') {
         // Purchase person sees Construction leads with requirements created or in procurement
-        andConditions.push(...buildNonAdventureAndConditions(['serviceName', 'subServiceName', 'source']));
+        andConditions.push(...buildNonAdventureAndConditions(['serviceName', 'subServiceName', 'source'], ['serviceName', 'subServiceName']));
         if (!status) {
           where.status = {
             in: ['REQUIREMENTS_CREATED', 'PROCUREMENT_IN_PROGRESS', 'QUOTATIONS_RECEIVED', 'VENDORS_ASSIGNED', 'PROJECT_STARTED', 'IN_PROGRESS']
@@ -100,45 +100,45 @@ async function listLeads(req, res) {
     const skip = (parseInt(page, 10) - 1) * parseInt(limit, 10);
     const take = parseInt(limit, 10);
 
-    const [totalRaw, rawLeads] = await Promise.all([
-      prisma.lead.count({ where }),
-      prisma.lead.findMany({
-        where,
-        include: {
-          service: { select: { id: true, name: true, code: true } },
-          subService: { select: { id: true, titleEn: true, titleHi: true } },
-          verifiedBy: {
-            select: { id: true, name: true, email: true }
-          },
-          assignedTo: {
-            select: { id: true, name: true, email: true, phone: true }
-          },
-          requirementAnalysis: {
-            select: {
-              id: true,
-              estimatedBudget: true,
-              estimatedDuration: true,
-              _count: {
-                select: {
-                  materialRequirements: true,
-                  laborRequirements: true
-                }
+    const rawLeads = await prisma.lead.findMany({
+      where,
+      include: {
+        service: { select: { id: true, name: true, code: true } },
+        subService: { select: { id: true, titleEn: true, titleHi: true } },
+        verifiedBy: {
+          select: { id: true, name: true, email: true }
+        },
+        assignedTo: {
+          select: { id: true, name: true, email: true, phone: true }
+        },
+        requirementAnalysis: {
+          select: {
+            id: true,
+            estimatedBudget: true,
+            estimatedDuration: true,
+            _count: {
+              select: {
+                materialRequirements: true,
+                laborRequirements: true
               }
             }
-          },
-          project: {
-            select: { id: true, projectNumber: true, status: true }
           }
         },
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take
-      })
-    ]);
+        project: {
+          select: { id: true, projectNumber: true, status: true }
+        }
+      },
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take
+    });
+    const totalRaw = rawLeads.length < take && skip === 0
+      ? rawLeads.length
+      : await prisma.lead.count({ where });
 
     // Stage counts for Kanban / Quick Filters (scoped for Civil Engineers)
     const stageWhere = isCivilEngineer
-      ? { AND: buildNonAdventureAndConditions(['serviceName', 'subServiceName', 'source']) }
+      ? { AND: buildNonAdventureAndConditions(['serviceName', 'subServiceName', 'source'], ['serviceName', 'subServiceName']) }
       : undefined;
     const stageCounts = await prisma.lead.groupBy({
       by: ['status'],

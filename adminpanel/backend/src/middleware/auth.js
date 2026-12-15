@@ -123,6 +123,15 @@ async function authenticate(req, res, next) {
     req.user = requestUser;
     next();
   } catch (error) {
+    const isJwtError = ['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError'].includes(error?.name);
+    if (!isJwtError) {
+      console.error('Auth lookup error:', error?.code || error?.message);
+      return res.status(503).json({
+        success: false,
+        message: 'Database temporarily busy. Please try again in a moment.',
+        error: error.message
+      });
+    }
     return res.status(401).json({
       success: false,
       message: 'Invalid or expired authentication token',
