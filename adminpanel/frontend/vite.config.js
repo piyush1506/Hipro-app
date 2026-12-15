@@ -47,9 +47,7 @@ export default defineConfig(({ mode }) => {
     'NEXT_PUBLIC_API_BASE_URL',
   ]);
   const resolvedApiBase = normalizeOrigin(apiPick.value);
-  const resolvedSocketUrl = normalizeOrigin(pickEnvWithKey(['VITE_SOCKET_URL', 'SOCKET_URL']).value);
-  const resolvedHiproWebUrl = normalizeOrigin(pickEnvWithKey(['VITE_HIPRO_WEB_API_URL', 'HIPRO_WEB_API_URL']).value);
-  const proxyTarget = normalizeOrigin(pickEnvWithKey(['VITE_DEV_API_PROXY']).value) || resolvedApiBase || 'http://127.0.0.1:5005';
+  const proxyTarget = resolvedApiBase || 'http://127.0.0.1:5005';
 
   if (mode === 'production') {
     console.log(
@@ -63,8 +61,6 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     define: {
       ...(resolvedApiBase ? { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify(resolvedApiBase) } : {}),
-      ...(resolvedSocketUrl ? { 'import.meta.env.VITE_SOCKET_URL': JSON.stringify(resolvedSocketUrl) } : {}),
-      ...(resolvedHiproWebUrl ? { 'import.meta.env.VITE_HIPRO_WEB_API_URL': JSON.stringify(resolvedHiproWebUrl) } : {}),
     },
     server: {
       host: '0.0.0.0',
