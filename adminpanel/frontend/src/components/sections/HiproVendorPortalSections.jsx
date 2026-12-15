@@ -2469,16 +2469,7 @@ export function HiproVendorDashboardOverview({
   ].slice(0, 5);
 
   return (
-    <div className="space-y-6">
-      {/* Live Profile Verification Tracker */}
-      <ProfileVerificationCard
-        vendorProfile={vendorProfile}
-        onSelectTab={onSelectTab}
-        onRefreshProfile={onRefreshProfile}
-        accent={isAdventure ? 'adventure' : 'construction'}
-        t={t}
-      />
-
+    <div className="space-y-5">
       {/* 1. WELCOME HEADER */}
       <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -2739,11 +2730,6 @@ export function HiproVendorDashboardOverview({
                   <h3 className="font-bold text-xs text-slate-900 group-hover:text-[#dc2626] transition-colors">
                     {isAdventure ? t('Adventure Passes', 'एडवेंचर पास') : t('Quotation Requests', 'कोटेशन अनुरोध')}
                   </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    {isAdventure
-                      ? t('Check bookings and guest check-ins.', 'बुकिंग और गेस्ट चेक-इन देखें।')
-                      : t('View project scopes and send quotes.', 'काम देखें और कोटेशन भेजें।')}
-                  </p>
                 </div>
               </button>
 
@@ -2760,9 +2746,6 @@ export function HiproVendorDashboardOverview({
                     <h3 className="font-bold text-xs text-amber-950">
                       {t('Build Quotation (Locked)', 'कोटेशन बनाएं (लॉक)')}
                     </h3>
-                    <p className="text-[11px] text-amber-800 mt-0.5">
-                      {t('Unlocks after your profile is approved.', 'प्रोफ़ाइल स्वीकृत होने के बाद खुलेगा।')}
-                    </p>
                   </div>
                 </button>
               ) : !isAdventure ? (
@@ -2778,9 +2761,6 @@ export function HiproVendorDashboardOverview({
                     <h3 className="font-bold text-xs text-slate-900 group-hover:text-[#dc2626] transition-colors">
                       {t('Create Quotation', 'कोटेशन बनाएं')}
                     </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      {t('Make an itemized quote with GST.', 'आइटम और GST के साथ कोटेशन बनाएं।')}
-                    </p>
                   </div>
                 </button>
               ) : (
@@ -2796,9 +2776,6 @@ export function HiproVendorDashboardOverview({
                     <h3 className="font-bold text-xs text-slate-900 group-hover:text-[#dc2626] transition-colors">
                       {t('Company Profile', 'कंपनी प्रोफ़ाइल')}
                     </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      {t('View business and bank details.', 'कंपनी और बैंक विवरण देखें।')}
-                    </p>
                   </div>
                 </button>
               )}
@@ -2815,9 +2792,6 @@ export function HiproVendorDashboardOverview({
                   <h3 className="font-bold text-xs text-slate-900 group-hover:text-[#dc2626] transition-colors">
                     {t('Documents & KYC', 'दस्तावेज़ और KYC')}
                   </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    {t('Upload Aadhaar, PAN, GST & bank details.', 'आधार, पैन, GST और बैंक विवरण अपलोड करें।')}
-                  </p>
                 </div>
               </button>
             </div>

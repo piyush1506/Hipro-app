@@ -21,7 +21,6 @@ import {
   Layers,
 } from 'lucide-react';
 import {
-  ProfileVerificationCard,
   VendorProfileImageControl,
   getVendorVerificationState,
 } from './HiproVendorPortalSections.jsx';
@@ -76,17 +75,8 @@ export function AdventureVendorDashboardOverview({
   });
 
   return (
-    <div className="space-y-6">
-      {/* Live Profile Verification Status Banner & 4-Step Checklist */}
-      <ProfileVerificationCard
-        vendorProfile={vendorProfile}
-        onSelectTab={onSelectTab}
-        onRefreshProfile={onRefreshProfile}
-        accent="adventure"
-        t={t}
-      />
-
-      {/* 1. ADVENTURE OPERATOR HEADER CARD (Minimal pine-teal + navy palette, no gradients) */}
+    <div className="space-y-5">
+      {/* 1. ADVENTURE OPERATOR HEADER CARD */}
       <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-7">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
@@ -264,9 +254,6 @@ export function AdventureVendorDashboardOverview({
                 </div>
                 <div>
                   <h3 className="font-bold text-xs text-slate-900">{t('Guest Check-Ins', 'यात्री चेक-इन')}</h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    {t('Scan pass ID, confirm slot arrival & send camp directions.', 'पास नंबर देखें और यात्रियों को चेक-इन करें।')}
-                  </p>
                 </div>
               </button>
 
@@ -280,9 +267,6 @@ export function AdventureVendorDashboardOverview({
                 </div>
                 <div>
                   <h3 className="font-bold text-xs text-slate-900">{t('Activity Listings', 'एक्टिविटी लिस्टिंग')}</h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    {t('View base prices, reporting camp details & daily slots.', 'एक्टिविटी दरें, स्लॉट और बेस-कैंप देखें।')}
-                  </p>
                 </div>
               </button>
 
@@ -295,10 +279,7 @@ export function AdventureVendorDashboardOverview({
                   <FolderOpen className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-xs text-slate-900">{t('Safety & KYC Vault', 'KYC और सेफ्टी दस्तावेज़')}</h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    {t('Review Aadhaar, PAN & verification clearance.', 'आधार, पैन और सत्यापन स्थिति जांचें।')}
-                  </p>
+                  <h3 className="font-bold text-xs text-slate-900">{t('Documents & KYC', 'दस्तावेज़ और KYC')}</h3>
                 </div>
               </button>
             </div>
@@ -307,14 +288,9 @@ export function AdventureVendorDashboardOverview({
           {/* Upcoming Guest Arrivals Queue */}
           <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="font-black text-sm text-[#0F2C59]">
-                  {t('Guest Arrivals & Live Pass Queue', 'आगामी यात्री और पास कतार')}
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  {t('Fast check-in & WhatsApp reporting instructions for active bookings.', 'सक्रिय बुकिंग के लिए त्वरित चेक-इन और संपर्क।')}
-                </p>
-              </div>
+              <h2 className="font-black text-sm text-[#0F2C59]">
+                {t('Guest Arrivals & Live Pass Queue', 'आगामी यात्री और पास कतार')}
+              </h2>
               <button
                 type="button"
                 onClick={() => onSelectTab('adventure')}

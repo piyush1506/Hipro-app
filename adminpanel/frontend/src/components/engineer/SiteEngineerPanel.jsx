@@ -87,7 +87,6 @@ export default function SiteEngineerPanel({
   refreshRequests,
 }) {
   const [screen, setScreen] = useState('home'); // 'home' | 'visits' | 'boq' | 'sites' | 'account'
-  const [visitsMode, setVisitsMode] = useState('leads'); // 'leads' | 'requests'
   const [visitFilter, setVisitFilter] = useState('ALL'); // 'ALL' | 'MINE' | 'SCHEDULED' | 'BOQ_PENDING'
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -98,7 +97,6 @@ export default function SiteEngineerPanel({
   const [isSyncing, setIsSyncing] = useState(false);
 
   const [selectedLead, setSelectedLead] = useState(null);
-  const [selectedRequest, setSelectedRequest] = useState(null);
   const [boqLead, setBoqLead] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
 
@@ -125,10 +123,6 @@ export default function SiteEngineerPanel({
   const constructionLeads = useMemo(
     () => (Array.isArray(leads) ? leads.filter((l) => !isAdventureItem(l)) : []),
     [leads]
-  );
-  const constructionRequests = useMemo(
-    () => (Array.isArray(requests) ? requests.filter((r) => !isAdventureItem(r)) : []),
-    [requests]
   );
   const constructionProjects = useMemo(
     () => (Array.isArray(projects) ? projects.filter((p) => !isAdventureItem(p.lead)) : []),
@@ -229,15 +223,6 @@ export default function SiteEngineerPanel({
     );
   }, [constructionLeads, assignedToMeLeads, visitFilter, searchQuery]);
 
-  const filteredRequests = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return constructionRequests;
-    return constructionRequests.filter((r) =>
-      [r.requestNumber, r.user?.name, r.customerName, r.user?.phoneNumber, r.servicecode, r.subServiceCode, r.location]
-        .some((f) => String(f || '').toLowerCase().includes(q))
-    );
-  }, [constructionRequests, searchQuery]);
-
   const openBoqForLead = (lead) => {
     if (isAdventureItem(lead)) {
       notify('Site Engineers work strictly on Construction projects.', 'error');
@@ -245,24 +230,6 @@ export default function SiteEngineerPanel({
     }
     setBoqLead(lead);
     setSelectedLead(null);
-    setScreen('boq');
-  };
-
-  const openBoqForRequest = (reqItem) => {
-    if (isAdventureItem(reqItem)) {
-      notify('Site Engineers work strictly on Construction projects.', 'error');
-      return;
-    }
-    setBoqLead({
-      ...reqItem,
-      requestId: reqItem.id,
-      requestNumber: reqItem.requestNumber,
-      customerName: reqItem.user?.name || reqItem.customerName || 'Customer',
-      serviceCategory: reqItem.servicecode || 'Inspection Request',
-      city: reqItem.city || reqItem.location || '',
-      _itemType: 'REQUEST',
-    });
-    setSelectedRequest(null);
     setScreen('boq');
   };
 
@@ -432,7 +399,6 @@ export default function SiteEngineerPanel({
                 type="button"
                 onClick={() => {
                   setSelectedLead(null);
-                  setSelectedRequest(null);
                   setScreen(id);
                 }}
                 className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
@@ -513,16 +479,16 @@ export default function SiteEngineerPanel({
               <button
                 type="button"
                 onClick={() => {
-                  setVisitsMode('requests');
+                  setVisitFilter('ALL');
                   setScreen('visits');
                 }}
                 className="text-left p-3.5 rounded-2xl bg-white border border-slate-200 active:scale-[0.99] transition"
               >
                 <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-                  <span>Inspections</span>
+                  <span>All Site Leads</span>
                   <Wrench className="w-4 h-4 text-indigo-600" />
                 </div>
-                <div className="text-2xl font-bold text-slate-900 mt-1">{constructionRequests.length}</div>
+                <div className="text-2xl font-bold text-slate-900 mt-1">{constructionLeads.length}</div>
                 <div className="text-[11px] text-indigo-700 font-medium mt-0.5">
                   {quotations.length} BOQ quotes
                 </div>
@@ -621,7 +587,6 @@ export default function SiteEngineerPanel({
               <button
                 type="button"
                 onClick={() => {
-                  setVisitsMode('leads');
                   setVisitFilter('ALL');
                   setScreen('visits');
                 }}
@@ -638,30 +603,8 @@ export default function SiteEngineerPanel({
         )}
 
         {/* ================= SCREEN 2: VISITS & DETAIL ================= */}
-        {screen === 'visits' && !selectedLead && !selectedRequest && (
+        {screen === 'visits' && !selectedLead && (
           <div className="space-y-3">
-            {/* Switcher: Leads vs Inspection Requests */}
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200/70">
-              <button
-                type="button"
-                onClick={() => setVisitsMode('leads')}
-                className={`py-2 rounded-lg text-xs font-bold ${
-                  visitsMode === 'leads' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
-                }`}
-              >
-                Site Leads ({constructionLeads.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setVisitsMode('requests')}
-                className={`py-2 rounded-lg text-xs font-bold ${
-                  visitsMode === 'requests' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
-                }`}
-              >
-                Requests ({constructionRequests.length})
-              </button>
-            </div>
-
             {/* Search Input */}
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -683,31 +626,29 @@ export default function SiteEngineerPanel({
               )}
             </div>
 
-            {visitsMode === 'leads' && (
-              <>
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                  {[
-                    { id: 'ALL', label: `All (${constructionLeads.length})` },
-                    { id: 'MINE', label: `My Visits (${assignedToMeLeads.length})` },
-                    { id: 'SCHEDULED', label: `Scheduled (${pendingVisits.length})` },
-                    { id: 'BOQ_PENDING', label: `Needs BOQ (${boqPendingCount})` },
-                  ].map((chip) => (
-                    <button
-                      key={chip.id}
-                      type="button"
-                      onClick={() => setVisitFilter(chip.id)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border ${
-                        visitFilter === chip.id
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-white text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                </div>
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              {[
+                { id: 'ALL', label: `All (${constructionLeads.length})` },
+                { id: 'MINE', label: `My Visits (${assignedToMeLeads.length})` },
+                { id: 'SCHEDULED', label: `Scheduled (${pendingVisits.length})` },
+                { id: 'BOQ_PENDING', label: `Needs BOQ (${boqPendingCount})` },
+              ].map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setVisitFilter(chip.id)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border ${
+                    visitFilter === chip.id
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-white text-slate-600 border-slate-200'
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
 
-                {loadingLeads ? (
+            {loadingLeads ? (
                   <div className="py-12 text-center text-xs text-slate-500 bg-white rounded-2xl border border-slate-200">
                     Loading site leads...
                   </div>
@@ -758,50 +699,6 @@ export default function SiteEngineerPanel({
                     })}
                   </div>
                 )}
-              </>
-            )}
-
-            {visitsMode === 'requests' && (
-              <div className="space-y-2.5">
-                {filteredRequests.length === 0 ? (
-                  <div className="py-12 text-center text-xs text-slate-500 bg-white rounded-2xl border border-dashed border-slate-300">
-                    No Construction inspection requests found.
-                  </div>
-                ) : (
-                  filteredRequests.map((req) => (
-                    <button
-                      key={req.id}
-                      type="button"
-                      onClick={() => setSelectedRequest(req)}
-                      className="w-full text-left bg-white p-3.5 rounded-2xl border border-slate-200 hover:border-blue-400 transition space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] font-bold text-slate-700">
-                          {req.requestNumber}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                          {req.status}
-                        </span>
-                      </div>
-                      <div className="font-bold text-sm text-slate-900">
-                        {req.servicecode || 'Site Inspection'}
-                      </div>
-                      {req.subServiceCode && (
-                        <div className="text-xs text-slate-600">{req.subServiceCode}</div>
-                      )}
-                      <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
-                        <span className="truncate">
-                          {req.user?.name || req.customerName || 'Client'} • {req.location || 'City'}
-                        </span>
-                        <span className="text-blue-700 font-semibold shrink-0 ml-2">
-                          {req.preferredDate || 'Open'} →
-                        </span>
-                      </div>
-                    </button>
-                  ))
-                )}
-              </div>
-            )}
           </div>
         )}
 
@@ -956,86 +853,6 @@ export default function SiteEngineerPanel({
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>{creatingProjectLeadId === selectedLead.id ? 'Starting...' : 'Start Site'}</span>
                     </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* REQUEST DETAIL VIEW */}
-        {screen === 'visits' && selectedRequest && (
-          <div className="space-y-3.5">
-            <button
-              type="button"
-              onClick={() => setSelectedRequest(null)}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900"
-            >
-              <ArrowLeft className="w-4 h-4" /> Back to Requests
-            </button>
-
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="font-mono text-[11px] font-bold text-slate-500">
-                    {selectedRequest.requestNumber}
-                  </span>
-                  <h2 className="text-base font-bold text-slate-900 mt-0.5">
-                    {selectedRequest.servicecode || 'Inspection Request'}
-                  </h2>
-                  {selectedRequest.subServiceCode && (
-                    <p className="text-xs text-slate-600">{selectedRequest.subServiceCode}</p>
-                  )}
-                </div>
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                  {selectedRequest.status}
-                </span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
-                <div className="font-semibold text-slate-900">
-                  {selectedRequest.user?.name || selectedRequest.customerName || 'Customer'}
-                </div>
-                <div>{selectedRequest.addressline || selectedRequest.location || 'Site Address'}</div>
-                <div>
-                  {selectedRequest.propertyType || 'Property'} ({selectedRequest.propertySize || '—'}) •{' '}
-                  {selectedRequest.preferredDate || 'Flexible'} {selectedRequest.preferredTime || ''}
-                </div>
-              </div>
-
-              {selectedRequest.issueDescription && (
-                <p className="text-xs text-slate-700 bg-slate-50 rounded-xl p-3 border border-slate-200">
-                  {selectedRequest.issueDescription}
-                </p>
-              )}
-
-              <div className="pt-2 space-y-2">
-                <button
-                  type="button"
-                  onClick={() => openBoqForRequest(selectedRequest)}
-                  className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5"
-                >
-                  <Calculator className="w-4 h-4" /> Create Material & Labor BOQ
-                </button>
-
-                <div className="grid grid-cols-2 gap-2">
-                  {(selectedRequest.user?.phoneNumber || selectedRequest.customerPhone) && (
-                    <a
-                      href={formatPhoneHref(selectedRequest.user?.phoneNumber || selectedRequest.customerPhone)}
-                      className="py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs font-bold flex items-center justify-center gap-1"
-                    >
-                      <Phone className="w-3.5 h-3.5" /> Call Customer
-                    </a>
-                  )}
-                  {formatMapHref(selectedRequest) && (
-                    <a
-                      href={formatMapHref(selectedRequest)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold flex items-center justify-center gap-1"
-                    >
-                      <MapPin className="w-3.5 h-3.5" /> Open Maps
-                    </a>
                   )}
                 </div>
               </div>
@@ -1259,7 +1076,6 @@ export default function SiteEngineerPanel({
               type="button"
               onClick={() => {
                 setSelectedLead(null);
-                setSelectedRequest(null);
                 setScreen(id);
               }}
               className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${

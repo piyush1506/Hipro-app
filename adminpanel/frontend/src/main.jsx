@@ -286,13 +286,7 @@ function AppRoot() {
   // Dedicated Admin & Staff Route (`/master-console`)
   if (targetPortal === 'admin') {
     if (!authState.isAuthenticated || !isStaffRole(authState.role)) {
-      return (
-        <AdminLoginPage
-          onLoginSuccess={handleLoginSuccess}
-          onSwitchToVendorLogin={() => navigatePortal('vendor')}
-          onSwitchToRegister={() => navigatePortal('register')}
-        />
-      );
+      return <AdminLoginPage onLoginSuccess={handleLoginSuccess} />;
     }
     return (
       <AdminApp
@@ -326,7 +320,6 @@ function AppRoot() {
         <AdventureLoginPage
           onLoginSuccess={handleLoginSuccess}
           onSwitchToConstructionLogin={() => navigatePortal('vendor')}
-          onSwitchToStaffLogin={() => navigatePortal('admin')}
           onSwitchToRegister={(cat) => {
             setSelectedRegisterCategory(cat || 'Adventure');
             navigatePortal('register');
@@ -338,7 +331,6 @@ function AppRoot() {
       <LoginPage
         onLoginSuccess={handleLoginSuccess}
         onSwitchToAdventureLogin={() => navigatePortal('adventure_login')}
-        onSwitchToStaffLogin={() => navigatePortal('admin')}
         onSwitchToRegister={(cat) => {
           if (cat) setSelectedRegisterCategory(cat);
           navigatePortal('register');

@@ -18,7 +18,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  ShoppingCart,
   User,
   UserCheck,
   X,
@@ -87,7 +86,6 @@ export default function TelecallerPanel({
   currentUserStaff,
   userPermissions = [],
   customerLeads = [],
-  activityMetrics = {},
   chatThreads = [],
   activeThreadId = null,
   threadMessages = [],
@@ -105,10 +103,9 @@ export default function TelecallerPanel({
   toast,
   fetchAllData,
 }) {
-  const [screen, setScreen] = useState('home'); // 'home' | 'leads' | 'carts' | 'chat' | 'profile'
+  const [screen, setScreen] = useState('home'); // 'home' | 'leads' | 'chat' | 'profile'
   const [leadFilter, setLeadFilter] = useState('ALL'); // 'ALL' | 'NEW' | 'CONTACTED' | 'VERIFIED' | 'REJECTED'
   const [searchQuery, setSearchQuery] = useState('');
-  const [cartSearch, setCartSearch] = useState('');
 
   const [leads, setLeads] = useState([]);
   const [countsByStatus, setCountsByStatus] = useState({});
@@ -221,17 +218,6 @@ export default function TelecallerPanel({
     () => chatThreads.reduce((sum, t) => sum + (Number(t.unreadCountAdmin) || 0), 0),
     [chatThreads]
   );
-  const activeCartExplorers = useMemo(() => {
-    const q = cartSearch.trim().toLowerCase();
-    const list = Array.isArray(customerLeads) ? customerLeads : [];
-    const sorted = [...list].sort((a, b) => Number(Boolean(b.hasActiveCart)) - Number(Boolean(a.hasActiveCart)));
-    if (!q) return sorted;
-    return sorted.filter((c) =>
-      [c.customerName, c.customerPhone, c.city, c.serviceName, c.subServiceName].some((f) =>
-        String(f || '').toLowerCase().includes(q)
-      )
-    );
-  }, [customerLeads, cartSearch]);
 
   const filteredLeads = useMemo(() => {
     let list = leads;
@@ -422,20 +408,18 @@ export default function TelecallerPanel({
   };
 
   const priorityLead = newLeads[0] || contactedLeads[0] || null;
-  const activeCartCount = Number(activityMetrics?.activeCartLeads) || activeCartExplorers.filter((c) => c.hasActiveCart).length;
 
   const pwa = usePanelPwa({
     id: 'telecaller-desk',
     name: 'Hipro Telecaller Desk',
     shortName: 'Telecaller',
-    description: 'Mobile call desk for lead qualification, active carts, and customer chat.',
+    description: 'Mobile call desk for lead qualification and customer chat.',
     themeColor: '#2563EB',
   });
 
   const navItems = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'leads', label: 'Leads', icon: ClipboardList, badge: newLeads.length },
-    { id: 'carts', label: 'Carts', icon: ShoppingCart, badge: activeCartCount },
     { id: 'chat', label: 'Chat', icon: MessageCircle, badge: unreadChatCount },
     { id: 'profile', label: 'Profile', icon: User },
   ];
@@ -507,7 +491,7 @@ export default function TelecallerPanel({
 
         {/* Tablet/Desktop Top Segmented Bar */}
         <div className="hidden md:block border-t border-slate-100 bg-slate-50/70">
-          <div className="max-w-3xl mx-auto px-2.5 sm:px-4 py-1.5 grid grid-cols-5 gap-1.5">
+          <div className="max-w-3xl mx-auto px-2.5 sm:px-4 py-1.5 grid grid-cols-4 gap-1.5">
             {navItems.map(({ id, label, icon: Icon, badge }) => (
               <button
                 key={id}
@@ -566,15 +550,18 @@ export default function TelecallerPanel({
 
               <button
                 type="button"
-                onClick={() => setScreen('carts')}
+                onClick={() => {
+                  setLeadFilter('ALL');
+                  setScreen('leads');
+                }}
                 className="text-left p-3.5 rounded-2xl bg-white border border-slate-200"
               >
                 <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-                  <span>Active Carts</span>
-                  <ShoppingCart className="w-4 h-4 text-amber-600" />
+                  <span>All Leads</span>
+                  <ClipboardList className="w-4 h-4 text-slate-600" />
                 </div>
-                <div className="text-2xl font-bold text-slate-900 mt-1">{activeCartCount}</div>
-                <div className="text-[11px] text-amber-700 font-medium mt-0.5">High intent users</div>
+                <div className="text-2xl font-bold text-slate-900 mt-1">{leads.length}</div>
+                <div className="text-[11px] text-slate-600 font-medium mt-0.5">Total queue</div>
               </button>
 
               <button
@@ -1041,105 +1028,7 @@ export default function TelecallerPanel({
           </div>
         )}
 
-        {/* ================= SCREEN 3: ACTIVE CARTS ================= */}
-        {screen === 'carts' && (
-          <div className="space-y-3">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={cartSearch}
-                onChange={(e) => setCartSearch(e.target.value)}
-                placeholder="Search active cart customers..."
-                className="w-full pl-9 pr-8 py-2.5 text-xs bg-white border border-slate-200 rounded-xl text-slate-800"
-              />
-              {cartSearch && (
-                <button
-                  type="button"
-                  onClick={() => setCartSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            {activeCartExplorers.length === 0 ? (
-              <div className="py-12 text-center text-xs text-slate-500 bg-white rounded-2xl border border-dashed border-slate-300">
-                No active customer carts or browsing drop-offs right now.
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {activeCartExplorers.map((item, idx) => (
-                  <div
-                    key={item.id || item.customerPhone || idx}
-                    className="bg-white p-3.5 rounded-2xl border border-slate-200 space-y-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-bold text-sm text-slate-900">
-                          {item.customerName || 'Inquiring Visitor'}
-                        </div>
-                        <div className="text-xs text-slate-600">
-                          {item.serviceName || item.subServiceName || 'Explored Service'} • {item.city || 'Regional'}
-                        </div>
-                      </div>
-                      {item.hasActiveCart ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
-                          Cart ₹{Number(item.cartTotal || 0).toLocaleString('en-IN')}
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 shrink-0">
-                          Exploring
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
-                      {item.customerPhone && (
-                        <a
-                          href={formatPhoneHref(item.customerPhone)}
-                          className="py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center justify-center gap-1"
-                        >
-                          <PhoneCall className="w-3.5 h-3.5" /> Call
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleOpenChat({ name: item.customerName, phoneNumber: item.customerPhone }, item.customerPhone)}
-                        className="py-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold flex items-center justify-center gap-1"
-                      >
-                        <MessageCircle className="w-3.5 h-3.5" /> Chat
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCreateForm((prev) => ({
-                            ...prev,
-                            customerName: item.customerName || '',
-                            customerPhone: item.customerPhone || '',
-                            city: item.city || 'Bhilwara',
-                            serviceName: item.serviceName || 'Waterproofing & Leakage',
-                            subServiceName: item.subServiceName || '',
-                            issueDescription: item.hasActiveCart
-                              ? `Follow-up on active cart worth ₹${Number(item.cartTotal || 0).toLocaleString('en-IN')}`
-                              : 'Follow-up on explored service',
-                          }));
-                          setShowCreateModal(true);
-                        }}
-                        className="py-2 rounded-xl bg-blue-600 text-white text-xs font-bold"
-                      >
-                        + Lead
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ================= SCREEN 4: CUSTOMER LIVE CHAT ================= */}
+        {/* ================= SCREEN 3: CUSTOMER LIVE CHAT ================= */}
         {screen === 'chat' && (
           <ChatSection
             API_BASE={API_BASE}
@@ -1180,7 +1069,7 @@ export default function TelecallerPanel({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-center">
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-center">
                 <div className="p-2 rounded-xl bg-blue-50">
                   <div className="text-lg font-bold text-blue-700">{newLeads.length}</div>
                   <div className="text-[10px] text-slate-600 font-semibold">New Leads</div>
@@ -1188,10 +1077,6 @@ export default function TelecallerPanel({
                 <div className="p-2 rounded-xl bg-emerald-50">
                   <div className="text-lg font-bold text-emerald-700">{verifiedLeads.length}</div>
                   <div className="text-[10px] text-slate-600 font-semibold">Verified</div>
-                </div>
-                <div className="p-2 rounded-xl bg-amber-50">
-                  <div className="text-lg font-bold text-amber-700">{activeCartCount}</div>
-                  <div className="text-[10px] text-slate-600 font-semibold">Active Carts</div>
                 </div>
               </div>
 
@@ -1212,7 +1097,7 @@ export default function TelecallerPanel({
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 grid grid-cols-5 h-16 px-1">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 grid grid-cols-4 h-16 px-1">
         {navItems.map(({ id, label, icon: Icon, badge }) => {
           const active = screen === id;
           return (

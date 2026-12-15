@@ -19,62 +19,55 @@ import {
 } from 'lucide-react';
 import { clearLegacyRoleCache, clearStoredSession } from './authUtils.js';
 import { API_BASE } from './utils/apiConfig.js';
-import AuthPortalSwitch from './components/auth/AuthPortalSwitch.jsx';
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 const LOGIN_COPY = {
   en: {
-    brandSub: 'Engineering · Construction · Infrastructure',
-    registerNav: 'Register Vendor',
-    trackNav: 'Track Status',
-    adventureNav: 'Adventure Login',
-    title: 'Construction Vendor Login',
-    subtitle: 'Enter your registered contractor/supplier mobile number to log in with a quick OTP.',
-    switchAdvBtn: 'Go to Adventure Operator Login →',
-    pinSubtitle: 'Sign in using your registered mobile/email and security PIN.',
-    mobileLabel: 'Registered Mobile Number',
+    brandSub: 'Construction Services',
+    registerNav: 'Register',
+    adventureNav: 'Adventure',
+    title: 'Vendor Login',
+    subtitle: 'Enter your registered mobile number to sign in.',
+    switchAdvBtn: 'Go to Adventure Login →',
+    pinSubtitle: 'Sign in with your mobile or email and PIN.',
+    mobileLabel: 'Mobile Number',
     change: 'Change',
     enterOtp: 'Enter OTP',
-    resendIn: 'Resend OTP in',
+    resendIn: 'Resend in',
     resend: 'Resend OTP',
     sending: 'Sending OTP...',
-    sendOtp: 'Send Login OTP',
-    verifying: 'Verifying...',
-    verifyLogin: 'Verify & Login',
-    verifiedToast: 'OTP Verified! Opening your Vendor Dashboard...',
-    newVendor: 'New contractor or supplier?',
-    registerBtn: 'Register as Vendor',
-    usePinLink: 'Have a security PIN? Login with PIN',
-    useOtpLink: 'Use Mobile OTP Login instead',
-    staffLabel: 'Hipro Staff / Admin Role?',
-    staffLink: 'Staff Admin Login →',
+    sendOtp: 'Send OTP',
+    verifying: 'Logging in...',
+    verifyLogin: 'Login',
+    verifiedToast: 'Logged in! Opening Dashboard...',
+    newVendor: 'New vendor?',
+    registerBtn: 'Register Now',
+    usePinLink: 'Login with PIN',
+    useOtpLink: 'Login with OTP',
   },
   hi: {
-    brandSub: 'इंजीनियरिंग · निर्माण · इंफ्रास्ट्रक्चर',
-    registerNav: 'नया रजिस्ट्रेशन',
-    trackNav: 'आवेदन ट्रैक करें',
-    adventureNav: 'एडवेंचर लॉगिन',
-    title: 'कंस्ट्रक्शन वेंडर लॉगिन',
-    subtitle: 'लॉगिन करने के लिए अपना रजिस्टर्ड कॉन्ट्रैक्टर मोबाइल नंबर दर्ज करें और OTP डालें।',
-    switchAdvBtn: 'एडवेंचर ऑपरेटर लॉगिन पर जाएं →',
-    pinSubtitle: 'अपने रजिस्टर्ड मोबाइल/ईमेल और सुरक्षा PIN से लॉगिन करें।',
-    mobileLabel: 'रजिस्टर्ड मोबाइल नंबर',
+    brandSub: 'कंस्ट्रक्शन सेवाएं',
+    registerNav: 'रजिस्टर करें',
+    adventureNav: 'एडवेंचर',
+    title: 'वेंडर लॉगिन',
+    subtitle: 'लॉगिन के लिए अपना मोबाइल नंबर दर्ज करें।',
+    switchAdvBtn: 'एडवेंचर लॉगिन पर जाएं →',
+    pinSubtitle: 'मोबाइल/ईमेल और PIN से लॉगिन करें।',
+    mobileLabel: 'मोबाइल नंबर',
     change: 'बदलें',
     enterOtp: 'OTP दर्ज करें',
     resendIn: 'OTP दोबारा भेजें',
     resend: 'OTP दोबारा भेजें',
     sending: 'OTP भेजा जा रहा है...',
-    sendOtp: 'लॉगिन OTP भेजें',
-    verifying: 'जाँच हो रही है...',
-    verifyLogin: 'सत्यापित करें और लॉगिन करें',
-    verifiedToast: 'OTP सत्यापित! आपका डैशबोर्ड खुल रहा है...',
-    newVendor: 'नए ठेकेदार या सप्लायर हैं?',
-    registerBtn: 'नया रजिस्ट्रेशन करें',
-    usePinLink: 'PIN याद है? सुरक्षा PIN से लॉगिन करें',
-    useOtpLink: 'मोबाइल OTP से लॉगिन करें',
-    staffLabel: 'हिप्रो स्टाफ / एडमिन हैं?',
-    staffLink: 'स्टाफ एडमिन लॉगिन →',
+    sendOtp: 'OTP भेजें',
+    verifying: 'लॉगिन हो रहा है...',
+    verifyLogin: 'लॉगिन करें',
+    verifiedToast: 'लॉगिन सफल! डैशबोर्ड खुल रहा है...',
+    newVendor: 'नए वेंडर हैं?',
+    registerBtn: 'रजिस्टर करें',
+    usePinLink: 'PIN से लॉगिन करें',
+    useOtpLink: 'OTP से लॉगिन करें',
   },
 };
 
@@ -87,7 +80,7 @@ async function safeParseJson(res) {
   }
 }
 
-export default function LoginPage({ onLoginSuccess, onSwitchToRegister, onSwitchToAdventureLogin, onSwitchToStaffLogin }) {
+export default function LoginPage({ onLoginSuccess, onSwitchToRegister, onSwitchToAdventureLogin }) {
   const [lang, setLang] = useState('en');
   const [authMode, setAuthMode] = useState('otp'); // 'otp' (Hipro-Web default) | 'pin' (legacy PIN fallback)
 
@@ -340,14 +333,6 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister, onSwitch
             >
               {t.registerNav}
             </button>
-            <a
-              href="https://www.hindustanprojects.in/empanelment/track"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 whitespace-nowrap transition-colors"
-            >
-              {t.trackNav}
-            </a>
           </div>
         </div>
       </header>
@@ -355,43 +340,45 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister, onSwitch
       {/* Main Centered Auth Card (matching Hipro-Web /empanelment/login) */}
       <main className="flex-1 flex items-center justify-center px-3 sm:px-4 py-5 sm:py-12">
         <div className="w-full max-w-md bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xl shadow-slate-200/40 p-4 sm:p-8">
-          {/* Mobile-First Portal Switcher (Vendor Auth <-> Staff Login) + Language Toggle */}
-          <div className="space-y-3 mb-5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 text-[#dc2626] border border-red-200 text-[10px] font-bold uppercase tracking-wider">
-                <Building2 className="w-3 h-3" />
-                <span>{lang === 'hi' ? 'पार्टनर पोर्टल' : 'Partner Portal'}</span>
-              </span>
+          {/* Category Pill + Language Toggle */}
+          <div className="flex items-center justify-between gap-2 mb-5 flex-wrap">
+            {onSwitchToAdventureLogin ? (
               <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold">
+                <span className="px-2.5 py-1 rounded-lg bg-white text-slate-900 shadow-xs inline-flex items-center gap-1">
+                  <Building2 className="w-3 h-3 text-[#dc2626]" />
+                  <span>Construction</span>
+                </span>
                 <button
                   type="button"
-                  onClick={() => toggleLanguage('en')}
-                  className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all ${
-                    lang === 'en' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                  }`}
+                  onClick={onSwitchToAdventureLogin}
+                  className="px-2.5 py-1 rounded-lg text-slate-600 hover:text-[#0F766E] inline-flex items-center gap-1 transition-colors"
                 >
-                  <Languages className="w-3 h-3" />
-                  <span>English</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleLanguage('hi')}
-                  className={`px-2.5 py-1 rounded-lg transition-all ${
-                    lang === 'hi' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                  }`}
-                >
-                  <span>हिन्दी</span>
+                  <Compass className="w-3 h-3 text-[#0F766E]" />
+                  <span>Adventure</span>
                 </button>
               </div>
+            ) : <span />}
+            <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => toggleLanguage('en')}
+                className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all ${
+                  lang === 'en' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                <Languages className="w-3 h-3" />
+                <span>English</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleLanguage('hi')}
+                className={`px-2.5 py-1 rounded-lg transition-all ${
+                  lang === 'hi' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                <span>हिन्दी</span>
+              </button>
             </div>
-
-            <AuthPortalSwitch
-              activePortal="vendor"
-              vendorDomain="construction"
-              lang={lang}
-              onSelectStaff={onSwitchToStaffLogin}
-              onSelectAdventure={onSwitchToAdventureLogin}
-            />
           </div>
 
           {/* Header */}
@@ -590,7 +577,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister, onSwitch
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Security PIN / Passcode</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">PIN</label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -651,35 +638,9 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister, onSwitch
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
-
-            <div className="pt-2 border-t border-slate-100">
-              <p className="text-[11px] text-slate-400">
-                {t.staffLabel}{' '}
-                <a
-                  href="/master-console"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    if (onSwitchToStaffLogin) {
-                      onSwitchToStaffLogin();
-                    } else if (typeof window !== 'undefined') {
-                      window.history.pushState(null, '', '/master-console');
-                      window.dispatchEvent(new PopStateEvent('popstate'));
-                    }
-                  }}
-                  className="text-[#dc2626] hover:underline font-bold"
-                >
-                  {t.staffLink}
-                </a>
-              </p>
-            </div>
           </div>
         </div>
       </main>
-
-      {/* Footer */}
-      <footer className="py-4 px-4 text-center text-[11px] text-slate-500 border-t border-slate-200/70 bg-white">
-        HINDUSTAN PROJECTS • Vendor Partner Empanelment & Service Network
-      </footer>
     </div>
   );
 }

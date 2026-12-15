@@ -17,68 +17,57 @@ import {
 } from 'lucide-react';
 import { clearLegacyRoleCache, clearStoredSession } from './authUtils.js';
 import { API_BASE } from './utils/apiConfig.js';
-import AuthPortalSwitch from './components/auth/AuthPortalSwitch.jsx';
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 const ADVENTURE_LOGIN_COPY = {
   en: {
-    brandSub: 'Adventure · Expeditions · Experience Operators',
-    constructionNav: 'Construction Login',
-    registerNav: 'Register Operator',
-    portalBadge: 'ADVENTURE & TOURISM PARTNER PORTAL',
-    title: 'Adventure Operator Login',
-    subtitle: 'Sign in with your registered operator mobile number and OTP to manage live passes, base-camp check-ins & verification status.',
-    pinSubtitle: 'Sign in using your adventure operator mobile/email and security PIN.',
-    mobileLabel: 'Operator Mobile Number',
+    brandSub: 'Adventure Services',
+    constructionNav: 'Construction',
+    registerNav: 'Register',
+    portalBadge: 'ADVENTURE PORTAL',
+    title: 'Adventure Login',
+    subtitle: 'Enter your registered mobile number to sign in.',
+    pinSubtitle: 'Sign in with your mobile or email and PIN.',
+    mobileLabel: 'Mobile Number',
     change: 'Change',
     enterOtp: 'Enter OTP',
-    resendIn: 'Resend OTP in',
+    resendIn: 'Resend in',
     resend: 'Resend OTP',
     sending: 'Sending OTP...',
-    sendOtp: 'Send Adventure Login OTP',
-    verifying: 'Verifying...',
-    verifyLogin: 'Verify & Open Adventure Portal',
-    verifiedToast: 'Verified! Opening your Adventure Operator Dashboard...',
-    newVendor: 'New adventure activity or tour operator?',
-    registerBtn: 'Onboard as Adventure Operator',
-    usePinLink: 'Have a security PIN? Login with PIN',
-    useOtpLink: 'Use Mobile OTP Login instead',
-    switchLabel: 'Looking for Civil & Construction Contractor Portal?',
-    switchBtn: 'Go to Construction Vendor Login →',
-    verifyStripTitle: 'Safety & Profile Verification',
-    verifyStripDesc: 'Manage guest passes, check-ins, and track KYC & permit verification live after sign-in.',
-    staffLabel: 'Hipro Staff / Admin Role?',
-    staffLink: 'Staff Admin Login →',
+    sendOtp: 'Send OTP',
+    verifying: 'Logging in...',
+    verifyLogin: 'Login',
+    verifiedToast: 'Logged in! Opening Adventure Dashboard...',
+    newVendor: 'New adventure operator?',
+    registerBtn: 'Register Now',
+    usePinLink: 'Login with PIN',
+    useOtpLink: 'Login with OTP',
+    switchBtn: 'Go to Construction Login →',
   },
   hi: {
-    brandSub: 'एडवेंचर · टूरिज़्म · एक्सपीरियंस ऑपरेटर',
-    constructionNav: 'कंस्ट्रक्शन लॉगिन',
-    registerNav: 'ऑपरेटर रजिस्ट्रेशन',
-    portalBadge: 'एडवेंचर और टूरिज़्म पार्टनर पोर्टल',
-    title: 'एडवेंचर ऑपरेटर लॉगिन',
-    subtitle: 'लाइव पास, बेस-कैंप चेक-इन और प्रोफ़ाइल सत्यापन देखने के लिए अपने रजिस्टर्ड मोबाइल नंबर से OTP लॉगिन करें।',
-    pinSubtitle: 'अपने रजिस्टर्ड मोबाइल/ईमेल और सुरक्षा PIN से लॉगिन करें।',
-    mobileLabel: 'ऑपरेटर मोबाइल नंबर',
+    brandSub: 'एडवेंचर सेवाएं',
+    constructionNav: 'कंस्ट्रक्शन',
+    registerNav: 'रजिस्टर करें',
+    portalBadge: 'एडवेंचर पोर्टल',
+    title: 'एडवेंचर लॉगिन',
+    subtitle: 'लॉगिन के लिए अपना मोबाइल नंबर दर्ज करें।',
+    pinSubtitle: 'मोबाइल/ईमेल और PIN से लॉगिन करें।',
+    mobileLabel: 'मोबाइल नंबर',
     change: 'बदलें',
     enterOtp: 'OTP दर्ज करें',
     resendIn: 'OTP दोबारा भेजें',
     resend: 'OTP दोबारा भेजें',
     sending: 'OTP भेजा जा रहा है...',
-    sendOtp: 'एडवेंचर लॉगिन OTP भेजें',
-    verifying: 'जाँच हो रही है...',
-    verifyLogin: 'सत्यापित करें और एडवेंचर पोर्टल खोलें',
-    verifiedToast: 'सत्यापित! आपका एडवेंचर डैशबोर्ड खुल रहा है...',
-    newVendor: 'नए एडवेंचर एक्टिविटी या टूर ऑपरेटर हैं?',
-    registerBtn: 'एडवेंचर ऑपरेटर रजिस्ट्रेशन करें',
-    usePinLink: 'PIN याद है? सुरक्षा PIN से लॉगिन करें',
-    useOtpLink: 'मोबाइल OTP से लॉगिन करें',
-    switchLabel: 'सिविल या कंस्ट्रक्शन कॉन्ट्रैक्टर पोर्टल चाहिए?',
-    switchBtn: 'कंस्ट्रक्शन वेंडर लॉगिन पर जाएं →',
-    verifyStripTitle: 'प्रोफ़ाइल और सुरक्षा सत्यापन स्थिति',
-    verifyStripDesc: 'लॉगिन के बाद KYC, बेस-कैंप परमिट स्थिति और यात्री बुकिंग पास लाइव देखें।',
-    staffLabel: 'हिप्रो स्टाफ / एडमिन हैं?',
-    staffLink: 'स्टाफ एडमिन लॉगिन →',
+    sendOtp: 'OTP भेजें',
+    verifying: 'लॉगिन हो रहा है...',
+    verifyLogin: 'लॉगिन करें',
+    verifiedToast: 'लॉगिन सफल! एडवेंचर डैशबोर्ड खुल रहा है...',
+    newVendor: 'नए एडवेंचर ऑपरेटर हैं?',
+    registerBtn: 'रजिस्टर करें',
+    usePinLink: 'PIN से लॉगिन करें',
+    useOtpLink: 'OTP से लॉगिन करें',
+    switchBtn: 'कंस्ट्रक्शन लॉगिन पर जाएं →',
   },
 };
 
@@ -95,7 +84,6 @@ export default function AdventureLoginPage({
   onLoginSuccess,
   onSwitchToRegister,
   onSwitchToConstructionLogin,
-  onSwitchToStaffLogin,
 }) {
   const [lang, setLang] = useState('en');
   const [authMode, setAuthMode] = useState('otp'); // 'otp' | 'pin'
@@ -355,44 +343,51 @@ export default function AdventureLoginPage({
       <main className="flex-1 flex items-center justify-center px-3 sm:px-4 py-5 sm:py-10">
         <div className="w-full max-w-md space-y-3">
           <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xl shadow-slate-200/40 p-4 sm:p-8">
-            {/* Mobile-First Portal Switcher (Vendor Auth <-> Staff Login) + Language Toggle */}
-            <div className="space-y-3 mb-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 text-[#0F766E] border border-teal-200 text-[10px] font-black uppercase tracking-wider">
-                  <Compass className="w-3 h-3" />
-                  <span>{lang === 'hi' ? 'एडवेंचर पोर्टल' : 'Adventure Portal'}</span>
-                </span>
-
+            {/* Category Pill + Language Toggle */}
+            <div className="flex items-center justify-between gap-2 mb-5 flex-wrap">
+              {onSwitchToConstructionLogin ? (
                 <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold">
                   <button
                     type="button"
-                    onClick={() => toggleLanguage('en')}
-                    className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all ${
-                      lang === 'en' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                    }`}
+                    onClick={onSwitchToConstructionLogin}
+                    className="px-2.5 py-1 rounded-lg text-slate-600 hover:text-[#dc2626] inline-flex items-center gap-1 transition-colors"
                   >
-                    <Languages className="w-3 h-3" />
-                    <span>English</span>
+                    <Building2 className="w-3 h-3 text-[#dc2626]" />
+                    <span>Construction</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => toggleLanguage('hi')}
-                    className={`px-2.5 py-1 rounded-lg transition-all ${
-                      lang === 'hi' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                    }`}
-                  >
-                    <span>हिन्दी</span>
-                  </button>
+                  <span className="px-2.5 py-1 rounded-lg bg-white text-slate-900 shadow-xs inline-flex items-center gap-1">
+                    <Compass className="w-3 h-3 text-[#0F766E]" />
+                    <span>Adventure</span>
+                  </span>
                 </div>
-              </div>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 text-[#0F766E] border border-teal-200 text-[10px] font-black uppercase tracking-wider">
+                  <Compass className="w-3 h-3" />
+                  <span>Adventure</span>
+                </span>
+              )}
 
-              <AuthPortalSwitch
-                activePortal="vendor"
-                vendorDomain="adventure"
-                lang={lang}
-                onSelectStaff={onSwitchToStaffLogin}
-                onSelectConstruction={onSwitchToConstructionLogin}
-              />
+              <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => toggleLanguage('en')}
+                  className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all ${
+                    lang === 'en' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  <Languages className="w-3 h-3" />
+                  <span>English</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleLanguage('hi')}
+                  className={`px-2.5 py-1 rounded-lg transition-all ${
+                    lang === 'hi' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  <span>हिन्दी</span>
+                </button>
+              </div>
             </div>
 
             {/* Header */}
@@ -576,15 +571,6 @@ export default function AdventureLoginPage({
               </form>
             )}
 
-            {/* Verification Readiness Notice */}
-            <div className="mt-5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start gap-2.5 text-left">
-              <ShieldCheck className="w-4 h-4 text-[#0F766E] shrink-0 mt-0.5" />
-              <div className="text-[11px] leading-relaxed">
-                <span className="font-bold text-slate-900 block">{t.verifyStripTitle}</span>
-                <span className="text-slate-500">{t.verifyStripDesc}</span>
-              </div>
-            </div>
-
             {/* Footer Switchers */}
             <div className="mt-5 pt-4 border-t border-slate-100 text-center space-y-3">
               <button
@@ -615,48 +601,10 @@ export default function AdventureLoginPage({
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
-
-              {onSwitchToConstructionLogin && (
-                <div className="pt-2 border-t border-slate-100 space-y-1">
-                  <p className="text-[11px] text-slate-500">{t.switchLabel}</p>
-                  <button
-                    type="button"
-                    onClick={onSwitchToConstructionLogin}
-                    className="text-xs font-bold text-[#dc2626] hover:underline"
-                  >
-                    {t.switchBtn}
-                  </button>
-                </div>
-              )}
-
-              <div className="pt-2 border-t border-slate-100">
-                <p className="text-[11px] text-slate-400">
-                  {t.staffLabel}{' '}
-                  <a
-                    href="/master-console"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      if (onSwitchToStaffLogin) {
-                        onSwitchToStaffLogin();
-                      } else if (typeof window !== 'undefined') {
-                        window.history.pushState(null, '', '/master-console');
-                        window.dispatchEvent(new PopStateEvent('popstate'));
-                      }
-                    }}
-                    className="text-[#0F2C59] hover:underline font-bold"
-                  >
-                    {t.staffLink}
-                  </a>
-                </p>
-              </div>
             </div>
           </div>
         </div>
       </main>
-
-      <footer className="py-4 px-4 text-center text-[11px] text-slate-500 border-t border-slate-200/70 bg-white">
-        HiPRO ADVENTURE • Verified Adventure, Expedition &amp; Outdoor Partner Network
-      </footer>
     </div>
   );
 }

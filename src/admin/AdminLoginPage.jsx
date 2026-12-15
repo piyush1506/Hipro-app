@@ -11,9 +11,8 @@ import {
   getStaffRoleName
 } from './authUtils.js';
 import { API_BASE } from './utils/apiConfig.js';
-import AuthPortalSwitch from './components/auth/AuthPortalSwitch.jsx';
 
-export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendorLogin, onSwitchToRegister }) {
+export default function AdminLoginPage({ onLoginSuccess }) {
   const [operatorCategory, setOperatorCategory] = useState('Staff');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
@@ -31,11 +30,11 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendorLogin, 
     const password = adminPassword.trim();
 
     if (!email) {
-      setError('Please enter your registered mobile number.');
+      setError('Please enter your mobile number or email.');
       return;
     }
     if (!password) {
-      setError('Please enter your security passcode or password.');
+      setError('Please enter your password.');
       return;
     }
 
@@ -79,7 +78,7 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendorLogin, 
           return;
         }
 
-        setError(data.message || `Access Denied: Invalid staff credentials (HTTP ${res.status}).`);
+        setError(data.message || `Invalid credentials (HTTP ${res.status}).`);
         return;
       }
 
@@ -105,10 +104,10 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendorLogin, 
         return;
       }
 
-      setError(vData.message || `Access Denied: Invalid credentials (HTTP ${vRes.status}).`);
+      setError(vData.message || `Invalid credentials (HTTP ${vRes.status}).`);
     } catch (err) {
       console.error('Admin login network error:', err);
-      setError(`Authentication server unreachable (${err.message || 'connection failed'}) at ${API_BASE || (typeof window !== 'undefined' ? window.location.origin : '')}. Verify backend server URL and connectivity.`);
+      setError(`Server unreachable (${err.message || 'connection failed'}) at ${API_BASE || (typeof window !== 'undefined' ? window.location.origin : '')}.`);
     } finally {
       setLoading(false);
     }
@@ -117,15 +116,15 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendorLogin, 
   const getButtonLabel = () => {
     switch (operatorCategory) {
       case 'Staff':
-        return 'Access Operations Console →';
+        return 'Login →';
       case 'Adventure':
-        return 'Access Adventure Console →';
+        return 'Adventure Login →';
       case 'Services':
-        return 'Access Contractor Console →';
+        return 'Contractor Login →';
       case 'Material':
-        return 'Access Supplier Console →';
+        return 'Supplier Login →';
       default:
-        return 'Access Operations Console →';
+        return 'Login →';
     }
   };
 
@@ -137,8 +136,7 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendorLogin, 
       <div className="absolute -bottom-32 -left-32 w-[480px] h-[480px] rounded-full bg-[#EEF5FF]/90 blur-3xl pointer-events-none"></div>
 
       {/* Top Navbar */}
-      <header className="relative z-10 w-full px-4 sm:px-12 py-3.5 sm:py-5 flex items-center justify-between gap-2 bg-white/70 sm:bg-transparent backdrop-blur-sm sm:backdrop-blur-none border-b border-slate-200/60 sm:border-none">
-        {/* Left Brand: Blue H icon + Hipro | Partner Access */}
+      <header className="relative z-10 w-full px-4 sm:px-12 py-3.5 sm:py-5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-[32px] h-[32px] sm:w-[34px] sm:h-[34px] rounded-[10px] bg-[#0B63F6] flex items-center justify-center font-bold text-white text-[16px] sm:text-[17px] shadow-sm tracking-tight shrink-0">
             H
@@ -146,32 +144,7 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendorLogin, 
           <div className="flex items-center min-w-0">
             <span className="font-heading font-bold text-[18px] sm:text-[20px] text-[#0F172A] tracking-tight">Hipro</span>
             <span className="text-slate-300 font-light text-base mx-2 sm:mx-3">|</span>
-            <span className="text-[12px] sm:text-[14px] font-normal text-slate-500 truncate">Staff &amp; Operations</span>
-          </div>
-        </div>
-
-        {/* Right: Quick Vendor Switch on mobile + Secure badge */}
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              if (onSwitchToVendorLogin) onSwitchToVendorLogin();
-              else if (typeof window !== 'undefined') {
-                window.history.pushState(null, '', '/');
-                window.dispatchEvent(new PopStateEvent('popstate'));
-              }
-            }}
-            className="px-2.5 py-1.5 rounded-lg bg-[#EBF3FE] hover:bg-blue-100 text-[#0B63F6] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
-          >
-            <Store className="w-3.5 h-3.5" />
-            <span>Vendor Auth</span>
-          </button>
-          <div className="hidden sm:flex items-center gap-1.5 text-xs font-medium text-slate-600">
-            <svg className="w-4 h-4 text-[#10B981]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-            <span className="text-[12.5px] text-slate-700 font-medium">Secure &amp; Trusted</span>
+            <span className="text-[12px] sm:text-[14px] font-normal text-slate-500 truncate">Staff Login</span>
           </div>
         </div>
       </header>
@@ -238,41 +211,30 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendorLogin, 
             </div>
           </div>
 
-          {/* Stronger Together Text - Left Aligned */}
-          <div className="space-y-1.5 pl-2">
-            <h2 className="font-heading font-bold text-[24px] text-[#0F172A] tracking-tight">
-              Stronger Together
+          {/* Heading */}
+          <div className="space-y-1 pl-2">
+            <h2 className="font-heading font-bold text-[22px] text-[#0F172A] tracking-tight">
+              Hipro Operations
             </h2>
-            <p className="text-[14px] text-slate-500 font-normal leading-relaxed">
-              Partner with Hipro for<br />better business growth.
-            </p>
           </div>
         </div>
 
         {/* Right Side: The White Login Card */}
         <div className="w-full max-w-[430px]">
-          <div className="bg-white rounded-2xl sm:rounded-[28px] px-4 sm:px-8 py-5 sm:py-8 shadow-[0_12px_45px_rgba(15,23,42,0.05)] border border-slate-100">
+          <div className="bg-white rounded-2xl sm:rounded-[28px] px-4 sm:px-8 py-6 sm:py-8 shadow-[0_12px_45px_rgba(15,23,42,0.05)] border border-slate-100">
 
-            {/* Mobile-First Switcher: Vendor Login <-> Staff Login */}
-            <div className="mb-5">
-              <AuthPortalSwitch
-                activePortal="staff"
-                onSelectVendor={onSwitchToVendorLogin}
-              />
-            </div>
-
-            {/* Top Icon: Blue Briefcase in Light Blue Circle */}
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#EBF3FE] flex items-center justify-center mx-auto mb-3.5 sm:mb-4.5">
+            {/* Top Icon */}
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#EBF3FE] flex items-center justify-center mx-auto mb-3.5">
               <Briefcase className="w-5 h-5 sm:w-6 sm:h-6 text-[#0B63F6]" strokeWidth={2} />
             </div>
 
             {/* Title & Subtitle */}
             <div className="text-center mb-5">
               <h1 className="font-heading font-bold text-[20px] sm:text-[23px] text-[#0F172A] tracking-tight">
-                Operations &amp; Admin Login
+                Staff Login
               </h1>
-              <p className="text-[12px] sm:text-[12.5px] text-slate-500 font-normal mt-1 leading-normal">
-                Sign in with your staff, engineer or administrator credentials.
+              <p className="text-[12px] sm:text-[12.5px] text-slate-500 font-normal mt-1">
+                Sign in with your mobile number or email.
               </p>
             </div>
 
@@ -293,22 +255,9 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendorLogin, 
 
             {/* Form */}
             <form onSubmit={handleAdminSubmit} className="space-y-4">
-              
-              {/* Staff / Operations Console Indicator */}
-              <div className="bg-[#EBF3FE]/70 border border-[#BFDBFE] rounded-xl p-3 flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-[#0B63F6] text-white flex items-center justify-center shrink-0 shadow-xs">
-                  <ShieldCheck className="w-5 h-5" strokeWidth={2} />
-                </div>
-                <div>
-                  <div className="text-[12.5px] font-semibold text-[#0F172A]">Hipro Internal Operations Desk</div>
-                  <div className="text-[11px] text-slate-500 font-normal">Super Admin, Engineers, Telecallers & Accounts</div>
-                </div>
-              </div>
-
-              {/* Field 2: Registered Mobile Number or Email * */}
               <div>
                 <label className="block text-[12px] font-semibold text-[#1F2937] mb-1.5">
-                  Registered Mobile Number *
+                  Mobile Number or Email *
                 </label>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
@@ -329,7 +278,7 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendorLogin, 
               {/* Field 3: Password / Security PIN */}
               <div>
                 <label className="block text-[12px] font-semibold text-[#1F2937] mb-1.5">
-                  Password / Security PIN *
+                  Password *
                 </label>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
@@ -340,7 +289,7 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendorLogin, 
                     required
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
-                    placeholder="Enter your password or PIN"
+                    placeholder="Enter your password"
                     className="w-full h-11 pl-10 pr-10 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
                   />
                   <button
@@ -365,50 +314,10 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendorLogin, 
                   <span>{getButtonLabel()}</span>
                 )}
               </button>
-
-              {/* OR Divider */}
-              <div className="relative my-4 flex items-center justify-center before:content-[''] before:flex-1 before:border-t before:border-slate-100 after:content-[''] after:flex-1 after:border-t after:border-slate-100">
-                <span className="px-3 text-[11px] font-medium text-slate-400 uppercase tracking-wider">
-                  OR
-                </span>
-              </div>
-
-              {/* Register & Vendor Auth Links */}
-              <div className="text-center pt-0.5 space-y-2">
-                <a
-                  href="/#register"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    if (onSwitchToRegister) {
-                      onSwitchToRegister();
-                    } else if (typeof window !== 'undefined') {
-                      window.history.pushState(null, '', '/register');
-                      window.dispatchEvent(new PopStateEvent('popstate'));
-                    }
-                  }}
-                  className="text-[12.5px] text-[#0B63F6] hover:text-[#0954D8] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <UserPlus className="w-3.5 h-3.5" strokeWidth={2} />
-                  <span>New operator or contractor? Register here →</span>
-                </a>
-              </div>
             </form>
           </div>
         </div>
       </main>
-
-      {/* Footer */}
-      <footer className="relative z-10 w-full text-center py-4 text-[12px] text-slate-500 flex items-center justify-center gap-2.5">
-        <div className="flex items-center gap-1.5 font-normal text-slate-600">
-          <svg className="w-3.5 h-3.5 text-[#10B981]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-            <path d="m9 12 2 2 4-4" />
-          </svg>
-          <span>TLS 1.3 / Secure Connection</span>
-        </div>
-        <span className="text-slate-300 font-light">|</span>
-        <span className="font-normal text-slate-500">Hipro Partner Portal</span>
-      </footer>
     </div>
   );
 }
