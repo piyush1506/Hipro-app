@@ -37,7 +37,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   const [vendorRequests, setVendorRequests] = useState([]);
   const [vendorQuotes, setVendorQuotes] = useState([]);
   const [assignedJobs, setAssignedJobs] = useState([]);
-  const [vendors, setVendors] = useState([]);
+  const [liveVendorProfile, setLiveVendorProfile] = useState(null);
   const [vendorsLoading, setVendorsLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState(null);
@@ -159,26 +159,24 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
         }
       }
     } catch (e) {}
+    try {
+      const token = localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token');
+      if (token && token.split('.').length === 3) {
+        const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        const vid = payload?.vendorId || (String(payload?.role || '').toUpperCase() === 'VENDOR' ? payload?.id : null);
+        if (vid) return { id: vid };
+      }
+    } catch (_) {}
     return null;
   })();
 
-  // Build dynamic vendor list: merge live DB vendor fields into registeredVendor so backend approval updates immediately
-  const availableVendors = React.useMemo(() => {
-    if (!registeredVendor) return vendors;
-    const liveMatch = vendors.find(v => v.id === registeredVendor.id || (registeredVendor.phone && v.phone === registeredVendor.phone));
-    const mergedRegistered = liveMatch ? { ...registeredVendor, ...liveMatch } : registeredVendor;
-    const fetched = vendors.filter(v =>
-      v.id !== mergedRegistered.id && v.phone !== mergedRegistered.phone
-    );
-    return [mergedRegistered, ...fetched];
-  }, [vendors, registeredVendor]);
-
-  const [selectedVendorId, setSelectedVendorId] = useState(() => {
-    if (registeredVendor && registeredVendor.id) return registeredVendor.id;
-    return vendors[0]?.id || null;
-  });
-
-  const vendorProfile = availableVendors.find(v => v.id === selectedVendorId) || registeredVendor || availableVendors[0] || null;
+  // Merge live DB vendor fields into the authenticated vendor profile
+  const vendorProfile = React.useMemo(() => {
+    if (!registeredVendor && !liveVendorProfile) return null;
+    if (!registeredVendor) return liveVendorProfile;
+    if (!liveVendorProfile) return registeredVendor;
+    return { ...registeredVendor, ...liveVendorProfile };
+  }, [registeredVendor, liveVendorProfile]);
 
   const isVendorApproved = React.useMemo(() => {
     if (!vendorProfile) return false;
@@ -192,26 +190,14 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
   const pwa = usePanelPwa({
     id: isAdventure ? 'adventure-partner' : 'vendor-partner',
-    name: isAdventure ? 'Hipro Adventure Partner' : 'Hipro Vendor Partner',
+    name: isAdventure ? 'Hipro Adventure' : 'Hipro Vendor Portal',
     shortName: isAdventure ? 'Adventure' : 'Vendor App',
     description: isAdventure
-      ? 'Adventure partner portal for bookings, experiences, and schedules.'
+      ? 'Adventure vendor portal for bookings, experiences, and schedules.'
       : 'Vendor portal for quotation requests, RFQs, and Smart ID Card.',
     themeColor: isAdventure ? '#0F766E' : '#DC2626',
     enabled: Boolean(vendorProfile),
   });
-
-  // Guard: render loading state until vendor profile is available
-  if (!vendorProfile) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-900 font-sans">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand-600 mx-auto mb-4"></div>
-          <p className="text-sm text-slate-600">Loading your partner profile...</p>
-        </div>
-      </div>
-    );
-  }
 
   const [adventureBookings, setAdventureBookings] = useState([]);
   const [adventureExperiences, setAdventureExperiences] = useState([]);
@@ -327,18 +313,31 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   };
 
   const fetchVendors = async () => {
+    const targetId = registeredVendor?.id;
+    if (!targetId) {
+      setVendorsLoading(false);
+      return;
+    }
     try {
       setVendorsLoading(true);
-      const res = await fetch(`${API_BASE}/api/v1/vendors`);
-      const data = await res.json();
-      if (data.success && Array.isArray(data.vendors)) {
-        setVendors(data.vendors);
-        if (!selectedVendorId) {
-          setSelectedVendorId(registeredVendor ? registeredVendor.id : data.vendors[0]?.id || null);
-        }
+      const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await fetch(`${API_BASE}/api/v1/vendors/${encodeURIComponent(targetId)}`, {
+        headers,
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => ({}));
+      const matched = data?.vendor || (Array.isArray(data?.vendors) ? data.vendors.find((v) => v.id === targetId) : null);
+      if (data.success && matched) {
+        setLiveVendorProfile(matched);
+        try {
+          const saved = localStorage.getItem('hipro_vendor');
+          const parsed = saved ? JSON.parse(saved) : {};
+          localStorage.setItem('hipro_vendor', JSON.stringify({ ...parsed, ...matched }));
+        } catch (_) {}
       }
     } catch (e) {
-      console.error('fetchVendors error:', e);
+      console.error('fetchVendorProfile error:', e);
     } finally {
       setVendorsLoading(false);
     }
@@ -349,10 +348,10 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   }, []);
 
   useEffect(() => {
-    if (!selectedVendorId) return;
+    if (!vendorProfile?.id) return;
     fetchVendorData();
     fetchAdventureBookings();
-  }, [selectedVendorId]);
+  }, [vendorProfile?.id]);
 
   useEffect(() => {
     if (isAdventure && (activeTab === 'requests' || activeTab === 'quotes' || activeTab === 'assigned' || activeTab === 'builder' || activeTab === 'rfqs')) {
@@ -360,7 +359,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
     } else if (!isAdventure && (activeTab === 'adventure' || activeTab === 'experiences')) {
       setActiveTab('dashboard');
     }
-  }, [selectedVendorId, isAdventure]);
+  }, [vendorProfile?.id, isAdventure]);
 
   const fetchAdventureExperiences = async () => {
     try {
@@ -374,9 +373,9 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   };
 
   const fetchAdventureBookings = async () => {
-    if (!selectedVendorId) return;
+    if (!vendorProfile?.id) return;
     try {
-      const res = await fetch(`${API_BASE}/api/v1/ent/vendor/bookings?vendorId=${selectedVendorId}`);
+      const res = await fetch(`${API_BASE}/api/v1/ent/vendor/bookings?vendorId=${encodeURIComponent(vendorProfile.id)}`);
       const data = await res.json();
       if (data.success && Array.isArray(data.bookings)) {
         setAdventureBookings(data.bookings);
@@ -842,17 +841,31 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
   const handleVendorProfileUpdated = (updatedVendor) => {
     if (!updatedVendor) return;
-    setVendors((prev) => prev.map((v) => (v.id === updatedVendor.id ? { ...v, ...updatedVendor } : v)));
-    try {
-      const saved = localStorage.getItem('hipro_vendor');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && (parsed.id === updatedVendor.id || parsed.phone === updatedVendor.phone)) {
-          localStorage.setItem('hipro_vendor', JSON.stringify({ ...parsed, ...updatedVendor }));
+    setLiveVendorProfile((prev) => ({ ...(prev || {}), ...updatedVendor }));
+    if (vendorProfile) {
+      try {
+        const saved = localStorage.getItem('hipro_vendor');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && (parsed.id === updatedVendor.id || parsed.phone === updatedVendor.phone)) {
+            localStorage.setItem('hipro_vendor', JSON.stringify({ ...parsed, ...updatedVendor }));
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
   };
+
+  // Guard: render loading state until vendor profile is available
+  if (!vendorProfile) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-900 font-sans">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand-600 mx-auto mb-4"></div>
+          <p className="text-sm text-slate-600">Loading your vendor profile...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-[100dvh] overflow-x-hidden flex bg-slate-50 text-slate-900 font-sans text-[14px] font-[500] antialiased tracking-[-0.01em] selection:bg-red-100 selection:text-red-900">
@@ -1234,7 +1247,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <PwaInstallButton pwa={pwa} panelName={isAdventure ? 'Adventure Partner' : 'Vendor Partner'} />
+            <PwaInstallButton pwa={pwa} panelName={isAdventure ? 'Adventure' : 'Vendor Portal'} />
             <button
               type="button"
               onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
@@ -1244,40 +1257,6 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               <Languages className="w-3 h-3 text-[#dc2626]" />
               <span>{lang === 'en' ? 'हिं' : 'EN'}</span>
             </button>
-            <div className="hidden sm:flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
-              <span className="text-[10px] font-semibold text-slate-500 pl-2 hidden lg:inline">Partner:</span>
-              <select
-                value={selectedVendorId}
-                onChange={(e) => {
-                  setSelectedVendorId(e.target.value);
-                  const found = availableVendors.find(v => v.id === e.target.value);
-                  showToastMsg(`Switched to ${found?.businessName || found?.name}`, 'info');
-                }}
-                className="text-xs font-semibold text-slate-800 bg-white px-2.5 py-1 rounded-lg border-0 focus:outline-none focus:ring-1 focus:ring-[#dc2626] max-w-[180px]"
-              >
-                {registeredVendor && (
-                  <optgroup label="My Profile">
-                    <option value={registeredVendor.id}>
-                      {registeredVendor.businessName || registeredVendor.name}
-                    </option>
-                  </optgroup>
-                )}
-                <optgroup label="Adventure Partners">
-                  {availableVendors.filter(v => v.id !== registeredVendor?.id && v.category === 'Adventure').map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name} ({v.businessName})
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Construction Partners">
-                  {availableVendors.filter(v => v.id !== registeredVendor?.id && v.category !== 'Adventure').map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.businessName || v.name}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            </div>
 
             <button
               onClick={() => { fetchVendorData(); fetchAdventureBookings(); }}
@@ -1289,46 +1268,6 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             </button>
           </div>
         </header>
-
-        {/* Mobile Partner Switcher Strip (< sm) */}
-        {availableVendors.length > 1 && (
-          <div className="sm:hidden bg-white border-b border-slate-200/80 px-3 py-2 flex items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 shrink-0">
-              {t('Partner:', 'पार्टनर:')}
-            </span>
-            <select
-              value={selectedVendorId}
-              onChange={(e) => {
-                setSelectedVendorId(e.target.value);
-                const found = availableVendors.find(v => v.id === e.target.value);
-                showToastMsg(`Switched to ${found?.businessName || found?.name}`, 'info');
-              }}
-              className="flex-1 min-w-0 text-xs font-semibold text-slate-800 bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-[#dc2626]"
-            >
-              {registeredVendor && (
-                <optgroup label="My Profile">
-                  <option value={registeredVendor.id}>
-                    {registeredVendor.businessName || registeredVendor.name}
-                  </option>
-                </optgroup>
-              )}
-              <optgroup label="Adventure Partners">
-                {availableVendors.filter(v => v.id !== registeredVendor?.id && v.category === 'Adventure').map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name} ({v.businessName})
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Construction Partners">
-                {availableVendors.filter(v => v.id !== registeredVendor?.id && v.category !== 'Adventure').map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.businessName || v.name}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          </div>
-        )}
 
         <main className="flex-1 p-3 sm:p-6 lg:p-8 pb-24 md:pb-8 space-y-5 sm:space-y-6 max-w-7xl w-full mx-auto min-w-0">
 
