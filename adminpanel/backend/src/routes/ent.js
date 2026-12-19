@@ -1,149 +1,35 @@
 const express = require('express');
 const router = express.Router();
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 const axios = require('axios');
 const { authenticate, requireAdmin } = require('../middleware/auth');
+const { canonicalCityName } = require('../utils/city');
+const {
+  loadCategories,
+  saveCategories,
+  loadEntItems,
+  saveEntItems,
+  loadBookings,
+  saveBookings,
+  loadReviews,
+  saveReviews,
+} = require('../services/entDb');
 
-// File paths for persistence
-const uploadsDir = path.join(__dirname, '../data/ent');
-if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
-['ent_experiences.json', 'ent_categories.json', 'ent_bookings.json', 'ent_reviews.json'].forEach(f => {
-  const oldP = path.join(__dirname, '../../uploads', f);
-  const newP = path.join(uploadsDir, f);
-  if (fs.existsSync(oldP) && !fs.existsSync(newP)) { try { fs.copyFileSync(oldP, newP); fs.unlinkSync(oldP); } catch(e){} }
-});
-const ENT_DATA_FILE = path.join(uploadsDir, 'ent_experiences.json');
-const ENT_CATEGORIES_FILE = path.join(uploadsDir, 'ent_categories.json');
-const ENT_BOOKINGS_FILE = path.join(uploadsDir, 'ent_bookings.json');
-const ENT_REVIEWS_FILE = path.join(uploadsDir, 'ent_reviews.json');
+// Persistence: experiences, categories, bookings and reviews live in the
+// database via src/services/entDb.js (previously JSON files under src/data/ent).
 
-// Ensure parent folder exists
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
-}
 
-// --- Helpers for Persistence ---
-function loadCategories() {
-  try {
-    if (fs.existsSync(ENT_CATEGORIES_FILE)) {
-      const raw = fs.readFileSync(ENT_CATEGORIES_FILE, 'utf8');
-      const data = JSON.parse(raw);
-      if (Array.isArray(data)) return data;
-    }
-  } catch (err) {
-    console.error('Error reading ent_categories.json:', err.message);
-  }
-  return [];
-}
 
-function saveCategories(categories) {
-  try {
-    fs.writeFileSync(ENT_CATEGORIES_FILE, JSON.stringify(categories, null, 2), 'utf8');
-  } catch (err) {
-    console.error('Error writing ent_categories.json:', err.message);
-  }
-}
 
-function loadEntItems() {
-  try {
-    if (fs.existsSync(ENT_DATA_FILE)) {
-      const raw = fs.readFileSync(ENT_DATA_FILE, 'utf8');
-      const data = JSON.parse(raw);
-      if (!Array.isArray(data)) return [];
-
-      // Ensure every sport/experience is formally linked to categoryId and category
-      const categories = loadCategories();
-      let updated = false;
-      data.forEach((item) => {
-        if (!item.categoryId && item.category) {
-          const found = categories.find(
-            (c) => c.name.toLowerCase() === item.category.toLowerCase()
-          );
-          if (found) {
-            item.categoryId = found.id;
-            updated = true;
-          }
-        } else if (item.categoryId && !item.category) {
-          const found = categories.find(
-            (c) => c.id === item.categoryId || c.slug === item.categoryId
-          );
-          if (found) {
-            item.category = found.name;
-            updated = true;
-          }
-        }
-      });
-      if (updated) {
-        saveEntItems(data);
-      }
-      return data;
-    }
-  } catch (err) {
-    console.error('Error reading ent_experiences.json:', err.message);
-  }
-  return [];
-}
-
-function saveEntItems(data) {
-  try {
-    fs.writeFileSync(ENT_DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
-  } catch (err) {
-    console.error('Error writing ent_experiences.json:', err.message);
-  }
-}
-
-function loadBookings() {
-  try {
-    if (fs.existsSync(ENT_BOOKINGS_FILE)) {
-      const raw = fs.readFileSync(ENT_BOOKINGS_FILE, 'utf8');
-      const data = JSON.parse(raw);
-      if (Array.isArray(data) && data.length > 0) return data;
-    }
-  } catch (err) {
-    console.error('Error reading ent_bookings.json:', err.message);
-  }
-  return [];
-}
-
-function saveBookings(bookings) {
-  try {
-    fs.writeFileSync(ENT_BOOKINGS_FILE, JSON.stringify(bookings, null, 2), 'utf8');
-  } catch (err) {
-    console.error('Error writing ent_bookings.json:', err.message);
-  }
-}
-
-function loadReviews() {
-  try {
-    if (fs.existsSync(ENT_REVIEWS_FILE)) {
-      const raw = fs.readFileSync(ENT_REVIEWS_FILE, 'utf8');
-      const data = JSON.parse(raw);
-      if (Array.isArray(data)) return data;
-    }
-  } catch (err) {
-    console.error('Error reading ent_reviews.json:', err.message);
-  }
-  return [];
-}
-
-function saveReviews(reviews) {
-  try {
-    fs.writeFileSync(ENT_REVIEWS_FILE, JSON.stringify(reviews, null, 2), 'utf8');
-  } catch (err) {
-    console.error('Error writing ent_reviews.json:', err.message);
-  }
-}
 
 // -------------------------------------------------------------
 // 1. GET ENT Items: / , /items , /list , /experiences
 // Query params: city, category, search, featured, minPrice, maxPrice, sortBy
 // -------------------------------------------------------------
-const getEntListHandler = (req, res) => {
+const getEntListHandler = async (req, res) => {
   try {
     const { city, category, categoryId, search, featured, minPrice, maxPrice, sortBy } = req.query;
-    let list = loadEntItems().filter((item) => item.isActive !== false);
+    let list = (await loadEntItems()).filter((item) => item.isActive !== false);
 
     if (city && city.toLowerCase() !== 'all') {
       list = list.filter((item) => item.city.toLowerCase() === city.toLowerCase());
@@ -223,9 +109,9 @@ router.get('/experiences', getEntListHandler);
 // -------------------------------------------------------------
 // 2. Metadata: /cities & /categories
 // -------------------------------------------------------------
-router.get('/cities', (req, res) => {
+router.get('/cities', async (req, res) => {
   try {
-    const list = loadEntItems();
+    const list = await loadEntItems();
     const citiesSet = new Set(list.filter((e) => e.isActive !== false).map((e) => e.city));
     const cities = ['All', ...Array.from(citiesSet)];
 
@@ -235,10 +121,10 @@ router.get('/cities', (req, res) => {
   }
 });
 
-router.get('/categories', (req, res) => {
+router.get('/categories', async (req, res) => {
   try {
-    const categories = loadCategories().filter((c) => c.isActive !== false);
-    const items = loadEntItems().filter((e) => e.isActive !== false);
+    const categories = (await loadCategories()).filter((c) => c.isActive !== false);
+    const items = (await loadEntItems()).filter((e) => e.isActive !== false);
 
     // Dynamic count per category
     const categoriesWithCount = categories.map((cat) => {
@@ -269,14 +155,14 @@ router.get('/categories', (req, res) => {
 });
 
 // Dynamic Category: Create
-router.post('/categories', authenticate, requireAdmin, (req, res) => {
+router.post('/categories', authenticate, requireAdmin, async (req, res) => {
   try {
     const { name, tagline, icon, color, imageUrl } = req.body;
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Category name is required' });
     }
 
-    const categories = loadCategories();
+    const categories = await loadCategories();
     const cleanName = name.trim();
     const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const id = `cat_${slug || Date.now().toString(36)}`;
@@ -303,7 +189,7 @@ router.post('/categories', authenticate, requireAdmin, (req, res) => {
     };
 
     categories.push(newCategory);
-    saveCategories(categories);
+    await saveCategories(categories);
 
     res.status(201).json({
       success: true,
@@ -316,11 +202,11 @@ router.post('/categories', authenticate, requireAdmin, (req, res) => {
 });
 
 // Dynamic Category: Update
-router.put('/categories/:id', authenticate, requireAdmin, (req, res) => {
+router.put('/categories/:id', authenticate, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const { name, tagline, icon, color, imageUrl, isActive, displayOrder } = req.body;
-    const categories = loadCategories();
+    const categories = await loadCategories();
     const idx = categories.findIndex((c) => c.id === id || c.slug === id);
 
     if (idx === -1) {
@@ -341,11 +227,11 @@ router.put('/categories/:id', authenticate, requireAdmin, (req, res) => {
     };
 
     categories[idx] = updated;
-    saveCategories(categories);
+    await saveCategories(categories);
 
     // If category name was renamed, update all linked experiences
     if (name && name.trim() !== oldName) {
-      const items = loadEntItems();
+      const items = await loadEntItems();
       let changed = false;
       items.forEach((item) => {
         if (item.categoryId === id || (item.category && item.category.toLowerCase() === oldName.toLowerCase())) {
@@ -354,7 +240,7 @@ router.put('/categories/:id', authenticate, requireAdmin, (req, res) => {
           changed = true;
         }
       });
-      if (changed) saveEntItems(items);
+      if (changed) await saveEntItems(items);
     }
 
     res.json({
@@ -368,10 +254,10 @@ router.put('/categories/:id', authenticate, requireAdmin, (req, res) => {
 });
 
 // Dynamic Category: Delete
-router.delete('/categories/:id', authenticate, requireAdmin, (req, res) => {
+router.delete('/categories/:id', authenticate, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
-    let categories = loadCategories();
+    let categories = await loadCategories();
     const category = categories.find((c) => c.id === id || c.slug === id);
 
     if (!category) {
@@ -379,7 +265,7 @@ router.delete('/categories/:id', authenticate, requireAdmin, (req, res) => {
     }
 
     categories = categories.filter((c) => c.id !== category.id);
-    saveCategories(categories);
+    await saveCategories(categories);
 
     res.json({
       success: true,
@@ -392,15 +278,15 @@ router.delete('/categories/:id', authenticate, requireAdmin, (req, res) => {
 });
 
 // Dynamic Category: Get linked experiences
-router.get('/categories/:id/experiences', (req, res) => {
+router.get('/categories/:id/experiences', async (req, res) => {
   try {
     const { id } = req.params;
-    const categories = loadCategories();
+    const categories = await loadCategories();
     const cat = categories.find(
       (c) => c.id === id || c.slug === id || c.name.toLowerCase() === id.toLowerCase()
     );
 
-    const items = loadEntItems().filter((item) => {
+    const items = (await loadEntItems()).filter((item) => {
       if (item.isActive === false) return false;
       if (cat) {
         return (
@@ -455,7 +341,7 @@ router.post('/bookings', authenticate, async (req, res) => {
       });
     }
 
-    const items = loadEntItems();
+    const items = await loadEntItems();
     const ent = items.find((e) => e.id === targetId);
     if (!ent) {
       return res.status(404).json({
@@ -476,7 +362,7 @@ router.post('/bookings', authenticate, async (req, res) => {
       try {
         const offersRouter = require('./offers');
         if (offersRouter && typeof offersRouter.readOffers === 'function') {
-          const offers = offersRouter.readOffers();
+          const offers = await offersRouter.readOffers(ent?.city ? { city: ent.city } : {});
           const cleanCode = couponCode.trim().toUpperCase();
           const matchingOffer = offers.find((o) => (o.code || '').trim().toUpperCase() === cleanCode);
           if (matchingOffer && matchingOffer.isActive !== false) {
@@ -587,7 +473,7 @@ router.post('/bookings', authenticate, async (req, res) => {
       try {
         const offersRouter = require('./offers');
         if (offersRouter && typeof offersRouter.recordCouponRedemption === 'function') {
-          offersRouter.recordCouponRedemption({
+          await offersRouter.recordCouponRedemption({
             couponCode: appliedCouponCode,
             userId,
             phone: travelerPhone,
@@ -635,9 +521,9 @@ router.post('/bookings', authenticate, async (req, res) => {
       createdAt: new Date().toISOString(),
     };
 
-    const bookings = loadBookings();
+    const bookings = await loadBookings();
     bookings.unshift(newBooking);
-    saveBookings(bookings);
+    await saveBookings(bookings);
 
     // If socket.io is active, notify admin, user, and vendor in real-time
     const io = req.app.get('io');
@@ -670,7 +556,7 @@ router.post('/bookings', authenticate, async (req, res) => {
   }
 });
 
-router.get('/my-bookings/:userId', authenticate, (req, res) => {
+router.get('/my-bookings/:userId', authenticate, async (req, res) => {
   try {
     const { userId } = req.params;
     const isAdmin = req.user.role === 'ADMIN';
@@ -683,7 +569,7 @@ router.get('/my-bookings/:userId', authenticate, (req, res) => {
       });
     }
 
-    const bookings = loadBookings();
+    const bookings = await loadBookings();
     const cleanId = String(userId || '').trim().toLowerCase();
 
     const userBookings = bookings.filter((b) => {
@@ -710,10 +596,10 @@ router.get('/my-bookings/:userId', authenticate, (req, res) => {
   }
 });
 
-router.get('/bookings/:bookingCode', authenticate, (req, res) => {
+router.get('/bookings/:bookingCode', authenticate, async (req, res) => {
   try {
     const { bookingCode } = req.params;
-    const bookings = loadBookings();
+    const bookings = await loadBookings();
     const booking = bookings.find(
       (b) => b.bookingCode === bookingCode || b.id === bookingCode
     );
@@ -736,11 +622,11 @@ router.get('/bookings/:bookingCode', authenticate, (req, res) => {
   }
 });
 
-router.patch('/bookings/:id/cancel', authenticate, (req, res) => {
+router.patch('/bookings/:id/cancel', authenticate, async (req, res) => {
   try {
     const { id } = req.params;
     const { reason } = req.body;
-    const bookings = loadBookings();
+    const bookings = await loadBookings();
     const idx = bookings.findIndex((b) => b.id === id || b.bookingCode === id);
 
     if (idx === -1) {
@@ -759,7 +645,7 @@ router.patch('/bookings/:id/cancel', authenticate, (req, res) => {
     bookings[idx].cancelReason = reason || '';
     bookings[idx].refundStatus = 'INITIATED';
     bookings[idx].cancelledAt = new Date().toISOString();
-    saveBookings(bookings);
+    await saveBookings(bookings);
 
     const io = req.app.get('io');
     if (io) {
@@ -785,7 +671,7 @@ router.patch('/bookings/:id/cancel', authenticate, (req, res) => {
   }
 });
 
-router.patch('/bookings/:id/reschedule', authenticate, (req, res) => {
+router.patch('/bookings/:id/reschedule', authenticate, async (req, res) => {
   try {
     const { id } = req.params;
     const { date, timeSlot } = req.body;
@@ -794,7 +680,7 @@ router.patch('/bookings/:id/reschedule', authenticate, (req, res) => {
       return res.status(400).json({ success: false, message: 'Date and timeSlot are required' });
     }
 
-    const bookings = loadBookings();
+    const bookings = await loadBookings();
     const idx = bookings.findIndex((b) => b.id === id || b.bookingCode === id);
 
     if (idx === -1) {
@@ -812,7 +698,7 @@ router.patch('/bookings/:id/reschedule', authenticate, (req, res) => {
     bookings[idx].travelDate = date;
     bookings[idx].timeSlot = timeSlot;
     bookings[idx].updatedAt = new Date().toISOString();
-    saveBookings(bookings);
+    await saveBookings(bookings);
 
     res.json({
       success: true,
@@ -827,10 +713,10 @@ router.patch('/bookings/:id/reschedule', authenticate, (req, res) => {
 // -------------------------------------------------------------
 // 4. Admin Management & Stats: /admin/bookings , /admin/stats
 // -------------------------------------------------------------
-router.get('/admin/bookings', authenticate, requireAdmin, (req, res) => {
+router.get('/admin/bookings', authenticate, requireAdmin, async (req, res) => {
   try {
     const { status, city } = req.query;
-    let bookings = loadBookings();
+    let bookings = await loadBookings();
 
     if (status && status !== 'All') {
       bookings = bookings.filter((b) => b.status.toUpperCase() === status.toUpperCase());
@@ -847,7 +733,7 @@ router.get('/admin/bookings', authenticate, requireAdmin, (req, res) => {
 });
 
 // GET /api/v1/ent/vendor/bookings - Specific to an adventure vendor
-router.get('/vendor/bookings', authenticate, (req, res) => {
+router.get('/vendor/bookings', authenticate, async (req, res) => {
   try {
     const { status, search } = req.query;
     let targetVendorId = req.query.vendorId;
@@ -856,7 +742,7 @@ router.get('/vendor/bookings', authenticate, (req, res) => {
     } else if (req.user.role !== 'ADMIN') {
       return res.status(403).json({ success: false, message: 'Forbidden: Access restricted to vendors and admins' });
     }
-    let bookings = loadBookings();
+    let bookings = await loadBookings();
     if (targetVendorId && targetVendorId !== 'ALL') {
       bookings = bookings.filter((b) => b.vendorId === targetVendorId);
     }
@@ -879,11 +765,11 @@ router.get('/vendor/bookings', authenticate, (req, res) => {
   }
 });
 
-router.patch('/admin/bookings/:id/status', authenticate, requireAdmin, (req, res) => {
+router.patch('/admin/bookings/:id/status', authenticate, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
-    const bookings = loadBookings();
+    const bookings = await loadBookings();
     const idx = bookings.findIndex((b) => b.id === id || b.bookingCode === id);
 
     if (idx === -1) {
@@ -892,7 +778,7 @@ router.patch('/admin/bookings/:id/status', authenticate, requireAdmin, (req, res
 
     bookings[idx].status = status;
     bookings[idx].updatedAt = new Date().toISOString();
-    saveBookings(bookings);
+    await saveBookings(bookings);
 
     const io = req.app.get('io');
     if (io) {
@@ -913,10 +799,10 @@ router.patch('/admin/bookings/:id/status', authenticate, requireAdmin, (req, res
   }
 });
 
-router.get('/admin/stats', authenticate, requireAdmin, (req, res) => {
+router.get('/admin/stats', authenticate, requireAdmin, async (req, res) => {
   try {
-    const items = loadEntItems();
-    const bookings = loadBookings();
+    const items = await loadEntItems();
+    const bookings = await loadBookings();
 
     const totalEntItems = items.length;
     const activeEntItems = items.filter((e) => e.isActive !== false).length;
@@ -973,7 +859,7 @@ function normalizeGalleryUrls(gallery, galleryImages) {
 // -------------------------------------------------------------
 // 5. Create new ENT item: POST / , /items , /experiences
 // -------------------------------------------------------------
-const createEntHandler = (req, res) => {
+const createEntHandler = async (req, res) => {
   try {
     const {
       title,
@@ -1006,7 +892,7 @@ const createEntHandler = (req, res) => {
       });
     }
 
-    const categories = loadCategories();
+    const categories = await loadCategories();
     let finalCategoryId = categoryId;
     let finalCategoryName = category;
 
@@ -1029,7 +915,7 @@ const createEntHandler = (req, res) => {
       finalCategoryName = '';
     }
 
-    const items = loadEntItems();
+    const items = await loadEntItems();
     const prefix = city.substring(0, 3).toLowerCase();
     const newId = `ent_${prefix}_${Date.now().toString(36)}`;
 
@@ -1040,7 +926,7 @@ const createEntHandler = (req, res) => {
       id: newId,
       title: title.trim(),
       tagline: tagline || '',
-      city: city.trim(),
+      city: await canonicalCityName(city, city.trim()),
       locationDetails: locationDetails || '',
       categoryId: finalCategoryId,
       category: finalCategoryName,
@@ -1069,7 +955,7 @@ const createEntHandler = (req, res) => {
     };
 
     items.unshift(newEnt);
-    saveEntItems(items);
+    await saveEntItems(items);
 
     res.status(201).json({
       success: true,
@@ -1092,9 +978,9 @@ router.post('/experiences', authenticate, requireAdmin, createEntHandler);
 // -------------------------------------------------------------
 // 6. Single ENT Item Details: GET /:id or /experiences/:id
 // -------------------------------------------------------------
-const getSingleEntHandler = (req, res) => {
+const getSingleEntHandler = async (req, res) => {
   try {
-    const list = loadEntItems();
+    const list = await loadEntItems();
     const item = list.find((e) => e.id === req.params.id);
 
     if (!item) {
@@ -1104,7 +990,7 @@ const getSingleEntHandler = (req, res) => {
       });
     }
 
-    const allReviews = loadReviews();
+    const allReviews = await loadReviews();
     const itemReviews = allReviews.filter((r) => r.entId === item.id || r.experienceId === item.id);
 
     res.json({
@@ -1130,17 +1016,17 @@ router.get('/:id', getSingleEntHandler);
 // -------------------------------------------------------------
 // 7. Update ENT Item: PUT /:id or /experiences/:id
 // -------------------------------------------------------------
-const updateEntHandler = (req, res) => {
+const updateEntHandler = async (req, res) => {
   try {
     const { id } = req.params;
-    const items = loadEntItems();
+    const items = await loadEntItems();
     const idx = items.findIndex((e) => e.id === id);
 
     if (idx === -1) {
       return res.status(404).json({ success: false, message: 'ENT item not found' });
     }
 
-    const categories = loadCategories();
+    const categories = await loadCategories();
     let finalCategoryId = req.body.categoryId || items[idx].categoryId;
     let finalCategoryName = req.body.category || items[idx].category;
 
@@ -1166,6 +1052,10 @@ const updateEntHandler = (req, res) => {
       ? (String(req.body.imageUrl || '').trim() || normalizedGallery[0] || '')
       : (items[idx].imageUrl || normalizedGallery[0] || '');
 
+    if (req.body.city !== undefined) {
+      req.body.city = await canonicalCityName(req.body.city, String(req.body.city).trim());
+    }
+
     const updated = {
       ...items[idx],
       ...req.body,
@@ -1178,7 +1068,7 @@ const updateEntHandler = (req, res) => {
     };
 
     items[idx] = updated;
-    saveEntItems(items);
+    await saveEntItems(items);
 
     res.json({
       success: true,
@@ -1196,11 +1086,11 @@ router.put('/:id', authenticate, requireAdmin, updateEntHandler);
 // -------------------------------------------------------------
 // 8. Delete / Deactivate ENT Item: DELETE /:id or /experiences/:id
 // -------------------------------------------------------------
-const deleteEntHandler = (req, res) => {
+const deleteEntHandler = async (req, res) => {
   try {
     const { id } = req.params;
     const { permanent } = req.query;
-    let items = loadEntItems();
+    let items = await loadEntItems();
     const idx = items.findIndex((e) => e.id === id);
 
     if (idx === -1) {
@@ -1209,13 +1099,13 @@ const deleteEntHandler = (req, res) => {
 
     if (permanent === 'true') {
       items = items.filter((e) => e.id !== id);
-      saveEntItems(items);
+      await saveEntItems(items);
       return res.json({ success: true, message: 'ENT item permanently removed' });
     }
 
     items[idx].isActive = false;
     items[idx].updatedAt = new Date().toISOString();
-    saveEntItems(items);
+    await saveEntItems(items);
 
     res.json({
       success: true,
@@ -1233,11 +1123,11 @@ router.delete('/:id', authenticate, requireAdmin, deleteEntHandler);
 // -------------------------------------------------------------
 // 9. Toggle Active/Featured: PATCH /:id/toggle
 // -------------------------------------------------------------
-const toggleEntHandler = (req, res) => {
+const toggleEntHandler = async (req, res) => {
   try {
     const { id } = req.params;
     const { field } = req.body;
-    const items = loadEntItems();
+    const items = await loadEntItems();
     const ent = items.find((e) => e.id === id);
 
     if (!ent) {
@@ -1247,7 +1137,7 @@ const toggleEntHandler = (req, res) => {
     const targetField = field === 'isActive' ? 'isActive' : 'isFeatured';
     ent[targetField] = !ent[targetField];
     ent.updatedAt = new Date().toISOString();
-    saveEntItems(items);
+    await saveEntItems(items);
 
     res.json({
       success: true,
@@ -1265,10 +1155,10 @@ router.patch('/:id/toggle', authenticate, requireAdmin, toggleEntHandler);
 // -------------------------------------------------------------
 // 10. Reviews & Ratings: GET & POST /:id/reviews
 // -------------------------------------------------------------
-const getEntReviewsHandler = (req, res) => {
+const getEntReviewsHandler = async (req, res) => {
   try {
     const { id } = req.params;
-    const reviews = loadReviews().filter((r) => r.entId === id || r.experienceId === id);
+    const reviews = (await loadReviews()).filter((r) => r.entId === id || r.experienceId === id);
 
     res.json({ success: true, count: reviews.length, reviews });
   } catch (error) {
@@ -1276,7 +1166,7 @@ const getEntReviewsHandler = (req, res) => {
   }
 };
 
-const addEntReviewHandler = (req, res) => {
+const addEntReviewHandler = async (req, res) => {
   try {
     const { id } = req.params;
     const { userName, rating, comment } = req.body;
@@ -1286,7 +1176,7 @@ const addEntReviewHandler = (req, res) => {
     }
 
     const parsedRating = Math.max(1, Math.min(5, Number(rating)));
-    const items = loadEntItems();
+    const items = await loadEntItems();
     const ent = items.find((e) => e.id === id);
 
     if (!ent) {
@@ -1303,9 +1193,9 @@ const addEntReviewHandler = (req, res) => {
       createdAt: new Date().toISOString(),
     };
 
-    const reviews = loadReviews();
+    const reviews = await loadReviews();
     reviews.unshift(newReview);
-    saveReviews(reviews);
+    await saveReviews(reviews);
 
     const itemReviews = reviews.filter((r) => r.entId === id || r.experienceId === id);
     const avgRating = (
@@ -1314,7 +1204,7 @@ const addEntReviewHandler = (req, res) => {
 
     ent.rating = parseFloat(avgRating);
     ent.reviewsCount = itemReviews.length;
-    saveEntItems(items);
+    await saveEntItems(items);
 
     res.status(201).json({
       success: true,

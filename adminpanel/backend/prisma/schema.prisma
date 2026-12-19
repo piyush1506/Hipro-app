@@ -111,11 +111,23 @@ model ServiceRequest {
 
     // Vendor Assignment (Multi-panel vendor system)
     vendorId           String?
-    cityId             String?      // City this request belongs to (multi-city routing)
+    cityId             String?      // FK -> City.id (multi-city routing)
+    city               String?      // Canonical city name snapshot
+    cityRef            City?        @relation("ServiceRequestCity", fields: [cityId], references: [id], onDelete: SetNull)
     vendor             Vendor?      @relation("VendorAssignedJobs", fields: [vendorId], references: [id], onDelete: SetNull)
     assignedVendorName String?
     assignedQuotePrice Float?
     assignedBy         String?
+
+    // Inspection Visit Fee Payment
+    // The fee the customer was charged for the engineer visit. It is kept on
+    // the request so the amount that left the customer's account is visible
+    // in the admin panel and can be reconciled against the gateway.
+    inspectionFee      Float?
+    razorpayPaymentId  String?    @unique
+    razorpayOrderId    String?
+    razorpaySignature  String?
+    paymentVerifiedAt  DateTime?
 
     quotations           Quotation[]
     vendorQuotes         VendorQuote[]
@@ -174,6 +186,8 @@ model DirectBooking {
     customerPhone        String
     customerAddress      String
     city                 String
+    cityId               String?
+    cityRef              City?       @relation("DirectBookingCity", fields: [cityId], references: [id], onDelete: SetNull)
     pincode              String?
     landmark             String?
     latitude             Float?      // Geo-coordinates for live technician dispatch
@@ -193,6 +207,13 @@ model DirectBooking {
     onlinePaidAmount     Float       @default(199.0)
     additionalWorkAmount Float       @default(0.0)
     totalAmount          Float       @default(199.0)
+
+    // On-site extra work is only recorded when the customer agreed to it.
+    // Without this the on-site amount could be raised without the customer
+    // ever being asked, and the app would then show them a higher bill.
+    additionalWorkApproved   Boolean   @default(false)
+    additionalWorkApprovedAt DateTime?
+    additionalWorkApprovedBy String?
 
     status               String      @default("CONFIRMED") // CONFIRMED, ASSIGNED, IN_PROGRESS, COMPLETED, CANCELLED
     paymentStatus        String      @default("PAID")      // PAID, REFUNDED
@@ -233,6 +254,11 @@ model City {
     partnerCount Int       @default(0)
     serviceCount Int       @default(0)
     partners     Partner[]
+    serviceRequests ServiceRequest[] @relation("ServiceRequestCity")
+    directBookings  DirectBooking[] @relation("DirectBookingCity")
+    vendors         Vendor[]         @relation("VendorCity")
+    entExperiences  EntExperience[]  @relation("EntExperienceCity")
+    entBookings     EntBooking[]     @relation("EntBookingCity")
     created_at   DateTime  @default(now())
     updated_at   DateTime  @default(now()) @updatedAt
 }
@@ -411,7 +437,8 @@ model Vendor {
     passcode        String?  // 6-digit security PIN (hashed)
     state           String?  // Indian state / UT (e.g. "Rajasthan", "Maharashtra")
     city            String
-    cityId          String?  // Links vendor to a specific city for multi-city routing
+    cityId          String?  // FK -> City.id (multi-city routing)
+    cityRef         City?    @relation("VendorCity", fields: [cityId], references: [id], onDelete: SetNull)
     category        String   @default("Services") // "Services" | "Adventure"
     specialization  String   // e.g. "Waterproofing", "Civil Construction", "Painting", "Paragliding"
     experience      String   // e.g. "8 Years"
@@ -893,4 +920,199 @@ model VendorRequirementDispatch {
     @@index([vendorId])
     @@index([serviceRequestId])
     @@index([status])
+}
+
+// ==========================================
+// City-scoped promotional content
+// `cities` holds canonical City master names. An empty array means the
+// content is available in every city.
+// ==========================================
+model Slide {
+    id          String   @id @default(uuid())
+    title       String
+    subtitle    String?
+    imageUrl    String
+    targetRoute String   @default("")
+    badgeText   String   @default("")
+    section     String   @default("services")
+    cities      String[] @default([])
+    order       Int      @default(0)
+    isActive    Boolean  @default(true)
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    @@index([section])
+    @@index([isActive])
+    @@index([order])
+}
+
+model Offer {
+    id          String   @id @default(uuid())
+    title       String
+    subtitle    String   @default("")
+    category    String   @default("")
+    section     String   @default("services")
+    discount    String   @default("")
+    code        String
+    badge       String   @default("")
+    imageUrl    String   @default("")
+    minAmount   Float    @default(0)
+    validTill   String   @default("")
+    targetRoute String   @default("")
+    terms       String   @default("")
+    cities      String[] @default([])
+    order       Int      @default(0)
+    isActive    Boolean  @default(true)
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    @@index([code])
+    @@index([section])
+    @@index([isActive])
+}
+
+// ==========================================
+// Entertainment / Adventures (migrated from JSON files to DB)
+// Tables already exist in the deployed DB; these models mirror them exactly
+// (plus a `data` Json column added later for extra admin-defined fields).
+// Save layer (src/services/entDb.js) keeps FKs valid: it stubs missing
+// categories and nulls cityIds that are not in the City master.
+// ==========================================
+model EntCategory {
+    id           String        @id
+    name         String        @unique
+    slug         String        @unique
+    tagline      String        @default("")
+    icon         String        @default("")
+    color        String        @default("")
+    imageUrl     String        @default("")
+    displayOrder Int           @default(0)
+    isActive     Boolean       @default(true)
+    data         Json          @default("{}")
+    createdAt    DateTime      @default(now())
+    updatedAt    DateTime      @default(now())
+    experiences  EntExperience[]
+
+    @@index([isActive])
+    @@index([displayOrder])
+}
+
+model EntExperience {
+    id               String       @id
+    title            String
+    tagline          String       @default("")
+    city             String
+    cityId           String?
+    cityRef          City?        @relation("EntExperienceCity", fields: [cityId], references: [id], onDelete: SetNull)
+    locationDetails  String       @default("")
+    categoryId       String?
+    categoryRel      EntCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+    category         String       @default("")
+    rating           Float        @default(0)
+    reviewsCount     Int          @default(0)
+    startingPrice    Float
+    originalPrice    Float?
+    discountBadge    String       @default("")
+    duration         String       @default("")
+    groupSize        String       @default("")
+    minAge           Int?
+    difficulty       String       @default("")
+    imageUrl         String       @default("")
+    gallery          String[]     @default([])
+    inclusions       String[]     @default([])
+    safetyGuidelines String[]     @default([])
+    slots            String[]     @default([])
+    reportingPoint   String       @default("")
+    vendorId         String?
+    vendorName       String       @default("")
+    vendorBusiness   String       @default("")
+    vendorPhone      String       @default("")
+    isFeatured       Boolean      @default(false)
+    isActive         Boolean      @default(true)
+    data             Json         @default("{}")
+    createdAt        DateTime     @default(now())
+    updatedAt        DateTime     @default(now())
+    bookings         EntBooking[]
+    reviews          EntReview[]
+
+    @@index([city])
+    @@index([cityId])
+    @@index([categoryId])
+    @@index([isActive])
+    @@index([isFeatured])
+}
+
+model EntBooking {
+    id                String        @id
+    bookingCode       String        @unique
+    entId             String?
+    ent               EntExperience? @relation(fields: [entId], references: [id], onDelete: SetNull)
+    experienceTitle   String        @default("")
+    title             String        @default("")
+    city              String        @default("")
+    cityId            String?
+    cityRef           City?         @relation("EntBookingCity", fields: [cityId], references: [id], onDelete: SetNull)
+    category          String        @default("")
+    imageUrl          String        @default("")
+    reportingPoint    String        @default("")
+    vendorId          String        @default("")
+    vendorName        String        @default("")
+    vendorBusiness    String        @default("")
+    vendorPhone       String        @default("")
+    userId            String
+    travelerName      String
+    travelerPhone     String
+    travelDate        String
+    timeSlot          String
+    guestsCount       Int           @default(1)
+    unitPrice         Float         @default(0)
+    baseAmount        Float         @default(0)
+    taxGST            Float         @default(0)
+    totalAmount       Float         @default(0)
+    currency          String        @default("INR")
+    notes             String        @default("")
+    razorpayPaymentId String?
+    razorpayOrderId   String?
+    status            String        @default("CONFIRMED")
+    paymentStatus     String        @default("PAID")
+    cancelReason      String?
+    refundStatus      String?
+    cancelledAt       DateTime?
+    data              Json          @default("{}")
+    createdAt         DateTime      @default(now())
+    updatedAt         DateTime      @default(now())
+
+    @@index([entId])
+    @@index([cityId])
+    @@index([city])
+    @@index([status])
+    @@index([userId])
+    @@index([vendorId])
+}
+
+model EntReview {
+    id        String        @id
+    entId     String
+    ent       EntExperience @relation(fields: [entId], references: [id], onDelete: Cascade)
+    userName  String
+    rating    Float
+    comment   String        @default("")
+    createdAt DateTime      @default(now())
+
+    @@index([entId])
+}
+
+// One-time-per-customer coupon redemption tracking
+model CouponRedemption {
+    id            String   @id @default(uuid())
+    couponCode    String
+    userId        String?
+    phone         String?
+    email         String?
+    orderId       String?
+    bookingNumber String?
+    quotationId   String?
+    redeemedAt    DateTime @default(now())
+
+    @@index([couponCode])
 }
