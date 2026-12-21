@@ -223,10 +223,32 @@ process.on('unhandledRejection', (reason, promise) => {
   console.error('CRITICAL: Unhandled Rejection at:', promise, 'reason:', reason);
 });
 
+// Safe, idempotent column sync for live DB (never drops columns or data)
+async function ensureMissingColumns() {
+  const prisma = require('./prisma');
+  const statements = [
+    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "inspectionFee" DOUBLE PRECISION`,
+    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "razorpayPaymentId" TEXT`,
+    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "razorpayOrderId" TEXT`,
+    `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "additionalWorkApproved" BOOLEAN NOT NULL DEFAULT false`,
+    `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "additionalWorkApprovedAt" TIMESTAMP(3)`,
+    `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "additionalWorkApprovedBy" TEXT`,
+  ];
+  for (const sql of statements) {
+    try {
+      await prisma.$executeRawUnsafe(sql);
+    } catch (err) {
+      console.warn('ensureMissingColumns notice:', err.message);
+    }
+  }
+  console.log('✅ Schema column check complete');
+}
+
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`=========================================`);
   console.log(`🚀 Hipro Backend API running on port ${PORT}`);
   console.log(`💬 Socket.io Real-Time Chat Engine: Active`);
   console.log(`📡 API Base: http://localhost:${PORT}/api/v1`);
   console.log(`=========================================`);
+  ensureMissingColumns().catch((err) => console.warn('ensureMissingColumns error:', err.message));
 });
