@@ -610,7 +610,7 @@ export default function AdminApp({
   useEffect(() => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
     const socket = io(getSocketUrl(), {
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
       auth: { token }
     });
     socketRef.current = socket;
