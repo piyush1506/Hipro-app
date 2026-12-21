@@ -184,7 +184,8 @@ router.get('/admin/stats', authenticate, requireAdmin, async (req, res) => {
 
     res.json({ success: true, stats });
   } catch (error) {
-    res.status(500).json({ success: false, error: 'Internal server error' });
+    console.error('Assign technician error:', error);
+    res.status(500).json({ success: false, message: error.message || 'Internal server error', error: 'Internal server error' });
   }
 });
 
@@ -219,7 +220,8 @@ router.get('/:id', authenticate, async (req, res) => {
 
     res.json({ success: true, booking });
   } catch (error) {
-    res.status(500).json({ success: false, error: 'Internal server error' });
+    console.error('Assign technician error:', error);
+    res.status(500).json({ success: false, message: error.message || 'Internal server error', error: 'Internal server error' });
   }
 });
 
@@ -739,7 +741,7 @@ const handleAssignTechnician = async (req, res) => {
         status: 'ASSIGNED',
         statusHistory: [...currentHistory, historyEntry]
       },
-      include: { service: true, subService: true, user: { select: { id: true, name: true, email: true, phone: true } } }
+      include: { service: true, subService: true, user: { select: { id: true, name: true, email: true, phoneNumber: true } } }
     });
 
     const io = req.app.get('io');
@@ -783,7 +785,8 @@ const handleAssignTechnician = async (req, res) => {
       booking: updated
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: 'Internal server error' });
+    console.error('Assign technician error:', error);
+    res.status(500).json({ success: false, message: error.message || 'Internal server error', error: 'Internal server error' });
   }
 };
 
@@ -879,7 +882,8 @@ router.patch('/:id/status', authenticate, requireAdmin, async (req, res) => {
       syncedRequestStatus: syncedRequest?.status || null,
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: 'Internal server error' });
+    console.error('Assign technician error:', error);
+    res.status(500).json({ success: false, message: error.message || 'Internal server error', error: 'Internal server error' });
   }
 });
 
@@ -1134,7 +1138,8 @@ router.patch('/:id/additional-work', authenticate, async (req, res) => {
       booking: updated
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: 'Internal server error' });
+    console.error('Assign technician error:', error);
+    res.status(500).json({ success: false, message: error.message || 'Internal server error', error: 'Internal server error' });
   }
 });
 
