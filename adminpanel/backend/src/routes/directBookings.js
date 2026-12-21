@@ -523,61 +523,8 @@ router.post('/', authenticate, async (req, res) => {
         }
       ];
 
-      // Bug #7 fix: Only assign local-city providers
-      let assignedProvider = null;
-      const vendorCityFilters = [
-        ...(bookingCityId ? [{ cityId: bookingCityId }] : []),
-        ...(bookingCity ? [{ city: { equals: bookingCity, mode: 'insensitive' } }] : []),
-      ];
-      try {
-        const activeVendor = vendorCityFilters.length
-          ? await prisma.vendor.findFirst({
-              where: {
-                OR: vendorCityFilters,
-                status: 'active'
-              },
-              orderBy: { rating: 'desc' }
-            })
-          : null;
-        if (activeVendor) {
-          assignedProvider = {
-            id: activeVendor.id,
-            name: activeVendor.name,
-            phone: activeVendor.phone,
-            role: `${activeVendor.businessName} • ${activeVendor.specialization}`,
-            photo: activeVendor.imageUrl || null,
-            rating: activeVendor.rating || 0
-          };
-        }
-      } catch (vErr) {
-        console.warn('Vendor lookup notice:', vErr.message);
-      }
-
-      if (!assignedProvider) {
-        const partnerCityFilters = [
-          ...(bookingCityId ? [{ cityId: bookingCityId }] : []),
-          ...(bookingCity ? [{ cityName: { equals: bookingCity, mode: 'insensitive' } }] : []),
-        ];
-        const partner = partnerCityFilters.length
-          ? await prisma.partner.findFirst({
-              where: {
-                OR: partnerCityFilters,
-                isActive: true
-              },
-              orderBy: { rating: 'desc' }
-            })
-          : null;
-        if (partner) {
-          assignedProvider = {
-            id: partner.id,
-            name: partner.name,
-            phone: partner.phone,
-            role: partner.role || '',
-            photo: partner.photo || null,
-            rating: partner.rating || 4.9
-          };
-        }
-      }
+      // Admin always assigns the vendor/specialist manually — never auto-assign on booking creation
+      const assignedProvider = null;
 
       const newBooking = await prisma.directBooking.create({
         data: {
