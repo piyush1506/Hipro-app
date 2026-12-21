@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import {
   Home, Grid, Calendar, Briefcase, User, MapPin, Bell, ChevronRight,
   ArrowLeft, Star, Clock, ShieldCheck, Users, CheckCircle2,
@@ -7,11 +7,20 @@ import {
   X, AlertCircle, LogOut, Info, Settings, Bookmark, Search,
   UploadCloud, Sparkles, ArrowRight
 } from 'lucide-react';
-import AdminApp from './admin/AdminApp.jsx';
-import VendorPanel from './admin/VendorPanel.jsx';
 import LoginPage from './admin/LoginPage.jsx';
-import VendorRegisterPage from './admin/VendorRegisterPage.jsx';
-import AdminLoginPage from './admin/AdminLoginPage.jsx';
+
+// Heavy staff/vendor panels are code-split so the customer login screen does
+// not have to download/parse ~1MB of admin+vendor code on every app open.
+const AdminApp = lazy(() => import('./admin/AdminApp.jsx'));
+const VendorPanel = lazy(() => import('./admin/VendorPanel.jsx'));
+const VendorRegisterPage = lazy(() => import('./admin/VendorRegisterPage.jsx'));
+const AdminLoginPage = lazy(() => import('./admin/AdminLoginPage.jsx'));
+
+const PanelFallback = () => (
+  <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748B', fontSize: '13px', fontWeight: 600 }}>
+    Loading…
+  </div>
+);
 import { usePanelPwa } from './admin/utils/panelPwa.js';
 import { API_BASE } from './admin/utils/apiConfig.js';
 import {
@@ -296,8 +305,11 @@ export default function App() {
   const [entFilterCity, setEntFilterCity] = useState('All');
   const [entFilterCategory, setEntFilterCategory] = useState('All');
 
-  // Fetch Services & SubServices dynamically from Backend API on mount
+  // Fetch Services & SubServices dynamically from Backend API on mount.
+  // Only in the customer ('client') view: on the login/admin/vendor screens
+  // these calls (incl. the slow Render cold-start) just compete at app open.
   useEffect(() => {
+    if (viewMode !== 'client') return;
     // Fetch services from backend
     fetch(`${API_BASE}/api/v1/services`)
       .then(res => res.json())
@@ -363,7 +375,7 @@ export default function App() {
     // Auto-fetch existing requests from backend
     loadAdminRequests();
     loadCustomerBookings();
-  }, []);
+  }, [viewMode]);
 
   // Scheduling: Date & Time
   const [selectedDate, setSelectedDate] = useState(16); // Apr 2025
@@ -875,6 +887,7 @@ export default function App() {
 
   if (viewMode === 'admin_login') {
     return (
+      <Suspense fallback={<PanelFallback />}>
       <AdminLoginPage
         onLoginSuccess={() => setViewMode('admin')}
         onSwitchToVendor={() => {
@@ -882,10 +895,12 @@ export default function App() {
           setViewMode('login');
         }}
       />
+      </Suspense>
     );
   }
   if (viewMode === 'register') {
     return (
+      <Suspense fallback={<PanelFallback />}>
       <VendorRegisterPage
         onRegisterSuccess={() => {
           try { window.history.replaceState(null, '', '/'); } catch (e) { }
@@ -896,6 +911,7 @@ export default function App() {
           setViewMode('login');
         }}
       />
+      </Suspense>
     );
   }
   if (viewMode === 'login' || viewMode === 'adventure_login') {
@@ -921,6 +937,7 @@ export default function App() {
   }
   if (viewMode === 'vendor') {
     return (
+      <Suspense fallback={<PanelFallback />}>
       <VendorPanel
         onLogout={() => {
           clearStoredSession();
@@ -928,10 +945,12 @@ export default function App() {
           setViewMode('login');
         }}
       />
+      </Suspense>
     );
   }
   if (viewMode === 'admin') {
     return (
+      <Suspense fallback={<PanelFallback />}>
       <AdminApp
         onSwitchToCustomerApp={() => setViewMode('client')}
         onSwitchToVendor={() => {
@@ -945,6 +964,7 @@ export default function App() {
           setViewMode('admin_login');
         }}
       />
+      </Suspense>
     );
   }
 

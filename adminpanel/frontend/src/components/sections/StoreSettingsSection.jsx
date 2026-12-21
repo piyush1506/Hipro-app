@@ -217,7 +217,7 @@ export default function StoreSettingsSection(props) {
   const [refundModal, setRefundModal] = useState(null);
   const [refundForm, setRefundForm] = useState({ amount: '', reason: '' });
   const [adjustModal, setAdjustModal] = useState(null);
-  const [adjustForm, setAdjustForm] = useState({ additionalAmount: '', note: '' });
+  const [adjustForm, setAdjustForm] = useState({ additionalAmount: '', note: '', customerApproved: false });
   const [bookingDrawer, setBookingDrawer] = useState(null);
   const [selectedLead, setSelectedLead] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
@@ -382,7 +382,11 @@ export default function StoreSettingsSection(props) {
     e.preventDefault();
     const amt = parseFloat(adjustForm.additionalAmount);
     if (isNaN(amt) || amt < 0) return showToastMsg('Enter a valid amount', 'error');
-    const d = await mutate(`/api/v1/direct-bookings/${adjustModal.id}/additional-work`, 'PATCH', { additionalWorkAmount: amt, note: adjustForm.note.trim() || 'Additional work performed on site', updatedBy: 'Admin Desk' }, 'Charges adjusted', fetchDirectAll, fetchAllData);
+    const previous = parseFloat(adjustModal.additionalWorkAmount) || 0;
+    if (amt > previous && !adjustForm.customerApproved) {
+      return showToastMsg('Tick the customer approval box before raising the on-site charge', 'error');
+    }
+    const d = await mutate(`/api/v1/direct-bookings/${adjustModal.id}/additional-work`, 'PATCH', { additionalWorkAmount: amt, note: adjustForm.note.trim() || 'Additional work performed on site', customerApproved: !!adjustForm.customerApproved, updatedBy: 'Admin Desk' }, 'Charges adjusted', fetchDirectAll, fetchAllData);
     if (d) { if (bookingDrawer?.id === adjustModal.id) setBookingDrawer(d.booking || { ...bookingDrawer, additionalWorkAmount: amt }); setAdjustModal(null); }
   };
 
@@ -948,6 +952,10 @@ export default function StoreSettingsSection(props) {
             <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs">Visiting Paid: ₹{adjustModal.onlinePaidAmount || adjustModal.visitingCharge} • Current Extra: ₹{adjustModal.additionalWorkAmount || 0}</div>
             <Field label="Additional Work Charge (₹) *"><input type="number" step="1" required className={inCls} value={adjustForm.additionalAmount} onChange={(e) => setAdjustForm({ ...adjustForm, additionalAmount: e.target.value })} /></Field>
             <Field label="Work / Parts Note"><textarea rows={2} className={inCls} value={adjustForm.note} onChange={(e) => setAdjustForm({ ...adjustForm, note: e.target.value })} /></Field>
+            <label className="flex items-start gap-2 p-2.5 bg-blue-50 border border-blue-200 rounded-lg text-xs text-slate-700 cursor-pointer">
+              <input type="checkbox" className="mt-0.5" checked={!!adjustForm.customerApproved} onChange={(e) => setAdjustForm({ ...adjustForm, customerApproved: e.target.checked })} />
+              <span>The customer agreed to this extra charge on site. This must be ticked before the on-site charge can be increased.</span>
+            </label>
           </>
         )}
       </Modal>
@@ -977,6 +985,12 @@ export default function StoreSettingsSection(props) {
               <div className="space-y-0.5">
                 <div>Provider: <strong>{bookingDrawer.technicianName || 'Unassigned'}</strong> {bookingDrawer.technicianPhone} {bookingDrawer.technicianRole && <span className="text-slate-500">({bookingDrawer.technicianRole})</span>}</div>
                 <div>Total Value: <strong className="font-mono">₹{(bookingDrawer.onlinePaidAmount || bookingDrawer.visitingCharge || 0) + (bookingDrawer.additionalWorkAmount || 0)}</strong> ({bookingDrawer.paymentStatus})</div>
+                {(bookingDrawer.additionalWorkAmount || 0) > 0 && (
+                  <div className={bookingDrawer.additionalWorkApproved ? 'text-emerald-700' : 'text-red-700'}>
+                    On-site extra ₹{bookingDrawer.additionalWorkAmount}: {bookingDrawer.additionalWorkApproved ? 'customer approved' : 'NOT approved by customer'}
+                    {bookingDrawer.additionalWorkApprovedAt ? ` (${new Date(bookingDrawer.additionalWorkApprovedAt).toLocaleString('en-IN')})` : ''}
+                  </div>
+                )}
                 {(bookingDrawer.razorpayPaymentId || bookingDrawer.razorpayOrderId) && <div className="font-mono text-slate-500">Razorpay: {bookingDrawer.razorpayPaymentId || bookingDrawer.razorpayOrderId}</div>}
                 {bookingDrawer.refundArn && <div className="font-mono text-red-700">Refund ARN: {bookingDrawer.refundArn}</div>}
                 {bookingDrawer.customerRating && <div className="text-amber-700">★ {bookingDrawer.customerRating.toFixed(1)} — {bookingDrawer.customerReview || 'Rated'}</div>}
@@ -984,7 +998,7 @@ export default function StoreSettingsSection(props) {
               <div className="flex flex-wrap gap-1.5 items-center">
                 {bookingDrawer.technicianPhone && <button onClick={() => openWa(bookingDrawer.technicianPhone, `*NEW SERVICE DISPATCH - HIPRO PROJECTS*\n\nBooking ID: #${bookingDrawer.bookingNumber}\nService: ${bookingDrawer.subServiceName} (${bookingDrawer.serviceName})\nCustomer: ${bookingDrawer.customerName} (${bookingDrawer.customerPhone})\nAddress: ${bookingDrawer.customerAddress}, ${bookingDrawer.city}${bookingDrawer.pincode ? ` (${bookingDrawer.pincode})` : ''}\nSlot: ${bookingDrawer.scheduledDate} at ${bookingDrawer.scheduledSlot}\nVisiting Charge: ₹${bookingDrawer.visitingCharge} (${bookingDrawer.paymentStatus})`)} className={btnSec}><Send className="w-3.5 h-3.5" />Dispatch WA</button>}
                 <button onClick={() => { setStatusModal(bookingDrawer); setStatusForm({ status: '', reason: '' }); }} className={btnSec}>Status</button>
-                <button onClick={() => { setAdjustModal(bookingDrawer); setAdjustForm({ additionalAmount: bookingDrawer.additionalWorkAmount || '', note: '' }); }} className={btnSec}>Adjust Fee</button>
+                <button onClick={() => { setAdjustModal(bookingDrawer); setAdjustForm({ additionalAmount: bookingDrawer.additionalWorkAmount || '', note: '', customerApproved: !!bookingDrawer.additionalWorkApproved }); }} className={btnSec}>Adjust Fee</button>
                 {bookingDrawer.paymentStatus !== 'REFUNDED' && <button onClick={() => { setRefundModal(bookingDrawer); setRefundForm({ amount: Math.max(0, (bookingDrawer.onlinePaidAmount || bookingDrawer.visitingCharge || 199) - (bookingDrawer.refundAmount || 0)), reason: 'Customer requested cancellation' }); }} className="px-2.5 py-1.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg">Refund</button>}
               </div>
             </div>

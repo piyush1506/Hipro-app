@@ -124,6 +124,7 @@ export default function RequirementBuilderView({
   selectedLead,
   initialLeads = [],
   initialRequests = [],
+  hidePricing = false,
   onBack,
   onRequirementCreated
 }) {
@@ -628,12 +629,14 @@ export default function RequirementBuilderView({
                 className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
               />
             </div>
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Estimated Budget (₹)</label>
-              <div className="p-2 bg-slate-100 rounded-xl font-mono font-bold text-sm text-slate-800">
-                ₹{grandTotal.toLocaleString('en-IN')}
+            {!hidePricing && (
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Estimated Budget (₹)</label>
+                <div className="p-2 bg-slate-100 rounded-xl font-mono font-bold text-sm text-slate-800">
+                  ₹{grandTotal.toLocaleString('en-IN')}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           <div>
@@ -749,22 +752,26 @@ export default function RequirementBuilderView({
                         ))}
                       </select>
                     </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Rate (₹)</label>
-                      <input
-                        type="number"
-                        value={m.estimatedRate}
-                        onChange={(e) => updateMaterialRow(idx, 'estimatedRate', e.target.value)}
-                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-right"
-                      />
+                    {!hidePricing && (
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Rate (₹)</label>
+                        <input
+                          type="number"
+                          value={m.estimatedRate}
+                          onChange={(e) => updateMaterialRow(idx, 'estimatedRate', e.target.value)}
+                          className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-right"
+                        />
+                      </div>
+                    )}
+                  </div>
+                  {!hidePricing && (
+                    <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/80">
+                      <span className="text-[11px] font-semibold text-slate-500">Line Amount</span>
+                      <span className="font-mono font-bold text-xs text-slate-900">
+                        ₹{lineTotal.toLocaleString('en-IN')}
+                      </span>
                     </div>
-                  </div>
-                  <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/80">
-                    <span className="text-[11px] font-semibold text-slate-500">Line Amount</span>
-                    <span className="font-mono font-bold text-xs text-slate-900">
-                      ₹{lineTotal.toLocaleString('en-IN')}
-                    </span>
-                  </div>
+                  )}
                 </div>
               );
             })}
@@ -779,8 +786,8 @@ export default function RequirementBuilderView({
                   <th className="py-2.5 px-3">Specification</th>
                   <th className="py-2.5 px-2 w-20">Qty</th>
                   <th className="py-2.5 px-2 w-28">Unit</th>
-                  <th className="py-2.5 px-2 w-24">Est. Rate (₹)</th>
-                  <th className="py-2.5 px-3 text-right">Amount (₹)</th>
+                  {!hidePricing && <th className="py-2.5 px-2 w-24">Est. Rate (₹)</th>}
+                  {!hidePricing && <th className="py-2.5 px-3 text-right">Amount (₹)</th>}
                   <th className="py-2.5 px-2 w-10 text-center"></th>
                 </tr>
               </thead>
@@ -839,17 +846,21 @@ export default function RequirementBuilderView({
                           ))}
                         </select>
                       </td>
-                      <td className="p-2">
-                        <input
-                          type="number"
-                          value={m.estimatedRate}
-                          onChange={(e) => updateMaterialRow(idx, 'estimatedRate', e.target.value)}
-                          className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs text-right"
-                        />
-                      </td>
-                      <td className="p-2 text-right font-mono font-bold text-slate-800">
-                        ₹{lineTotal.toLocaleString('en-IN')}
-                      </td>
+                      {!hidePricing && (
+                        <>
+                          <td className="p-2">
+                            <input
+                              type="number"
+                              value={m.estimatedRate}
+                              onChange={(e) => updateMaterialRow(idx, 'estimatedRate', e.target.value)}
+                              className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs text-right"
+                            />
+                          </td>
+                          <td className="p-2 text-right font-mono font-bold text-slate-800">
+                            ₹{lineTotal.toLocaleString('en-IN')}
+                          </td>
+                        </>
+                      )}
                       <td className="p-2 text-center">
                         <button
                           type="button"
@@ -866,9 +877,11 @@ export default function RequirementBuilderView({
             </table>
           </div>
 
-          <div className="flex justify-end font-bold text-xs text-slate-700">
-            <span>Material Subtotal: <span className="font-mono text-cyan-700">₹{materialTotal.toLocaleString('en-IN')}</span></span>
-          </div>
+          {!hidePricing && (
+            <div className="flex justify-end font-bold text-xs text-slate-700">
+              <span>Material Subtotal: <span className="font-mono text-cyan-700">₹{materialTotal.toLocaleString('en-IN')}</span></span>
+            </div>
+          )}
         </div>
 
         {/* Section 2: Labor */}
@@ -961,22 +974,26 @@ export default function RequirementBuilderView({
                         className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-center"
                       />
                     </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Rate/Day (₹)</label>
-                      <input
-                        type="number"
-                        value={l.estimatedRate}
-                        onChange={(e) => updateLaborRow(idx, 'estimatedRate', e.target.value)}
-                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-right"
-                      />
+                    {!hidePricing && (
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Rate/Day (₹)</label>
+                        <input
+                          type="number"
+                          value={l.estimatedRate}
+                          onChange={(e) => updateLaborRow(idx, 'estimatedRate', e.target.value)}
+                          className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-right"
+                        />
+                      </div>
+                    )}
+                  </div>
+                  {!hidePricing && (
+                    <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/80">
+                      <span className="text-[11px] font-semibold text-slate-500">Estimated Cost</span>
+                      <span className="font-mono font-bold text-xs text-slate-900">
+                        ₹{lineTotal.toLocaleString('en-IN')}
+                      </span>
                     </div>
-                  </div>
-                  <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/80">
-                    <span className="text-[11px] font-semibold text-slate-500">Estimated Cost</span>
-                    <span className="font-mono font-bold text-xs text-slate-900">
-                      ₹{lineTotal.toLocaleString('en-IN')}
-                    </span>
-                  </div>
+                  )}
                 </div>
               );
             })}
@@ -990,8 +1007,8 @@ export default function RequirementBuilderView({
                   <th className="py-2.5 px-3">Skill Level</th>
                   <th className="py-2.5 px-2 w-24 text-center">Workers</th>
                   <th className="py-2.5 px-2 w-24 text-center">Days</th>
-                  <th className="py-2.5 px-2 w-28">Rate / Day (₹)</th>
-                  <th className="py-2.5 px-3 text-right">Estimated Cost (₹)</th>
+                  {!hidePricing && <th className="py-2.5 px-2 w-28">Rate / Day (₹)</th>}
+                  {!hidePricing && <th className="py-2.5 px-3 text-right">Estimated Cost (₹)</th>}
                   <th className="py-2.5 px-2 w-10 text-center"></th>
                 </tr>
               </thead>
@@ -1040,17 +1057,21 @@ export default function RequirementBuilderView({
                           className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs text-center"
                         />
                       </td>
-                      <td className="p-2">
-                        <input
-                          type="number"
-                          value={l.estimatedRate}
-                          onChange={(e) => updateLaborRow(idx, 'estimatedRate', e.target.value)}
-                          className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs text-right"
-                        />
-                      </td>
-                      <td className="p-2 text-right font-mono font-bold text-slate-800">
-                        ₹{lineTotal.toLocaleString('en-IN')}
-                      </td>
+                      {!hidePricing && (
+                        <>
+                          <td className="p-2">
+                            <input
+                              type="number"
+                              value={l.estimatedRate}
+                              onChange={(e) => updateLaborRow(idx, 'estimatedRate', e.target.value)}
+                              className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs text-right"
+                            />
+                          </td>
+                          <td className="p-2 text-right font-mono font-bold text-slate-800">
+                            ₹{lineTotal.toLocaleString('en-IN')}
+                          </td>
+                        </>
+                      )}
                       <td className="p-2 text-center">
                         <button
                           type="button"
@@ -1067,20 +1088,30 @@ export default function RequirementBuilderView({
             </table>
           </div>
 
-          <div className="flex justify-end font-bold text-xs text-slate-700">
-            <span>Labor Subtotal: <span className="font-mono text-amber-800">₹{laborTotal.toLocaleString('en-IN')}</span></span>
-          </div>
+          {!hidePricing && (
+            <div className="flex justify-end font-bold text-xs text-slate-700">
+              <span>Labor Subtotal: <span className="font-mono text-amber-800">₹{laborTotal.toLocaleString('en-IN')}</span></span>
+            </div>
+          )}
         </div>
 
         {/* Grand Total & Submit Actions */}
         <div className="bg-blue-700 text-white p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
-            <span className="text-[11px] font-semibold text-blue-100 uppercase tracking-wider">
-              Total Project Estimated Budget
-            </span>
-            <div className="font-heading font-extrabold text-2xl text-white mt-0.5">
-              ₹{grandTotal.toLocaleString('en-IN')}
-            </div>
+            {!hidePricing ? (
+              <>
+                <span className="text-[11px] font-semibold text-blue-100 uppercase tracking-wider">
+                  Total Project Estimated Budget
+                </span>
+                <div className="font-heading font-extrabold text-2xl text-white mt-0.5">
+                  ₹{grandTotal.toLocaleString('en-IN')}
+                </div>
+              </>
+            ) : (
+              <span className="text-sm font-bold text-white">
+                Ready to Submit Requirement to Purchaser
+              </span>
+            )}
             <p className="text-[11px] text-blue-100">
               {materials.length} material lines + {labors.length} labor trades
             </p>

@@ -1,5 +1,6 @@
 const prisma = require('../prisma');
 const { isAdventureItem } = require('../utils/domainScope');
+const { canonicalCityName } = require('../utils/city');
 
 /**
  * Civil Engineer creates Requirement Analysis for a Lead after site visit
@@ -83,7 +84,7 @@ async function createRequirementAnalysis(req, res) {
               propertyType: linkedRequest.propertyType || null,
               propertySize: linkedRequest.propertySize || null,
               location: linkedRequest.location || linkedRequest.addressline || null,
-              city: linkedRequest.city || 'Bhilwara',
+              city: await canonicalCityName(linkedRequest.city, 'Bhilwara'),
               latitude: linkedRequest.latitude ?? null,
               longitude: linkedRequest.longitude ?? null,
               preferredDate: linkedRequest.preferredDate || null,

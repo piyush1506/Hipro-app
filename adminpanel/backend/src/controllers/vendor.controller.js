@@ -1,6 +1,7 @@
 const prisma = require('../prisma');
 const { addNotification } = require('../routes/notifications');
 const { isVendorApproved } = require('../middleware/auth');
+const { resolveCity, isAllCities } = require('../utils/city');
 const {
   ensureExternalVendorsSynced,
   fetchExternalVendors,
@@ -68,7 +69,15 @@ const getVendors = async (req, res) => {
     const reqRole = String(req.user?.role || '').toUpperCase();
     const isCivilEngineer = reqRole === 'CIVIL_ENGINEER';
 
-    if (city) where.city = city;
+    if (city && !isAllCities(city)) {
+      const resolvedVendorCity = await resolveCity(city);
+      andConditions.push({
+        OR: [
+          ...(resolvedVendorCity.id ? [{ cityId: resolvedVendorCity.id }] : []),
+          { city: { equals: resolvedVendorCity.name, mode: 'insensitive' } },
+        ],
+      });
+    }
     if (state) where.state = state;
 
     if (isCivilEngineer) {
@@ -454,6 +463,15 @@ const createVendor = async (req, res) => {
       ? parseInt(maxConcurrentJobs, 10)
       : DEFAULT_CAPACITY_LIMITS[validCapacity];
 
+    // Link the vendor to the City master so city-scoped assignment works
+    const resolvedVendorCity = await resolveCity(cityId || city);
+    if (!resolvedVendorCity.exists) {
+      return res.status(400).json({
+        success: false,
+        message: `Unknown city: ${resolvedVendorCity.name}. Add it under City Master first.`
+      });
+    }
+
     const vendor = await prisma.vendor.create({
       data: {
         name,
@@ -461,8 +479,8 @@ const createVendor = async (req, res) => {
         phone,
         email: email || null,
         state: state || null,
-        city,
-        cityId: cityId || null,
+        city: resolvedVendorCity.name,
+        cityId: resolvedVendorCity.id,
         category: determinedCategory,
         specialization,
         experience: experience || null,
@@ -530,14 +548,28 @@ const updateVendor = async (req, res) => {
       gstCertificateUrl
     } = req.body;
 
+    let resolvedCityName;
+    let resolvedCityId;
+    if (city !== undefined || cityId !== undefined) {
+      const resolvedVendorCity = await resolveCity(cityId || city);
+      if (!resolvedVendorCity.exists) {
+        return res.status(400).json({
+          success: false,
+          message: `Unknown city: ${resolvedVendorCity.name}. Add it under City Master first.`
+        });
+      }
+      resolvedCityName = resolvedVendorCity.name;
+      resolvedCityId = resolvedVendorCity.id;
+    }
+
     const updateData = {
       name: name || undefined,
       businessName: businessName || undefined,
       phone: phone || undefined,
       email: email !== undefined ? (email || null) : undefined,
       state: state !== undefined ? state : undefined,
-      city: city || undefined,
-      cityId: cityId !== undefined ? cityId : undefined,
+      city: resolvedCityName !== undefined ? resolvedCityName : undefined,
+      cityId: resolvedCityId !== undefined ? resolvedCityId : undefined,
       category: category || undefined,
       specialization: specialization || undefined,
       experience: experience || undefined,

@@ -870,6 +870,7 @@ export default function SiteEngineerPanel({
             selectedLead={boqLead}
             initialLeads={constructionLeads}
             initialRequests={constructionRequests}
+            hidePricing
             onBack={() => setScreen('visits')}
             onRequirementCreated={() => {
               notify('BOQ submitted to Procurement!', 'success');

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../prisma');
 const { authenticate, requireAdmin } = require('../middleware/auth');
+const { resolveCity, resolveCityListDetailed, cityMatches, isAllCities } = require('../utils/city');
 
 // 1. Dynamic Operational Cities Router (GET, POST, PUT, DELETE, TOGGLE)
 router.use('/cities', require('./cities'));
@@ -38,11 +39,12 @@ router.get('/partners', async (req, res) => {
         const { city } = req.query;
         const where = { isActive: true };
 
-        if (city && city.toLowerCase() !== 'all') {
-            where.cityName = {
-                equals: city.trim(),
-                mode: 'insensitive'
-            };
+        if (city && !isAllCities(city)) {
+            const resolvedPartnerCity = await resolveCity(city);
+            where.OR = [
+                ...(resolvedPartnerCity.id ? [{ cityId: resolvedPartnerCity.id }] : []),
+                { cityName: { equals: resolvedPartnerCity.name, mode: 'insensitive' } },
+            ];
         }
 
         const partners = await prisma.partner.findMany({
@@ -68,11 +70,14 @@ router.get('/', async (req, res) => {
         const { city } = req.query;
         const where = { isActive: true };
 
+        // Resolve to the canonical City master spelling so "bhilwara" and "Bhilwara" hit the same rows.
+        const resolvedCity = city && !isAllCities(city) ? await resolveCity(city) : null;
+        const cityName = resolvedCity ? resolvedCity.name : '';
+
         // If a specific city is requested (e.g. Udaipur or Bhilwara), filter by array containment
-        if (city && city.toLowerCase() !== 'all') {
-            const normalizedCity = city.trim();
+        if (cityName) {
             where.OR = [
-                { cities: { has: normalizedCity } },
+                { cities: { has: cityName } },
                 { cities: { isEmpty: true } }
             ];
         }
@@ -91,11 +96,8 @@ router.get('/', async (req, res) => {
         // If city specified, ensure subservices are also filtered if subservice-specific cities exist
         const formattedServices = services.map(s => {
             let filteredSubs = s.subServices;
-            if (city && city.toLowerCase() !== 'all') {
-                const normalizedCity = city.trim();
-                filteredSubs = filteredSubs.filter(sub => 
-                    !sub.cities || sub.cities.length === 0 || sub.cities.includes(normalizedCity)
-                );
+            if (cityName) {
+                filteredSubs = filteredSubs.filter(sub => cityMatches(sub.cities, cityName));
             }
             return {
                 ...s,
@@ -127,6 +129,8 @@ router.get('/:id', async (req, res) => {
     try {
         res.set('Cache-Control', 'no-store');
         const { city } = req.query;
+        const resolvedCity = city && !isAllCities(city) ? await resolveCity(city) : null;
+        const cityName = resolvedCity ? resolvedCity.name : '';
         const service = await prisma.service.findUnique({
             where: { id: req.params.id },
             include: {
@@ -142,11 +146,8 @@ router.get('/:id', async (req, res) => {
         }
 
         let filteredSubs = service.subServices;
-        if (city && city.toLowerCase() !== 'all') {
-            const normalizedCity = city.trim();
-            filteredSubs = filteredSubs.filter(sub => 
-                !sub.cities || sub.cities.length === 0 || sub.cities.includes(normalizedCity)
-            );
+        if (cityName) {
+            filteredSubs = filteredSubs.filter(sub => cityMatches(sub.cities, cityName));
         }
 
         res.json({
@@ -169,7 +170,13 @@ router.post('/', authenticate, requireAdmin, async (req, res) => {
     try {
         const { code, name, description, icon, iconImage, imageUrl, rating, cities } = req.body;
         const iconVal = iconImage || imageUrl || icon || '';
-        const parsedCities = Array.isArray(cities) ? cities : (cities ? [cities] : []);
+        const { names: parsedCities, unknown: unknownCities } = await resolveCityListDetailed(cities || []);
+        if (unknownCities.length) {
+            return res.status(400).json({
+                success: false,
+                message: `Unknown city: ${unknownCities.join(', ')}. Add it under City Master first.`
+            });
+        }
 
         const newService = await prisma.service.create({
             data: {
@@ -210,7 +217,14 @@ router.put('/:id', authenticate, requireAdmin, async (req, res) => {
         if (rating !== undefined) updateData.rating = parseFloat(rating);
         if (isActive !== undefined) updateData.isActive = Boolean(isActive);
         if (cities !== undefined) {
-            updateData.cities = Array.isArray(cities) ? cities : (cities ? [cities] : []);
+            const { names, unknown } = await resolveCityListDetailed(cities);
+            if (unknown.length) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Unknown city: ${unknown.join(', ')}. Add it under City Master first.`
+                });
+            }
+            updateData.cities = names;
         }
 
         const updated = await prisma.service.update({
@@ -230,15 +244,22 @@ router.put('/:id/cities', authenticate, requireAdmin, async (req, res) => {
         if (!Array.isArray(cities)) {
             return res.status(400).json({ success: false, message: 'cities must be an array of city names' });
         }
+        const { names, unknown } = await resolveCityListDetailed(cities);
+        if (unknown.length) {
+            return res.status(400).json({
+                success: false,
+                message: `Unknown city: ${unknown.join(', ')}. Add it under City Master first.`
+            });
+        }
 
         const updated = await prisma.service.update({
             where: { id: req.params.id },
-            data: { cities }
+            data: { cities: names }
         });
 
         res.json({
             success: true,
-            message: `Service "${updated.name}" cities updated to [${cities.join(', ')}]`,
+            message: `Service "${updated.name}" cities updated to [${names.join(', ')}]`,
             service: updated
         });
     } catch (error) {

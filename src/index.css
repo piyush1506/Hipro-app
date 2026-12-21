@@ -1,5 +1,6 @@
 /* Hindustan Projects - Exact UI Matching Design Showcase */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+/* Fonts are loaded once from index.html; a CSS @import here would be fetched
+   serially after this stylesheet and block first paint. */
 
 @tailwind base;
 @tailwind components;

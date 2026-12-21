@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const axios = require('axios');
 const prisma = require('../prisma');
+const { resolveCity } = require('../utils/city');
 
 // =========================================================================
 // Hindustan Projects (Hipro-Web) Empanelment Constants & Live Sync Helpers
@@ -729,6 +730,11 @@ async function fetchRemoteByTrackingOrPhone(trackingOrPhone, apiUrl) {
  */
 async function upsertSyncedVendor(app, fallbackPhone) {
   const mapped = mapEmpanelmentToVendor(app);
+  const resolvedCity = await resolveCity(mapped.city);
+  if (resolvedCity.exists) {
+    mapped.city = resolvedCity.name;
+    mapped.cityId = resolvedCity.id;
+  }
   if (!mapped.phone && fallbackPhone) {
     mapped.phone = normalizeIndianPhone(fallbackPhone);
   }

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../prisma');
 const { authenticate, requireAdmin, requirePermission } = require('../middleware/auth');
+const { canonicalCityName } = require('../utils/city');
 
 /**
  * POST /api/v1/activity/track
@@ -80,6 +81,11 @@ router.post('/track', async (req, res) => {
         }
       }
     }
+
+    // Activity.city is free text; store the canonical City master spelling so
+    // city filters and reports never split on casing or typos.
+    const canonicalCity = await canonicalCityName(finalCity, null);
+    if (canonicalCity) finalCity = canonicalCity;
 
     const activityRecord = await prisma.customerActivity.create({
       data: {

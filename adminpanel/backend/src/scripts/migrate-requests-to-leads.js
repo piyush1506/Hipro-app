@@ -1,4 +1,5 @@
 const prisma = require('../prisma');
+const { resolveCity } = require('../utils/city');
 
 async function migrateExistingRequestsToLeads() {
   console.log('Migrating existing ServiceRequests to Leads...');
@@ -28,6 +29,11 @@ async function migrateExistingRequestsToLeads() {
         leadStatus = 'VERIFIED';
       }
 
+      // Lead.city is free text, so it needs the canonical city name, never the
+      // City.id UUID.
+      const resolvedLeadCity = await resolveCity(req.cityId || req.city);
+      const leadCity = resolvedLeadCity.exists ? resolvedLeadCity.name : (req.city || 'Bhilwara');
+
       await prisma.lead.create({
         data: {
           leadNumber,
@@ -46,7 +52,7 @@ async function migrateExistingRequestsToLeads() {
           propertyType: req.propertyType,
           propertySize: req.propertySize,
           location: req.location,
-          city: req.cityId || 'Bhilwara',
+          city: leadCity,
           latitude: req.latitude,
           longitude: req.longitude,
           preferredDate: req.preferredDate,

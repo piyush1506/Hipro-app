@@ -7,38 +7,7 @@ const path = require('path');
 const prisma = require('../prisma');
 const { addNotification } = require('./notifications');
 const { authenticate, optionalAuth } = require('../middleware/auth');
-
-function computeSubServiceAmount(subService) {
-  let base = parseFloat(subService.visitingCharge || 199.0);
-  if (isNaN(base) || base < 0) base = 199.0;
-  let extra = 0;
-  if (subService.requiredFields) {
-    try {
-      const rf =
-        typeof subService.requiredFields === 'string'
-          ? JSON.parse(subService.requiredFields)
-          : subService.requiredFields;
-      const charges =
-        rf.charges ||
-        rf.additionalCharges ||
-        (Array.isArray(rf)
-          ? rf.filter(
-              (f) =>
-                f.fieldType === 'charge' ||
-                f.fieldType === 'fee' ||
-                f.isCharge === true
-            )
-          : []);
-      if (Array.isArray(charges)) {
-        for (const c of charges) {
-          const amt = parseFloat(c.amount || 0);
-          if (!isNaN(amt) && !c.isFree) extra += amt;
-        }
-      }
-    } catch (_) {}
-  }
-  return base + extra;
-}
+const { computeSubServiceAmount } = require('../utils/pricing');
 
 function loadEntItemById(experienceId) {
   try {
@@ -294,42 +263,89 @@ router.post('/create-order', optionalAuth, async (req, res) => {
     }
 
     // 5. Apply coupon discount if provided
+    // A coupon that the server cannot honour is rejected here instead of being
+    // dropped, because dropping it would quote the customer a discount and
+    // then charge the full amount.
     let appliedDiscount = 0;
     let appliedCouponCode = null;
     const incomingCoupon = req.body.couponCode;
     if (incomingCoupon && typeof incomingCoupon === 'string' && incomingCoupon.trim()) {
+      const cleanCode = incomingCoupon.trim().toUpperCase();
+      const couponCity = req.body.city || quote?.request?.city || null;
+      const couponRejected = (message) =>
+        res.status(400).json({ success: false, message });
+
+      let offersRouter = null;
       try {
-        const offersRouter = require('./offers');
-        if (offersRouter && typeof offersRouter.readOffers === 'function') {
-          const offers = offersRouter.readOffers();
-          const cleanCode = incomingCoupon.trim().toUpperCase();
+        offersRouter = require('./offers');
+      } catch (err) {
+        console.error('Coupon module load error in create-order:', err);
+      }
+      if (!offersRouter || typeof offersRouter.readOffers !== 'function') {
+        return couponRejected(
+          `Coupon "${cleanCode}" could not be applied to this booking. Please remove it and try again.`
+        );
+      }
 
-          // Enforce one-time per customer restriction
-          const checkUser = {
-            userId: req.user?.id || req.body.userId,
-            phone: customerPhone || req.body.customerPhone || req.user?.phoneNumber || req.user?.phone,
-            email: customerEmail || req.body.customerEmail || req.user?.email
-          };
-          if (offersRouter.hasCustomerUsedCoupon && offersRouter.hasCustomerUsedCoupon(cleanCode, checkUser)) {
-            return res.status(400).json({
-              success: false,
-              message: `You have already used coupon "${cleanCode}". Each coupon can only be used once per customer.`
-            });
-          }
+      try {
+        const allOffers = await offersRouter.readOffers({});
+        const allMatches = allOffers.filter(
+          (o) => (o.code || '').trim().toUpperCase() === cleanCode
+        );
+        if (!allMatches.length) {
+          return couponRejected(`Coupon "${cleanCode}" is invalid.`);
+        }
 
-          const matchingOffer = offers.find(o => (o.code || '').trim().toUpperCase() === cleanCode);
-          if (matchingOffer && matchingOffer.isActive !== false) {
-            const minAmt = parseFloat(matchingOffer.minAmount || 0);
-            if (minAmt <= 0 || payableAmount >= minAmt) {
-              appliedDiscount = offersRouter.calculateDiscount(matchingOffer.discount, payableAmount);
-              appliedDiscount = Math.min(payableAmount, appliedDiscount);
-              payableAmount = Math.max(0, payableAmount - appliedDiscount);
-              appliedCouponCode = cleanCode;
-            }
+        let scoped = allMatches;
+        if (
+          couponCity &&
+          String(couponCity).trim() &&
+          String(couponCity).trim().toLowerCase() !== 'all'
+        ) {
+          const cityOffers = await offersRouter.readOffers({ city: couponCity });
+          scoped = cityOffers.filter(
+            (o) => (o.code || '').trim().toUpperCase() === cleanCode
+          );
+          if (!scoped.length) {
+            return couponRejected(
+              `Coupon "${cleanCode}" is not valid in ${String(couponCity).trim()}.`
+            );
           }
         }
+
+        const matchingOffer = scoped.find((o) => o.isActive !== false);
+        if (!matchingOffer) {
+          return couponRejected(`Coupon "${cleanCode}" is no longer active.`);
+        }
+
+        // Enforce one-time per customer restriction
+        const checkUser = {
+          userId: req.user?.id || req.body.userId,
+          phone: customerPhone || req.body.customerPhone || req.user?.phoneNumber || req.user?.phone,
+          email: customerEmail || req.body.customerEmail || req.user?.email
+        };
+        if (offersRouter.hasCustomerUsedCoupon && await offersRouter.hasCustomerUsedCoupon(cleanCode, checkUser)) {
+          return couponRejected(
+            `You have already used coupon "${cleanCode}". Each coupon can only be used once per customer.`
+          );
+        }
+
+        const minAmt = parseFloat(matchingOffer.minAmount || 0);
+        if (minAmt > 0 && payableAmount < minAmt) {
+          return couponRejected(
+            `Coupon "${cleanCode}" needs a minimum order of ₹${minAmt}.`
+          );
+        }
+
+        appliedDiscount = offersRouter.calculateDiscount(matchingOffer.discount, payableAmount);
+        appliedDiscount = Math.min(payableAmount, appliedDiscount);
+        payableAmount = Math.max(0, payableAmount - appliedDiscount);
+        appliedCouponCode = cleanCode;
       } catch (err) {
         console.error('Coupon check error in create-order:', err);
+        return couponRejected(
+          `Coupon "${cleanCode}" could not be applied to this booking. Please remove it and try again.`
+        );
       }
     }
 
@@ -442,6 +458,7 @@ router.post('/verify', optionalAuth, async (req, res) => {
       razorpay_signature,
       quotationId,
       bookingNumber,
+      subServiceId,
       paymentOption
     } = req.body;
 
@@ -753,13 +770,86 @@ router.post('/verify', optionalAuth, async (req, res) => {
       }
     }
 
+    // 4b. Inspection visit fee payment (server-authoritative amount check)
+    // An inspection request has no quotation and no booking record, so until
+    // now only the generic capture check above ran for it. The amount was
+    // never cross-checked against the sub-service and the payment was never
+    // recorded anywhere, so a customer could book an engineer visit for any
+    // amount they chose. The fee is recomputed here from the database and
+    // compared with what the gateway actually captured.
+    const inspectionSubServiceId = String(req.body.subServiceId || '').trim();
+    if (!quotationId && !bookingNumber && inspectionSubServiceId) {
+      // The gateway response is required here, because the amount to compare
+      // against comes from it. A signature-only match is not enough.
+      if (!rzPaymentData) {
+        return res.status(400).json({
+          success: false,
+          message: 'Payment could not be confirmed with the gateway. Request creation rejected.'
+        });
+      }
+
+      try {
+        const subService = await prisma.subService.findUnique({
+          where: { id: inspectionSubServiceId },
+          include: { service: true }
+        });
+        if (!subService || !subService.isActive) {
+          return res.status(400).json({
+            success: false,
+            message: 'The selected service no longer exists and cannot be paid for.'
+          });
+        }
+
+        // Only rupee payments are accepted for a visit fee.
+        if (!rzPaymentData.currency || rzPaymentData.currency.toUpperCase() !== 'INR') {
+          return res.status(400).json({
+            success: false,
+            message: `Invalid payment currency "${rzPaymentData.currency}". Only INR payments are accepted.`
+          });
+        }
+
+        // The payment must belong to the order that was created for it.
+        if (razorpay_order_id && rzPaymentData.order_id && rzPaymentData.order_id !== razorpay_order_id) {
+          return res.status(400).json({
+            success: false,
+            message: 'Security Alert: Payment does not match the inspection order ID'
+          });
+        }
+
+        // The payment must belong to the signed-in customer.
+        if (!isAdmin && req.user && rzPaymentData.notes?.userId && rzPaymentData.notes.userId !== req.user.id) {
+          return res.status(403).json({
+            success: false,
+            message: 'Security Alert: Payment ownership mismatch with current account.'
+          });
+        }
+
+        // The captured amount must equal the fee the server computes from the
+        // sub-service record. The client's own figure is never trusted.
+        const expectedFee = computeSubServiceAmount(subService);
+        const expectedPaise = Math.round(expectedFee * 100);
+        if (expectedPaise > 0 && rzPaymentData.amount && Math.abs(rzPaymentData.amount - expectedPaise) > 100) {
+          return res.status(400).json({
+            success: false,
+            message: `Payment amount mismatch: Gateway charged ₹${(rzPaymentData.amount / 100).toFixed(2)}, expected ₹${expectedFee.toFixed(2)}.`
+          });
+        }
+      } catch (err) {
+        console.error('Inspection payment verification error:', err.message);
+        return res.status(400).json({
+          success: false,
+          message: 'Unable to verify the inspection visit fee payment. Request creation rejected.'
+        });
+      }
+    }
+
     // 5. Record coupon redemption if coupon was applied
     const redeemedCoupon = rzPaymentData?.notes?.couponCode || req.body.couponCode;
     if (redeemedCoupon && typeof redeemedCoupon === 'string' && redeemedCoupon.trim()) {
       try {
         const offersRouter = require('./offers');
         if (offersRouter && typeof offersRouter.recordCouponRedemption === 'function') {
-          offersRouter.recordCouponRedemption({
+          await offersRouter.recordCouponRedemption({
             couponCode: redeemedCoupon,
             userId: req.user?.id,
             phone: req.user?.phoneNumber || rzPaymentData?.notes?.customerPhone || req.body.customerPhone,

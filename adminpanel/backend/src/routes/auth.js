@@ -9,6 +9,7 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 const { addNotification } = require('./notifications');
+const { resolveCity } = require('../utils/city');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
@@ -678,6 +679,15 @@ router.post('/vendor/register', authLimiter, async (req, res) => {
     // Hash security passcode
     const hashedPasscode = await bcrypt.hash(cleanPasscode, 10);
 
+    // Link the vendor to the City master so city-scoped assignment works
+    const resolvedVendorCity = await resolveCity(city);
+    if (!resolvedVendorCity.exists) {
+      return res.status(400).json({
+        success: false,
+        message: `Unknown city: ${resolvedVendorCity.name}. Add it under City Master first.`
+      });
+    }
+
     const newVendor = await prisma.vendor.create({
       data: {
         name: name.trim(),
@@ -686,8 +696,9 @@ router.post('/vendor/register', authLimiter, async (req, res) => {
         email: (email && email.trim()) || null,
         category: selectedCategory,
         state: (state && state.trim()) || null,
-        city: city.trim(),
-        district: (req.body.district && req.body.district.trim()) || city.trim(),
+        city: resolvedVendorCity.name,
+        cityId: resolvedVendorCity.id,
+        district: (req.body.district && req.body.district.trim()) || resolvedVendorCity.name,
         pincode: req.body.pincode ? String(req.body.pincode).trim() : null,
         specialization: (specialization && specialization.trim()) || (selectedCategory === 'Adventure' ? 'Adventure Activities & Tours' : 'Construction & Home Services'),
         experience: (experience && experience.trim()) || '1+ Years',

@@ -5,6 +5,7 @@ const jwt = require('jsonwebtoken');
 const prisma = require('../prisma');
 const { authenticate, requireAdmin, isVendorApproved } = require('../middleware/auth');
 const { addNotification } = require('./notifications');
+const { canonicalCityName } = require('../utils/city');
 const {
   DEFAULT_HIPRO_WEB_URL,
   ALLOWED_TEAM_SIZE_BRACKETS,
@@ -1033,7 +1034,7 @@ router.post('/ask-quotation', authenticate, requireAdmin, async (req, res) => {
         projectName: projectName ? String(projectName).trim() : null,
         category: category ? String(category).trim() : targetVendor.specialization,
         scopeOfWork: String(scopeOfWork).trim(),
-        city: city ? String(city).trim() : targetVendor.city,
+        city: await canonicalCityName(city || targetVendor.city, targetVendor.city),
         location: location ? String(location).trim() : null,
         budgetAmount:
           budgetAmount !== undefined && budgetAmount !== '' && !Number.isNaN(Number(budgetAmount))

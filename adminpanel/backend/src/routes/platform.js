@@ -3,6 +3,7 @@ const router = express.Router();
 const axios = require('axios');
 const prisma = require('../prisma');
 const { authenticate, requireAdmin } = require('../middleware/auth');
+const { resolveCity } = require('../utils/city');
 
 // Default Seed Data for Category-to-API Mappings
 const DEFAULT_CATEGORIES = [
@@ -510,23 +511,43 @@ router.get('/search', async (req, res) => {
   const results = [];
 
   try {
+    // City scoping applies to Hipro's own catalogue only. External storefronts
+    // (FreshInBasket, Fashion Basket) ship a single nationwide catalogue and
+    // have no per-city inventory to filter on.
+    const resolvedSearchCity = city ? await resolveCity(city) : null;
+    const searchCityName = resolvedSearchCity && !resolvedSearchCity.all ? resolvedSearchCity.name : '';
+
     // 1. Search Hipro Construction & Home Services
     try {
       const services = await prisma.service.findMany({
         where: {
           isActive: true,
-          OR: [
-            { name: { contains: query, mode: 'insensitive' } },
-            { description: { contains: query, mode: 'insensitive' } },
+          AND: [
+            ...(searchCityName
+              ? [{ OR: [{ cities: { has: searchCityName } }, { cities: { isEmpty: true } }] }]
+              : []),
             {
-              subServices: {
-                some: {
-                  OR: [
-                    { titleEn: { contains: query, mode: 'insensitive' } },
-                    { desc: { contains: query, mode: 'insensitive' } }
-                  ]
+              OR: [
+                { name: { contains: query, mode: 'insensitive' } },
+                { description: { contains: query, mode: 'insensitive' } },
+                {
+                  subServices: {
+                    some: {
+                      AND: [
+                        ...(searchCityName
+                          ? [{ OR: [{ cities: { has: searchCityName } }, { cities: { isEmpty: true } }] }]
+                          : []),
+                        {
+                          OR: [
+                            { titleEn: { contains: query, mode: 'insensitive' } },
+                            { desc: { contains: query, mode: 'insensitive' } }
+                          ]
+                        }
+                      ]
+                    }
+                  }
                 }
-              }
+              ]
             }
           ]
         },

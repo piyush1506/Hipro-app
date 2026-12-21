@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../prisma');
 const { authenticate, requireAdmin } = require('../middleware/auth');
+const { resolveCity, resolveCityListDetailed } = require('../utils/city');
 
 // Enforce strict Super Admin authentication on all admin endpoints
 router.use(authenticate, requireAdmin);
@@ -284,9 +285,16 @@ router.get('/users/:id/bookings', async (req, res) => {
 // POST /api/v1/admin/services - Create new service
 router.post('/services', async (req, res) => {
   try {
-    const { code, name, description, icon, rating, imageUrl, iconImage, image } = req.body;
+    const { code, name, description, icon, rating, imageUrl, iconImage, image, cities } = req.body;
     if (!code || !name) {
       return res.status(400).json({ success: false, message: 'Code and Name are required' });
+    }
+    const { names: parsedCities, unknown: unknownCities } = await resolveCityListDetailed(cities || []);
+    if (unknownCities.length) {
+      return res.status(400).json({
+        success: false,
+        message: `Unknown city: ${unknownCities.join(', ')}. Add it under City Master first.`
+      });
     }
     const finalImage = imageUrl || iconImage || image || icon || '';
     const service = await prisma.service.create({
@@ -297,7 +305,8 @@ router.post('/services', async (req, res) => {
         icon: finalImage,
         iconImage: finalImage,
         imageUrl: finalImage,
-        rating: parseFloat(rating || 0)
+        rating: parseFloat(rating || 0),
+        cities: parsedCities
       }
     });
     res.status(201).json({ success: true, message: 'Service created successfully', data: service });
@@ -309,7 +318,7 @@ router.post('/services', async (req, res) => {
 // PUT /api/v1/admin/services/:id - Update service
 router.put('/services/:id', async (req, res) => {
   try {
-    const { code, name, description, icon, rating, imageUrl, iconImage, image } = req.body;
+    const { code, name, description, icon, rating, imageUrl, iconImage, image, cities } = req.body;
     const updateData = {};
     if (code) updateData.code = code.toUpperCase().trim();
     if (name) updateData.name = name;
@@ -321,6 +330,16 @@ router.put('/services/:id', async (req, res) => {
       updateData.imageUrl = finalImage;
     }
     if (rating !== undefined) updateData.rating = parseFloat(rating);
+    if (cities !== undefined) {
+      const { names, unknown } = await resolveCityListDetailed(cities);
+      if (unknown.length) {
+        return res.status(400).json({
+          success: false,
+          message: `Unknown city: ${unknown.join(', ')}. Add it under City Master first.`
+        });
+      }
+      updateData.cities = names;
+    }
 
     const service = await prisma.service.update({
       where: { id: req.params.id },
@@ -359,11 +378,20 @@ router.post('/sub-services', async (req, res) => {
       bookNowEnabled,
       getQuoteEnabled,
       requiredFields,
-      isActive
+      isActive,
+      cities
     } = req.body;
 
     if (!serviceId || !titleEn) {
       return res.status(400).json({ success: false, message: 'Service ID and Title are required' });
+    }
+
+    const { names: parsedCities, unknown: unknownCities } = await resolveCityListDetailed(cities || []);
+    if (unknownCities.length) {
+      return res.status(400).json({
+        success: false,
+        message: `Unknown city: ${unknownCities.join(', ')}. Add it under City Master first.`
+      });
     }
 
     let parsedRequiredFields = requiredFields;
@@ -383,7 +411,8 @@ router.post('/sub-services', async (req, res) => {
         bookNowEnabled: bookNowEnabled !== undefined ? Boolean(bookNowEnabled) : true,
         getQuoteEnabled: getQuoteEnabled !== undefined ? Boolean(getQuoteEnabled) : true,
         isActive: isActive !== undefined ? Boolean(isActive) : true,
-        requiredFields: parsedRequiredFields || []
+        requiredFields: parsedRequiredFields || [],
+        cities: parsedCities
       }
     });
     res.status(201).json({ success: true, message: 'SubService created successfully', data: subService });
@@ -406,7 +435,8 @@ router.put('/sub-services/:id', async (req, res) => {
       bookNowEnabled,
       getQuoteEnabled,
       requiredFields,
-      isActive
+      isActive,
+      cities
     } = req.body;
 
     const updateData = {};
@@ -427,6 +457,16 @@ router.put('/sub-services/:id', async (req, res) => {
         try { parsedRequiredFields = JSON.parse(requiredFields); } catch (_) {}
       }
       updateData.requiredFields = parsedRequiredFields;
+    }
+    if (cities !== undefined) {
+      const { names, unknown } = await resolveCityListDetailed(cities);
+      if (unknown.length) {
+        return res.status(400).json({
+          success: false,
+          message: `Unknown city: ${unknown.join(', ')}. Add it under City Master first.`
+        });
+      }
+      updateData.cities = names;
     }
 
     const updated = await prisma.subService.update({
@@ -541,7 +581,11 @@ router.get('/partners', async (req, res) => {
     const { city } = req.query;
     const where = {};
     if (city && city.toLowerCase() !== 'all') {
-      where.cityName = { equals: city.trim(), mode: 'insensitive' };
+      const resolvedPartnerCity = await resolveCity(city);
+      where.OR = [
+        ...(resolvedPartnerCity.id ? [{ cityId: resolvedPartnerCity.id }] : []),
+        { cityName: { equals: resolvedPartnerCity.name, mode: 'insensitive' } },
+      ];
     }
 
     const partners = await prisma.partner.findMany({
@@ -577,13 +621,21 @@ router.post('/partners', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Name, phone, and cityName are required' });
     }
 
+    const resolvedPartnerCity = await resolveCity(cityId || cityName);
+    if (!resolvedPartnerCity.exists) {
+      return res.status(400).json({
+        success: false,
+        message: `Unknown city: ${resolvedPartnerCity.name}. Add it under City Master first.`
+      });
+    }
+
     const partner = await prisma.partner.create({
       data: {
         name: name.trim(),
         phone: phone.trim(),
         role: role ? role.trim() : 'Lead Inspection Engineer',
-        cityName: cityName.trim(),
-        cityId: cityId || null,
+        cityName: resolvedPartnerCity.name,
+        cityId: resolvedPartnerCity.id,
         experienceYears: experienceYears ? parseInt(experienceYears, 10) : 5,
         rating: rating ? parseFloat(rating) : 4.9,
         completedJobs: completedJobs ? parseInt(completedJobs, 10) : 0,
@@ -624,6 +676,17 @@ router.put('/partners/:id', async (req, res) => {
     if (role !== undefined) updateData.role = role.trim();
     if (cityName !== undefined) updateData.cityName = cityName.trim();
     if (cityId !== undefined) updateData.cityId = cityId;
+    if (cityName !== undefined || cityId !== undefined) {
+      const resolvedPartnerCity = await resolveCity(cityId || cityName);
+      if (!resolvedPartnerCity.exists) {
+        return res.status(400).json({
+          success: false,
+          message: `Unknown city: ${resolvedPartnerCity.name}. Add it under City Master first.`
+        });
+      }
+      updateData.cityName = resolvedPartnerCity.name;
+      updateData.cityId = resolvedPartnerCity.id;
+    }
     if (experienceYears !== undefined) updateData.experienceYears = parseInt(experienceYears, 10);
     if (rating !== undefined) updateData.rating = parseFloat(rating);
     if (completedJobs !== undefined) updateData.completedJobs = parseInt(completedJobs, 10);

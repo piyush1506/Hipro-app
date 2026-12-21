@@ -6,9 +6,12 @@ const fs = require('fs');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const axios = require('axios');
 const prisma = require('../prisma');
 const { authenticate, requireAdmin, optionalAuth } = require('../middleware/auth');
 const { isAdventureItem, buildNonAdventureAndConditions } = require('../utils/domainScope');
+const { resolveCity, cityMatches } = require('../utils/city');
+const { computeSubServiceAmount } = require('../utils/pricing');
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
   console.error('⛔ FATAL: JWT_SECRET environment variable is not set. Request auth will fail.');
@@ -115,6 +118,158 @@ const upload = multer({
 });
 
 // POST /api/v1/requests - Create a service request
+/**
+ * Confirms with the gateway that the engineer visit fee was really paid.
+ *
+ * The amount is compared against the fee the server computes from the
+ * sub-service record, so a client cannot decide what it pays. The signature,
+ * the capture state, the currency, the order binding and the ownership are
+ * all checked before the request is written.
+ */
+async function verifyInspectionPayment({ paymentId, orderId, signature, expectedFee, userId }) {
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  if (!keyId || !keySecret) {
+    return {
+      ok: false,
+      status: 500,
+      message: 'Payment verification failed: Payment gateway not properly configured on server.'
+    };
+  }
+
+  // 1. The signature must match the order and payment identifiers.
+  if (orderId && signature) {
+    try {
+      const generatedSignature = crypto
+        .createHmac('sha256', keySecret)
+        .update(`${orderId}|${paymentId}`)
+        .digest('hex');
+      const expectedBuffer = Buffer.from(generatedSignature, 'utf8');
+      const receivedBuffer = Buffer.from(signature, 'utf8');
+      if (
+        expectedBuffer.length !== receivedBuffer.length ||
+        !crypto.timingSafeEqual(expectedBuffer, receivedBuffer)
+      ) {
+        return {
+          ok: false,
+          status: 400,
+          message: 'Payment signature verification failed. The request cannot be created without a verified payment.'
+        };
+      }
+    } catch (sigErr) {
+      console.error('Inspection signature verification error:', sigErr.message);
+      return {
+        ok: false,
+        status: 400,
+        message: 'Payment signature verification failed. The request cannot be created without a verified payment.'
+      };
+    }
+  }
+
+  // 2. The gateway must confirm the capture, the currency and the amount.
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+  let paymentData = null;
+  try {
+    const paymentRes = await axios.get(
+      `https://api.razorpay.com/v1/payments/${paymentId}`,
+      {
+        headers: {
+          Authorization: `Basic ${auth}`,
+          'Content-Type': 'application/json'
+        },
+        timeout: 8000
+      }
+    );
+    paymentData = paymentRes.data;
+  } catch (apiErr) {
+    console.error('Razorpay API verification error for inspection:', apiErr.response?.data || apiErr.message);
+    return {
+      ok: false,
+      status: 400,
+      message: 'Unable to verify the visit fee payment with the gateway. The request was not created.'
+    };
+  }
+
+  if (!paymentData) {
+    return {
+      ok: false,
+      status: 400,
+      message: 'Unable to verify the visit fee payment with the gateway. The request was not created.'
+    };
+  }
+
+  // Auto-capture an authorised payment, the same way the direct booking does.
+  if (paymentData.status === 'authorized') {
+    try {
+      const capRes = await axios.post(
+        `https://api.razorpay.com/v1/payments/${paymentId}/capture`,
+        {
+          amount: paymentData.amount,
+          currency: paymentData.currency || 'INR'
+        },
+        {
+          headers: {
+            Authorization: `Basic ${auth}`,
+            'Content-Type': 'application/json'
+          },
+          timeout: 8000
+        }
+      );
+      if (capRes.data && capRes.data.status === 'captured') {
+        paymentData = capRes.data;
+      }
+    } catch (capErr) {
+      console.error('Razorpay auto-capture error for inspection:', capErr.response?.data || capErr.message);
+    }
+  }
+
+  if (paymentData.status !== 'captured') {
+    return {
+      ok: false,
+      status: 400,
+      message: `Payment not confirmed by Razorpay. Current payment status: ${paymentData.status}`
+    };
+  }
+
+  if (!paymentData.currency || paymentData.currency.toUpperCase() !== 'INR') {
+    return {
+      ok: false,
+      status: 400,
+      message: `Invalid payment currency "${paymentData.currency}". Only INR payments are accepted.`
+    };
+  }
+
+  if (orderId && paymentData.order_id && paymentData.order_id !== orderId) {
+    return {
+      ok: false,
+      status: 400,
+      message: 'Security Alert: Payment does not match the inspection order ID'
+    };
+  }
+
+  if (paymentData.notes?.userId && userId && paymentData.notes.userId !== userId) {
+    return {
+      ok: false,
+      status: 403,
+      message: 'Security Alert: Payment ownership mismatch with current account.'
+    };
+  }
+
+  // The captured amount must equal the fee the server computes.
+  if (expectedFee > 0) {
+    const expectedPaise = Math.round(expectedFee * 100);
+    if (!paymentData.amount || Math.abs(paymentData.amount - expectedPaise) > 100) {
+      return {
+        ok: false,
+        status: 400,
+        message: `Payment amount mismatch: Gateway charged ₹${((paymentData.amount || 0) / 100).toFixed(2)}, expected ₹${expectedFee.toFixed(2)}.`
+      };
+    }
+  }
+
+  return { ok: true, amount: paymentData.amount || 0 };
+}
+
 router.post('/', authenticateUser,
   upload.array('damageImages', 10), async (req, res) => {
   try {
@@ -242,12 +397,118 @@ router.post('/', authenticateUser,
 
     const requestNumber = `REQ-${(Date.now())+ Math.floor(1000 + Math.random() * 9000)}`;
 
+    // Resolve the city this inspection request belongs to (canonical name + City FK)
+    const resolvedRequestCity = await resolveCity(req.body.city);
+    const requestCity = resolvedRequestCity.all ? '' : resolvedRequestCity.name;
+    const requestCityId = resolvedRequestCity.id;
+
+    if (req.body.city && !resolvedRequestCity.exists) {
+      return res.status(400).json({
+        success: false,
+        message: `Unknown city: ${requestCity}. Add it under City Master first.`
+      });
+    }
+
+    // City scoping: the selected service/subservice must be offered in the request city
+    const requestedServiceId = req.body.serviceId || null;
+    const requestedSubServiceId = req.body.subServiceId || null;
+    if (requestedSubServiceId) {
+      const requestedSub = await prisma.subService.findUnique({
+        where: { id: requestedSubServiceId },
+        include: { service: true }
+      });
+      if (!requestedSub) {
+        return res.status(400).json({ success: false, message: 'Selected sub-service no longer exists' });
+      }
+      if (!cityMatches(requestedSub.cities, requestCity) || !cityMatches(requestedSub.service?.cities, requestCity)) {
+        return res.status(400).json({
+          success: false,
+          message: `"${requestedSub.titleEn}" is not available in ${requestCity}. Please pick a service offered in your city.`
+        });
+      }
+    } else if (requestedServiceId) {
+      const requestedService = await prisma.service.findUnique({ where: { id: requestedServiceId } });
+      if (!requestedService) {
+        return res.status(400).json({ success: false, message: 'Selected service no longer exists' });
+      }
+      if (!cityMatches(requestedService.cities, requestCity)) {
+        return res.status(400).json({
+          success: false,
+          message: `"${requestedService.name}" is not available in ${requestCity}. Please pick a service offered in your city.`
+        });
+      }
+    }
+
+    // The engineer visit fee must be confirmed by the gateway before the
+    // request is written. A request that was not paid for is a free visit
+    // for the customer and unpaid work for the vendor.
+    const razorpayPaymentId = String(req.body.razorpayPaymentId || '').trim();
+    const razorpayOrderId = String(req.body.razorpayOrderId || '').trim();
+    const razorpaySignature = String(req.body.razorpaySignature || '').trim();
+
+    // Idempotency: the app retries the write with the same payment id when
+    // the first response was lost. The customer must never end up with two
+    // requests for one payment.
+    if (razorpayPaymentId) {
+      try {
+        const existingForPayment = await prisma.serviceRequest.findFirst({
+          where: { razorpayPaymentId }
+        });
+        if (existingForPayment) {
+          // The same shape as a fresh creation, so the app's retry path reads
+          // it exactly like the original response.
+          return res.status(201).json({
+            success: true,
+            message: 'Request was already submitted for this payment',
+            data: existingForPayment
+          });
+        }
+      } catch (lookupErr) {
+        console.error('Duplicate request check failed:', lookupErr.message);
+      }
+    }
+
+    // The visit fee comes from the sub-service record, never from the figure
+    // the customer sent.
+    let expectedFee = 0;
+    if (requestedSubServiceId) {
+      const feeSubService = await prisma.subService.findUnique({
+        where: { id: requestedSubServiceId }
+      });
+      if (feeSubService) expectedFee = computeSubServiceAmount(feeSubService);
+    }
+
+    let verifiedFee = 0;
+    if (razorpayPaymentId) {
+      const verification = await verifyInspectionPayment({
+        paymentId: razorpayPaymentId,
+        orderId: razorpayOrderId,
+        signature: razorpaySignature,
+        expectedFee,
+        userId: user.id
+      });
+      if (!verification.ok) {
+        return res.status(verification.status || 400).json({
+          success: false,
+          message: verification.message
+        });
+      }
+      verifiedFee = expectedFee > 0 ? expectedFee : verification.amount / 100;
+    } else {
+      return res.status(400).json({
+        success: false,
+        message: 'The engineer visit fee must be paid before the request is submitted.'
+      });
+    }
+
     const newRequest = await prisma.serviceRequest.create({
       data: {
         requestNumber,
         userId: user.id,
-        serviceId: req.body.serviceId || null,
-        subServiceId: req.body.subServiceId || null,
+        serviceId: requestedServiceId,
+        subServiceId: requestedSubServiceId,
+        city: requestCity || null,
+        cityId: requestCityId,
         servicecode: servicecode || req.body.categoryName || req.body.categoryId || '',
         subServiceCode: subServiceCode || req.body.subServiceName || '',
         issueDescription: issueDescription || '',
@@ -261,7 +522,12 @@ router.post('/', authenticateUser,
         longitude: req.body.longitude ? parseFloat(req.body.longitude) : null,
         preferredDate: preferredDate || new Date().toISOString().split('T')[0],
         preferredTime: preferredTime || '',
-        addressline: addressline || req.body.address || ''
+        addressline: addressline || req.body.address || '',
+        inspectionFee: verifiedFee,
+        razorpayPaymentId: razorpayPaymentId || null,
+        razorpayOrderId: razorpayOrderId || null,
+        razorpaySignature: razorpaySignature || null,
+        paymentVerifiedAt: razorpayPaymentId ? new Date() : null
       },
       include: {
         user: {
@@ -298,7 +564,7 @@ router.post('/', authenticateUser,
           propertyType: propertyType || '',
           propertySize: propertySize || '',
           location: location || addressline || '',
-          city: req.body.city || 'Bhilwara',
+          city: requestCity || null,
           latitude: req.body.latitude ? parseFloat(req.body.latitude) : null,
           longitude: req.body.longitude ? parseFloat(req.body.longitude) : null,
           preferredDate: preferredDate || null,
@@ -401,7 +667,7 @@ router.patch('/phone', requireAuth, async (req, res) => {
 // GET /api/v1/requests - Get service requests (Strictly scoped by authenticated role)
 router.get('/', authenticate, async (req, res) => {
   try {
-    const { phone, userId } = req.query;
+    const { phone, userId, city } = req.query;
     const where = {};
     const userRole = String(req.user.role || '').toUpperCase();
     const isAdmin = userRole === 'ADMIN' || userRole === 'SUPER_ADMIN';
@@ -421,6 +687,17 @@ router.get('/', authenticate, async (req, res) => {
     } else {
       // Customers strictly see their own requests
       where.userId = req.user.id;
+    }
+
+    // City scoping: admins/operators can narrow the list to a single city
+    if (city) {
+      const resolvedQueryCity = await resolveCity(city);
+      if (!resolvedQueryCity.all) {
+        where.OR = [
+          ...(resolvedQueryCity.id ? [{ cityId: resolvedQueryCity.id }] : []),
+          { city: { equals: resolvedQueryCity.name, mode: 'insensitive' } },
+        ];
+      }
     }
 
     const requests = await prisma.serviceRequest.findMany({

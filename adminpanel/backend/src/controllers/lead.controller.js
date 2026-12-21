@@ -1,5 +1,6 @@
 const prisma = require('../prisma');
 const { isAdventureItem, buildNonAdventureAndConditions } = require('../utils/domainScope');
+const { canonicalCityName } = require('../utils/city');
 
 /**
  * Generate human-friendly Lead Number: LEAD-YYMMDD-XXXX
@@ -285,6 +286,7 @@ async function createLead(req, res) {
     }
 
     const leadNumber = generateLeadNumber();
+    const canonicalCity = await canonicalCityName(city, 'Bhilwara');
 
     const newLead = await prisma.lead.create({
       data: {
@@ -302,7 +304,7 @@ async function createLead(req, res) {
         propertyType: propertyType || null,
         propertySize: propertySize || null,
         location: location || customerAddress || null,
-        city: city || 'Bhilwara',
+        city: canonicalCity,
         preferredDate: preferredDate || null,
         preferredTime: preferredTime || null,
         status: 'NEW',

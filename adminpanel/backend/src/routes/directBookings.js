@@ -9,6 +9,7 @@ const {
   syncRequestStatusFromBooking,
   emitStatusSync,
 } = require('../services/statusSync.service');
+const { resolveCity, cityMatches } = require('../utils/city');
 
 // ==========================================
 // VALID STATUS TRANSITIONS (Bug #9 fix)
@@ -70,7 +71,13 @@ router.get('/', authenticate, async (req, res) => {
     }
 
     if (city && city !== 'ALL' && city !== 'All') {
-      additionalFilters.push({ city: { equals: city, mode: 'insensitive' } });
+      const resolvedQueryCity = await resolveCity(city);
+      additionalFilters.push({
+        OR: [
+          ...(resolvedQueryCity.id ? [{ cityId: resolvedQueryCity.id }] : []),
+          { city: { equals: resolvedQueryCity.name, mode: 'insensitive' } },
+        ]
+      });
     }
 
     if (serviceId && serviceId !== 'ALL') {
@@ -255,12 +262,53 @@ router.post('/', authenticate, async (req, res) => {
       });
     }
 
+    // Resolve the booking city before any payment is captured
+    const resolvedBookingCity = await resolveCity(city);
+    const bookingCity = resolvedBookingCity.all ? '' : resolvedBookingCity.name;
+    const bookingCityId = resolvedBookingCity.id;
+
+    // City scoping: every requested service must be offered in the booking city
+    const offeredSubServices = await prisma.subService.findMany({
+      where: { id: { in: targetSubServiceIds }, isActive: true },
+      include: { service: true },
+    });
+
+    for (const sub of offeredSubServices) {
+      if (!cityMatches(sub.cities, bookingCity) || !cityMatches(sub.service?.cities, bookingCity)) {
+        return res.status(400).json({
+          success: false,
+          message: `"${sub.titleEn}" is not available in ${bookingCity || 'the selected city'}. Please pick a service offered in your city.`
+        });
+      }
+    }
+
     // Require valid Razorpay payment identification
     if (!razorpayPaymentId) {
       return res.status(400).json({
         success: false,
         message: 'Payment verification required: razorpayPaymentId is mandatory'
       });
+    }
+
+    // Idempotency: a retried request for a payment that already has a
+    // booking must return that booking instead of creating a second one.
+    // The app retries with the same payment id when the first response was
+    // lost, and the customer must never end up with two bookings for one
+    // payment.
+    try {
+      const existingForPayment = await prisma.directBooking.findFirst({
+        where: { razorpayPaymentId },
+      });
+      if (existingForPayment) {
+        return res.status(200).json({
+          success: true,
+          message: 'Booking was already confirmed for this payment',
+          bookingNumber: existingForPayment.bookingNumber,
+          booking: existingForPayment,
+        });
+      }
+    } catch (lookupErr) {
+      console.error('Duplicate booking check failed:', lookupErr.message);
     }
 
     // Verify Razorpay payment signature on the server if order ID and signature are provided
@@ -435,7 +483,6 @@ router.post('/', authenticate, async (req, res) => {
         });
       }
     }
-    const bookingCity = (city || '').trim();
     const createdBookings = [];
 
     for (const sid of targetSubServiceIds) {
@@ -478,14 +525,20 @@ router.post('/', authenticate, async (req, res) => {
 
       // Bug #7 fix: Only assign local-city providers
       let assignedProvider = null;
+      const vendorCityFilters = [
+        ...(bookingCityId ? [{ cityId: bookingCityId }] : []),
+        ...(bookingCity ? [{ city: { equals: bookingCity, mode: 'insensitive' } }] : []),
+      ];
       try {
-        const activeVendor = await prisma.vendor.findFirst({
-          where: {
-            city: { equals: bookingCity, mode: 'insensitive' },
-            status: 'active'
-          },
-          orderBy: { rating: 'desc' }
-        });
+        const activeVendor = vendorCityFilters.length
+          ? await prisma.vendor.findFirst({
+              where: {
+                OR: vendorCityFilters,
+                status: 'active'
+              },
+              orderBy: { rating: 'desc' }
+            })
+          : null;
         if (activeVendor) {
           assignedProvider = {
             id: activeVendor.id,
@@ -501,13 +554,19 @@ router.post('/', authenticate, async (req, res) => {
       }
 
       if (!assignedProvider) {
-        const partner = await prisma.partner.findFirst({
-          where: {
-            cityName: { equals: bookingCity, mode: 'insensitive' },
-            isActive: true
-          },
-          orderBy: { rating: 'desc' }
-        });
+        const partnerCityFilters = [
+          ...(bookingCityId ? [{ cityId: bookingCityId }] : []),
+          ...(bookingCity ? [{ cityName: { equals: bookingCity, mode: 'insensitive' } }] : []),
+        ];
+        const partner = partnerCityFilters.length
+          ? await prisma.partner.findFirst({
+              where: {
+                OR: partnerCityFilters,
+                isActive: true
+              },
+              orderBy: { rating: 'desc' }
+            })
+          : null;
         if (partner) {
           assignedProvider = {
             id: partner.id,
@@ -534,6 +593,7 @@ router.post('/', authenticate, async (req, res) => {
           customerPhone: customerPhone.trim(),
           customerAddress: customerAddress.trim(),
           city: bookingCity,
+          cityId: bookingCityId,
           pincode: pincode ? pincode.trim() : null,
           landmark: landmark ? landmark.trim() : null,
           latitude: latitude ? parseFloat(latitude) : null,
@@ -624,7 +684,7 @@ router.post('/', authenticate, async (req, res) => {
       try {
         const offersRouter = require('./offers');
         if (offersRouter && typeof offersRouter.recordCouponRedemption === 'function') {
-          offersRouter.recordCouponRedemption({
+          await offersRouter.recordCouponRedemption({
             couponCode: redeemedCoupon,
             userId: validUserId,
             phone: customerPhone,
@@ -1084,11 +1144,23 @@ router.patch('/:id/additional-work', authenticate, async (req, res) => {
     const previousAdditional = booking.additionalWorkAmount || 0;
     const newTotal = baseCharge + extra;
 
+    // Raising the on-site amount needs the customer's agreement. Reducing it
+    // never needs one, so only an increase is blocked.
+    const customerApproved = req.body.customerApproved === true;
+    if (extra > previousAdditional && !customerApproved) {
+      return res.status(400).json({
+        success: false,
+        message:
+          'The customer must approve the extra on-site work before the charge can be increased.'
+      });
+    }
+
     const currentHistory = Array.isArray(booking.statusHistory) ? booking.statusHistory : [];
     const historyEntry = {
       action: 'ADDITIONAL_WORK_ADDED',
       timestamp: new Date().toISOString(),
       actor: updatedBy || req.user?.name || 'TECHNICIAN_ON_SITE',
+      customerApproved: extra > previousAdditional ? true : !!booking.additionalWorkApproved,
       note: `On-site work charges adjusted: ₹${previousAdditional} → ₹${extra}. New total: ₹${newTotal}. ${note || ''}`
     };
 
@@ -1097,6 +1169,13 @@ router.patch('/:id/additional-work', authenticate, async (req, res) => {
       data: {
         additionalWorkAmount: extra,
         totalAmount: newTotal,
+        additionalWorkApproved: extra > previousAdditional ? true : booking.additionalWorkApproved,
+        additionalWorkApprovedAt:
+          extra > previousAdditional ? new Date() : booking.additionalWorkApprovedAt,
+        additionalWorkApprovedBy:
+          extra > previousAdditional
+            ? (updatedBy || req.user?.name || 'TECHNICIAN_ON_SITE')
+            : booking.additionalWorkApprovedBy,
         statusHistory: [...currentHistory, historyEntry]
       },
       include: { service: true, subService: true }
