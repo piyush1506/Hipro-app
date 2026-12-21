@@ -8,6 +8,7 @@ import VendorRegisterPage from './VendorRegisterPage.jsx';
 import {
   clearLegacyRoleCache,
   clearStoredSession,
+  getRoleDisplayName,
   getStaffPermissions,
   getStaffRoleName,
   isStaffRole,
