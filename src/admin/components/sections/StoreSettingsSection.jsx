@@ -26,8 +26,12 @@ const TRANSITIONS = {
 const APP_ROUTES = [
   { value: 'create_inspection', label: 'Book Inspection Screen' },
   { value: 'services', label: 'Services Catalog Tab' },
-  { value: 'requests', label: 'Customer Requests Tab' },
+  { value: 'bookings', label: 'My Bookings Tab' },
+  { value: 'requests', label: 'Site Visits / Requests Tab' },
   { value: 'quotations', label: 'Quotations Tab' },
+  { value: 'offers', label: 'Offers & Coupons Screen' },
+  { value: 'freshinbasket', label: 'FreshInBasket Grocery Store' },
+  { value: 'adventure', label: 'Adventure Club Tab' },
   { value: 'profile', label: 'User Profile Tab' },
 ];
 const DEF_SVC_IMG = 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80';
@@ -115,12 +119,31 @@ function RouteField({ value, onChange, services }) {
   return (
     <div className="space-y-1.5">
       <label className="block text-xs font-medium text-slate-600">Target Route *</label>
-      <select className={inCls} value={selectVal} onChange={(e) => e.target.value !== 'custom' && onChange(e.target.value)}>
+      <select
+        className={inCls}
+        value={selectVal}
+        onChange={(e) => {
+          const next = e.target.value;
+          if (next === 'custom') {
+            if (selectVal !== 'custom') onChange('');
+          } else {
+            onChange(next);
+          }
+        }}
+      >
         {APP_ROUTES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
         {services.map((s) => <option key={s.id} value={`service:${s.name}`}>Service: {s.name}</option>)}
-        <option value="custom">Custom Route</option>
+        <option value="custom">Custom Route / URL</option>
       </select>
-      <input className={inCls} value={value} onChange={(e) => onChange(e.target.value)} />
+      <input
+        className={inCls}
+        value={value}
+        placeholder="e.g. bookings, offers, service:Waterproofing, or https://..."
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <p className="text-[11px] text-slate-500">
+        Supports app tabs (<code className="font-mono">services</code>, <code className="font-mono">bookings</code>, <code className="font-mono">requests</code>, <code className="font-mono">quotations</code>, <code className="font-mono">offers</code>, <code className="font-mono">freshinbasket</code>, <code className="font-mono">adventure</code>), <code className="font-mono">service:&lt;Name&gt;</code>, <code className="font-mono">inspection:&lt;Name&gt;</code>, or external <code className="font-mono">https://</code> links.
+      </p>
     </div>
   );
 }
