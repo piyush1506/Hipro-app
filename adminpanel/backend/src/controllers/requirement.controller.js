@@ -318,8 +318,9 @@ async function getRequirementsByLead(req, res) {
     }
 
     if (!analysis) {
-      return res.status(404).json({
-        success: false,
+      return res.status(200).json({
+        success: true,
+        analysis: null,
         message: 'No requirement analysis found for this lead'
       });
     }
