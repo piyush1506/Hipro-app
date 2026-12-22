@@ -7,28 +7,39 @@ const multer = require('multer');
 const { uploadToImageKit, GetAuthenticationParameters } = require('../services/imagekit');
 const { authenticate } = require('../middleware/auth');
 
-const ALLOWED_EXTENSIONS = /\.(jpg|jpeg|png|gif|webp|mp4|mov|mpeg|mp3|wav|m4a|aac|pdf)$/i;
+const ALLOWED_EXTENSIONS = /\.(jpg|jpeg|png|gif|webp|heic|heif|mp4|mov|mpeg|mp3|wav|m4a|aac|pdf)$/i;
 const ALLOWED_MIME_PREFIXES = ['image/', 'video/', 'audio/', 'application/pdf'];
 
 const storage = multer.memoryStorage();
 const upload = multer({
     storage,
-    limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB max (was 60 MB)
+    limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB max
     fileFilter: (req, file, cb) => {
-        const mime = file.mimetype || '';
-        const extMatch = file.originalname.match(ALLOWED_EXTENSIONS);
+        const mime = (file.mimetype || '').toLowerCase();
+        const extMatch = Boolean((file.originalname || '').match(ALLOWED_EXTENSIONS));
         const mimeMatch = ALLOWED_MIME_PREFIXES.some(prefix => mime.startsWith(prefix));
+        const isGenericOctet = !mime || mime === 'application/octet-stream';
 
-        if (mimeMatch && extMatch) {
+        if (mimeMatch || (isGenericOctet && extMatch)) {
             cb(null, true);
         } else {
-            cb(new Error('Unsupported file type. Allowed: jpg, jpeg, png, gif, webp, mp4, mov, mp3, wav, m4a, aac, pdf.'), false);
+            cb(new Error('Unsupported file type. Allowed: jpg, jpeg, png, gif, webp, heic, mp4, mov, mp3, wav, m4a, aac, pdf.'), false);
         }
     }
 });
 
 // File upload — requires authentication
-router.post('/', authenticate, upload.single('file'), async (req, res) => {
+router.post('/', authenticate, (req, res, next) => {
+    upload.single('file')(req, res, (err) => {
+        if (err) {
+            return res.status(400).json({
+                success: false,
+                message: err.message || 'Invalid file upload'
+            });
+        }
+        next();
+    });
+}, async (req, res) => {
     try {
         if (!req.file) {
             return res.status(400).json({
@@ -73,7 +84,8 @@ router.post('/', authenticate, upload.single('file'), async (req, res) => {
 
             const host = req.get('host');
             const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
-            const baseURL = process.env.BASE_URL || `${protocol}://${host}`;
+            const rawBase = process.env.BASE_URL || `${protocol}://${host}`;
+            const baseURL = rawBase.replace(/\/+$/, '');
             const fileUrl = `${baseURL}/uploads/${fileName}`;
 
             result = {
