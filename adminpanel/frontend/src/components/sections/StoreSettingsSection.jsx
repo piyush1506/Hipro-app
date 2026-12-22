@@ -38,7 +38,7 @@ const DEF_SVC_IMG = 'https://images.unsplash.com/photo-1581092160607-ee22621dd75
 const DEF_SVC = { code: '', name: '', description: '', imageUrl: '', rating: 4.8 };
 const DEF_SUB = { titleEn: '', titleHi: '', desc: '', image: '', visitingCharge: 199, bookNowEnabled: true, getQuoteEnabled: true, checklist: '', requiredFields: [] };
 const DEF_FIELD = { label: '', fieldType: 'text', options: '', required: false };
-const DEF_SLIDE = { title: '', subtitle: '', imageUrl: '', targetRoute: 'create_inspection', badgeText: 'LIMITED OFFER', order: 1, isActive: true };
+const DEF_SLIDE = { title: '', subtitle: '', imageUrl: '', targetRoute: 'create_inspection', section: 'services', badgeText: 'LIMITED OFFER', order: 1, isActive: true };
 const DEF_OFFER = { title: '', subtitle: '', category: 'Trending', discount: '20% OFF', code: '', badge: 'LIMITED TIME', imageUrl: '', minAmount: 1500, validTill: '31 Dec 2026', targetRoute: 'create_inspection', terms: '', order: 1, isActive: true };
 const DEF_CAT = { name: '', tagline: '', icon: 'paragliding', color: '#E11D48', imageUrl: '' };
 const DEF_EXP = { title: '', tagline: '', city: 'Dehradun', locationDetails: '', categoryId: 'cat_air_sports', startingPrice: '', originalPrice: '', duration: '', imageUrl: '', gallery: [], newGalleryUrl: '', discountBadge: '', isFeatured: false, vendorId: 'v_adv_01', vendorName: 'Captain Arvind Negi', vendorBusiness: 'Himalayan Sky Gliders & Air Safari', vendorPhone: '+91 98290 88801' };
@@ -114,8 +114,57 @@ function ImageField({ label, value, onChange, onUpload, uploading, required = fa
   );
 }
 
-function RouteField({ value, onChange, services }) {
-  const selectVal = APP_ROUTES.some((r) => r.value === value) || String(value || '').startsWith('service:') ? value : 'custom';
+function RouteField({ value, onChange, services = [], entCategories = [], entExperiences = [], slides = [], offers = [], routeCatalog = [] }) {
+  const knownValues = new Set(APP_ROUTES.map((r) => r.value));
+  const serviceOptions = [];
+  const subServiceOptions = [];
+  const inspectionOptions = [];
+  services.forEach((s) => {
+    if (!s?.name) return;
+    serviceOptions.push({ value: `service:${s.name}`, label: `Service: ${s.name}` });
+    inspectionOptions.push({ value: `inspection:${s.name}`, label: `Inspection: ${s.name}` });
+    knownValues.add(`service:${s.name}`);
+    knownValues.add(`inspection:${s.name}`);
+    (s.subServices || []).forEach((sub) => {
+      const subName = sub?.titleEn || sub?.name;
+      if (!subName) return;
+      const val = `subservice:${s.name}::${subName}`;
+      subServiceOptions.push({ value: val, label: `${s.name} → ${subName}` });
+      knownValues.add(val);
+    });
+  });
+
+  const adventureOptions = [];
+  entCategories.forEach((c) => {
+    if (!c?.id && !c?.name) return;
+    const val = `adventure:cat:${c.id || c.name}`;
+    adventureOptions.push({ value: val, label: `Adventure Category: ${c.name}` });
+    knownValues.add(val);
+  });
+  entExperiences.forEach((e) => {
+    if (!e?.id && !e?.title) return;
+    const val = `adventure:exp:${e.id || e.title}`;
+    adventureOptions.push({ value: val, label: `Activity: ${e.title}` });
+    knownValues.add(val);
+  });
+
+  const backendExtras = (Array.isArray(routeCatalog) ? routeCatalog : []).filter(
+    (r) => r?.value && !knownValues.has(r.value)
+  );
+  backendExtras.forEach((r) => knownValues.add(r.value));
+
+  const savedCustomOptions = [];
+  [...slides, ...offers].forEach((item) => {
+    const r = String(item?.targetRoute || '').trim();
+    if (r && !knownValues.has(r)) {
+      knownValues.add(r);
+      savedCustomOptions.push({ value: r, label: r });
+    }
+  });
+
+  const trimmed = String(value || '').trim();
+  const selectVal = knownValues.has(trimmed) ? trimmed : 'custom';
+
   return (
     <div className="space-y-1.5">
       <label className="block text-xs font-medium text-slate-600">Target Route *</label>
@@ -131,18 +180,49 @@ function RouteField({ value, onChange, services }) {
           }
         }}
       >
-        {APP_ROUTES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-        {services.map((s) => <option key={s.id} value={`service:${s.name}`}>Service: {s.name}</option>)}
-        <option value="custom">Custom Route / URL</option>
+        <optgroup label="App Screens &amp; Tabs">
+          {APP_ROUTES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+        </optgroup>
+        {serviceOptions.length > 0 && (
+          <optgroup label="Services (Book / Sub-Services Sheet)">
+            {serviceOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </optgroup>
+        )}
+        {subServiceOptions.length > 0 && (
+          <optgroup label="Sub-Services (Direct Detail)">
+            {subServiceOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </optgroup>
+        )}
+        {inspectionOptions.length > 0 && (
+          <optgroup label="Service Inspections (Quote Flow)">
+            {inspectionOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </optgroup>
+        )}
+        {adventureOptions.length > 0 && (
+          <optgroup label="Adventure Categories &amp; Activities">
+            {adventureOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </optgroup>
+        )}
+        {backendExtras.length > 0 && (
+          <optgroup label="Dynamic Routes">
+            {backendExtras.map((o) => <option key={o.value} value={o.value}>{o.label || o.value}</option>)}
+          </optgroup>
+        )}
+        {savedCustomOptions.length > 0 && (
+          <optgroup label="Saved Custom Routes">
+            {savedCustomOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </optgroup>
+        )}
+        <option value="custom">Custom Route / External URL...</option>
       </select>
       <input
         className={inCls}
         value={value}
-        placeholder="e.g. bookings, offers, service:Waterproofing, or https://..."
+        placeholder="e.g. bookings, service:Waterproofing, subservice:Civil::..., or https://..."
         onChange={(e) => onChange(e.target.value)}
       />
       <p className="text-[11px] text-slate-500">
-        Supports app tabs (<code className="font-mono">services</code>, <code className="font-mono">bookings</code>, <code className="font-mono">requests</code>, <code className="font-mono">quotations</code>, <code className="font-mono">offers</code>, <code className="font-mono">freshinbasket</code>, <code className="font-mono">adventure</code>), <code className="font-mono">service:&lt;Name&gt;</code>, <code className="font-mono">inspection:&lt;Name&gt;</code>, or external <code className="font-mono">https://</code> links.
+        Dynamic presets pull live from Services, Sub-Services &amp; Adventures, or enter any custom route (<code className="font-mono">service:&lt;Name&gt;</code>, <code className="font-mono">subservice:&lt;Service&gt;::&lt;Sub&gt;</code>, <code className="font-mono">inspection:&lt;Name&gt;</code>, <code className="font-mono">adventure:exp:&lt;Id&gt;</code>, or <code className="font-mono">https://</code>).
       </p>
     </div>
   );
@@ -178,6 +258,7 @@ export default function StoreSettingsSection(props) {
 
   const [services, setServices] = useState(props.services || []);
   const [slides, setSlides] = useState(props.slides || []);
+  const [routeCatalog, setRouteCatalog] = useState([]);
   const [offers, setOffers] = useState(props.offers || []);
   const [entCategories, setEntCategories] = useState(props.entCategories || []);
   const [entExperiences, setEntExperiences] = useState(props.entExperiences || []);
@@ -254,6 +335,7 @@ export default function StoreSettingsSection(props) {
 
   const fetchServices = async () => { try { const d = await apiReq('/api/v1/services'); if (d.success) setServices(d.services || []); } catch {} };
   const fetchSlides = async () => { try { const d = await apiReq('/api/v1/slides/admin'); if (d.success) setSlides(d.data || []); } catch {} };
+  const fetchRouteCatalog = async () => { try { const d = await apiReq('/api/v1/slides/routes'); if (d.success && Array.isArray(d.routes)) setRouteCatalog(d.routes); } catch {} };
   const fetchOffers = async () => { try { const d = await apiReq('/api/v1/offers/admin'); if (d.success) setOffers(d.offers || []); } catch {} };
   const fetchUsers = async () => { try { const d = await apiReq('/api/v1/admin/users'); if (d.success) setUsers(d.data || []); } catch {} };
   const fetchEntAll = async () => {
@@ -298,6 +380,7 @@ export default function StoreSettingsSection(props) {
     fetchDirectAll();
     if (!props.services?.length) fetchServices();
     if (!props.slides?.length) fetchSlides();
+    fetchRouteCatalog();
     if (!props.offers?.length) fetchOffers();
     if (!props.entCategories?.length) fetchEntAll();
     if (!props.users?.length) fetchUsers();
@@ -529,11 +612,11 @@ export default function StoreSettingsSection(props) {
                 <tr key={s.id} className="hover:bg-slate-50">
                   <td className="py-2.5 px-3"><img src={s.imageUrl} alt={s.title} className="w-20 h-11 rounded object-cover border border-slate-200" /></td>
                   <td className="py-2.5 px-3"><div className="font-semibold text-slate-900">{s.title} {s.badgeText && <span className="ml-1 px-1.5 py-0.5 bg-amber-50 text-amber-700 rounded border border-amber-200">{s.badgeText}</span>}</div><div className="text-slate-500">{s.subtitle || '—'}</div></td>
-                  <td className="py-2.5 px-3 font-mono text-blue-700">{s.targetRoute}</td>
+                  <td className="py-2.5 px-3"><div className="font-mono text-blue-700">{s.targetRoute}</div><div className="text-[11px] text-slate-400 capitalize">{s.section || 'services'}</div></td>
                   <td className="py-2.5 px-3 font-mono">{s.order || 1}</td>
                   <td className="py-2.5 px-3"><button onClick={() => mutate(`/api/v1/slides/admin/${s.id}`, 'PUT', { isActive: !s.isActive }, `Slide ${!s.isActive ? 'Active' : 'Inactive'}`, fetchSlides)} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-medium ${tone(s.isActive ? 'ACTIVE' : 'INACTIVE')}`}>{s.isActive ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}<span>{s.isActive ? 'Active' : 'Paused'}</span></button></td>
                   <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                    <button onClick={() => { setSlideForm({ title: s.title || '', subtitle: s.subtitle || '', imageUrl: s.imageUrl || '', targetRoute: s.targetRoute || 'create_inspection', badgeText: s.badgeText || '', order: s.order || 1, isActive: s.isActive !== false }); setSlideModal({ open: true, editing: s }); }} className="p-1.5 text-slate-500 hover:text-blue-600"><Edit3 className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => { setSlideForm({ title: s.title || '', subtitle: s.subtitle || '', imageUrl: s.imageUrl || '', targetRoute: s.targetRoute || 'create_inspection', section: s.section || 'services', badgeText: s.badgeText || '', order: s.order || 1, isActive: s.isActive !== false }); setSlideModal({ open: true, editing: s }); }} className="p-1.5 text-slate-500 hover:text-blue-600"><Edit3 className="w-3.5 h-3.5" /></button>
                     <button onClick={() => window.confirm('Delete this slide?') && mutate(`/api/v1/slides/admin/${s.id}`, 'DELETE', undefined, 'Slide deleted', fetchSlides, fetchAllData)} className="p-1.5 text-red-500 hover:text-red-700"><Trash2 className="w-3.5 h-3.5" /></button>
                   </td>
                 </tr>
@@ -818,12 +901,19 @@ export default function StoreSettingsSection(props) {
       <Modal open={slideModal.open} onClose={() => setSlideModal({ open: false, editing: null })} title={slideModal.editing ? 'Edit Slide' : 'Add Slide'} onSubmit={saveSlide} submitLabel="Save Slide">
         <Field label="Title *"><input required className={inCls} value={slideForm.title} onChange={(e) => setSlideForm({ ...slideForm, title: e.target.value })} /></Field>
         <Field label="Subtitle"><input className={inCls} value={slideForm.subtitle} onChange={(e) => setSlideForm({ ...slideForm, subtitle: e.target.value })} /></Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Section">
+            <select className={inCls} value={slideForm.section || 'services'} onChange={(e) => setSlideForm({ ...slideForm, section: e.target.value })}>
+              <option value="services">Hipro Services</option>
+              <option value="freshinbasket">FreshInBasket</option>
+              <option value="adventure">Adventure Club</option>
+            </select>
+          </Field>
           <Field label="Badge Text"><input className={inCls} value={slideForm.badgeText} onChange={(e) => setSlideForm({ ...slideForm, badgeText: e.target.value })} /></Field>
           <Field label="Display Order"><input type="number" min="1" className={inCls} value={slideForm.order} onChange={(e) => setSlideForm({ ...slideForm, order: parseInt(e.target.value, 10) || 1 })} /></Field>
         </div>
         <ImageField label="Banner Image *" required value={slideForm.imageUrl} uploading={uploading} onChange={(v) => setSlideForm({ ...slideForm, imageUrl: v })} onUpload={(e) => uploadMedia(e.target.files?.[0], '/slides', (u) => setSlideForm((p) => ({ ...p, imageUrl: u })))} />
-        <RouteField value={slideForm.targetRoute} onChange={(v) => setSlideForm({ ...slideForm, targetRoute: v })} services={services} />
+        <RouteField value={slideForm.targetRoute} onChange={(v) => setSlideForm({ ...slideForm, targetRoute: v })} services={services} entCategories={entCategories} entExperiences={entExperiences} slides={slides} offers={offers} routeCatalog={routeCatalog} />
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={slideForm.isActive} onChange={(e) => setSlideForm({ ...slideForm, isActive: e.target.checked })} /> Active in App</label>
       </Modal>
 
@@ -839,7 +929,7 @@ export default function StoreSettingsSection(props) {
           <Field label="Valid Till"><input className={inCls} value={offerForm.validTill} onChange={(e) => setOfferForm({ ...offerForm, validTill: e.target.value })} /></Field>
         </div>
         <ImageField label="Offer Image" value={offerForm.imageUrl} uploading={uploading} onChange={(v) => setOfferForm({ ...offerForm, imageUrl: v })} onUpload={(e) => uploadMedia(e.target.files?.[0], '/offers', (u) => setOfferForm((p) => ({ ...p, imageUrl: u })))} />
-        <RouteField value={offerForm.targetRoute} onChange={(v) => setOfferForm({ ...offerForm, targetRoute: v })} services={services} />
+        <RouteField value={offerForm.targetRoute} onChange={(v) => setOfferForm({ ...offerForm, targetRoute: v })} services={services} entCategories={entCategories} entExperiences={entExperiences} slides={slides} offers={offers} routeCatalog={routeCatalog} />
         <Field label="Terms"><textarea rows={2} className={inCls} value={offerForm.terms} onChange={(e) => setOfferForm({ ...offerForm, terms: e.target.value })} /></Field>
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={offerForm.isActive} onChange={(e) => setOfferForm({ ...offerForm, isActive: e.target.checked })} /> Active in Mobile App</label>
       </Modal>

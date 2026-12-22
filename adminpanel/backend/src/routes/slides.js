@@ -3,6 +3,20 @@ const router = express.Router();
 const prisma = require('../prisma');
 const { authenticate, requireAdmin } = require('../middleware/auth');
 const { resolveCity, resolveCityListDetailed, cityMatches } = require('../utils/city');
+const { loadCategories, loadEntItems } = require('../services/entDb');
+
+const CORE_APP_ROUTES = [
+  { value: 'create_inspection', label: 'Book Inspection Screen', group: 'App Screens' },
+  { value: 'home', label: 'Home Screen', group: 'App Screens' },
+  { value: 'services', label: 'Services Catalog Tab', group: 'App Screens' },
+  { value: 'bookings', label: 'My Bookings Tab', group: 'App Screens' },
+  { value: 'requests', label: 'Site Visits / Requests Tab', group: 'App Screens' },
+  { value: 'quotations', label: 'Quotations Tab', group: 'App Screens' },
+  { value: 'offers', label: 'Offers & Coupons Screen', group: 'App Screens' },
+  { value: 'freshinbasket', label: 'FreshInBasket Grocery Store', group: 'App Screens' },
+  { value: 'adventure', label: 'Adventure Club Tab', group: 'App Screens' },
+  { value: 'profile', label: 'User Profile Tab', group: 'App Screens' },
+];
 
 function normalizeSection(raw) {
   const sec = String(raw || '').toLowerCase().trim();
@@ -46,6 +60,81 @@ router.get('/', async (req, res) => {
       success: false,
       message: 'Failed to fetch slides',
     });
+  }
+});
+
+// GET /api/v1/slides/routes - Dynamic slide/offer target route catalog from DB
+router.get('/routes', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const [services, offers, slides, categories, experiences] = await Promise.all([
+      prisma.service.findMany({
+        where: { isActive: true },
+        include: {
+          subServices: {
+            where: { isActive: true },
+            orderBy: { created_at: 'asc' },
+          },
+        },
+        orderBy: { created_at: 'asc' },
+      }),
+      prisma.offer.findMany({ where: { isActive: true }, orderBy: { order: 'asc' } }),
+      prisma.slide.findMany({ select: { targetRoute: true } }),
+      loadCategories().catch(() => []),
+      loadEntItems().catch(() => []),
+    ]);
+
+    const routes = [...CORE_APP_ROUTES];
+    const seen = new Set(routes.map((r) => r.value));
+    const pushRoute = (value, label, group) => {
+      const clean = String(value || '').trim();
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      routes.push({ value: clean, label: label || clean, group });
+    };
+
+    for (const s of services) {
+      pushRoute(`service:${s.name}`, `Service: ${s.name}`, 'Services');
+      pushRoute(`inspection:${s.name}`, `Inspection: ${s.name}`, 'Service Inspections');
+      for (const sub of s.subServices || []) {
+        const subTitle = sub.titleEn || sub.name;
+        if (subTitle) {
+          pushRoute(`subservice:${s.name}::${subTitle}`, `${s.name} → ${subTitle}`, 'Sub-Services');
+        }
+      }
+    }
+
+    for (const c of categories || []) {
+      if (c?.id || c?.name) {
+        pushRoute(`adventure:cat:${c.id || c.name}`, `Adventure Category: ${c.name || c.id}`, 'Adventure');
+      }
+    }
+
+    for (const exp of experiences || []) {
+      if (exp?.id || exp?.title) {
+        pushRoute(`adventure:exp:${exp.id || exp.title}`, `Activity: ${exp.title || exp.id}`, 'Adventure');
+      }
+    }
+
+    for (const off of offers || []) {
+      if (off?.code) {
+        pushRoute(`offer:${off.code}`, `Offer: ${off.code} (${off.discount || off.title})`, 'Offers');
+      }
+      if (off?.targetRoute) {
+        pushRoute(off.targetRoute, `Custom: ${off.targetRoute}`, 'Custom Routes');
+      }
+    }
+
+    for (const sl of slides || []) {
+      if (sl?.targetRoute) {
+        pushRoute(sl.targetRoute, `Custom: ${sl.targetRoute}`, 'Custom Routes');
+      }
+    }
+
+    res.json({ success: true, routes });
+  } catch (error) {
+    console.error('Error building dynamic slide routes:', error);
+    res.status(500).json({ success: false, message: 'Failed to load dynamic slide routes' });
   }
 });
 
