@@ -160,29 +160,80 @@ function CustomerLeadsPanel({ leads, cityFilter, activeCartCount, totalCartValue
   );
 }
 
+const getInspectionPipeline = (req) => {
+  const lead = req?.linkedLead || null;
+  const analysis = lead?.requirementAnalysis || null;
+  const mats = analysis?.materialRequirements || [];
+  const labs = analysis?.laborRequirements || [];
+  const allReqs = [...mats, ...labs];
+  const rfqCount = allReqs.reduce((s, item) => s + (item.rfqs?.length || 0), 0);
+  const quotedCount = allReqs.reduce(
+    (s, item) => s + (item.rfqs || []).filter((q) => ['QUOTED', 'ACCEPTED'].includes((q.status || '').toUpperCase())).length,
+    0
+  );
+  const assignedReqCount = allReqs.filter((item) => item.status === 'VENDOR_ASSIGNED' || item.assignedVendorId).length;
+  const engineerName = req?.technicianName || lead?.assignedTo?.name || analysis?.engineer?.name || '';
+  const hasRequirement = Boolean(analysis && (allReqs.length > 0 || lead?.status === 'REQUIREMENTS_CREATED'));
+  const vendorName = req?.assignedVendorName || allReqs.find((x) => x.assignedVendor)?.assignedVendor?.businessName || allReqs.find((x) => x.assignedVendor)?.assignedVendor?.name || '';
+
+  let stageLabel = '1. Assign Site Engineer';
+  let stageCls = 'bg-amber-50 text-amber-800 border-amber-200';
+  if (vendorName || lead?.status === 'VENDORS_ASSIGNED' || req?.status === 'ASSIGNED') {
+    stageLabel = `4. Vendor Assigned${vendorName ? `: ${vendorName}` : ''}`;
+    stageCls = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+  } else if (rfqCount > 0 || ['PROCUREMENT_IN_PROGRESS', 'QUOTATIONS_RECEIVED'].includes((lead?.status || '').toUpperCase())) {
+    stageLabel = quotedCount > 0 ? `3. Purchaser (${quotedCount} Vendor Quotes)` : `3. Purchaser Sent ${rfqCount} RFQ(s)`;
+    stageCls = 'bg-cyan-50 text-cyan-800 border-cyan-200';
+  } else if (hasRequirement) {
+    stageLabel = `2. Requirement at Purchaser (${mats.length}M / ${labs.length}L)`;
+    stageCls = 'bg-indigo-50 text-indigo-800 border-indigo-200';
+  } else if (engineerName) {
+    stageLabel = '1. Engineer Assigned (Visit / Req Pending)';
+    stageCls = 'bg-blue-50 text-blue-800 border-blue-200';
+  }
+
+  return {
+    lead,
+    engineerName,
+    hasRequirement,
+    matCount: mats.length,
+    labCount: labs.length,
+    rfqCount,
+    quotedCount,
+    assignedReqCount,
+    vendorName,
+    stageLabel,
+    stageCls,
+  };
+};
+
 function RequestsTable({
-  requests, quotations, vendors, activeVendors, assigningReqId, setAssigningReqId,
-  onOpenRequestDetail, onOpenPhotoModal, onAssignVendorDirect, onCreateQuote, onOpenQuoteModal, onOpenChat, onCall
+  requests, quotations, engineers = [],
+  onOpenRequestDetail, onOpenPhotoModal, onAssignEngineer, onCreateQuote, onOpenPurchaser, onOpenQuoteModal, onOpenChat, onCall
 }) {
   return (
     <SimpleTable
-      columns={[{ label: 'Customer & Req #' }, { label: 'Location' }, { label: 'Service Scope' }, { label: 'Status & Quote' }, { label: 'Assigned Vendor' }, { label: 'Actions', right: true }]}
+      columns={[
+        { label: 'Customer & Req #' },
+        { label: 'Location' },
+        { label: 'Service Scope' },
+        { label: '1. Assigned Site Engineer' },
+        { label: '2–4. Inspection → Purchaser → Vendor' },
+        { label: 'Actions', right: true }
+      ]}
       isEmpty={requests.length === 0}
       emptyText="No matching inspection requests. Adjust your city filter or search query."
     >
       {requests.map((req) => {
         const media = Array.isArray(req.mediaUrl) ? req.mediaUrl : (req.mediaUrl ? [req.mediaUrl] : []);
         const q = findLinkedQuote(req, quotations);
-        const accepted = isReqReady(req, q);
-        const needsQuote = ['SUBMITTED', 'ESTIMATING'].includes((req.status || '').toUpperCase()) && !q;
-        const assignedName = req.assignedVendorName || (req.vendorId && vendors.find((v) => v.id === req.vendorId)?.name) || req.technicianName || null;
-        const isAssigning = assigningReqId === req.id;
+        const pipe = getInspectionPipeline(req);
 
         return (
           <tr
             key={req.id}
             onClick={() => onOpenRequestDetail && onOpenRequestDetail(req)}
-            className={`${accepted ? 'bg-emerald-50/40 hover:bg-emerald-50' : 'hover:bg-slate-50'} cursor-pointer transition-colors`}
+            className="hover:bg-slate-50 cursor-pointer transition-colors"
           >
             <td className="py-3 px-3 align-top">
               <div className="flex items-center gap-1.5">
@@ -207,42 +258,59 @@ function RequestsTable({
                 </button>
               )}
             </td>
-            <td className="py-3 px-3 align-top">
-              <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(accepted ? 'ACCEPTED' : req.status)}`}>{accepted ? 'READY' : req.status}</span>
-              {q && <div className="mt-1 font-mono font-bold text-slate-800">{q.quoteNumber ? `${q.quoteNumber} • ` : ''}{formatInr(q.grandtotal || q.amount)}</div>}
-            </td>
-            <td className="py-3 px-3 align-top relative" onClick={(e) => e.stopPropagation()}>
-              {assignedName ? (
+            <td className="py-3 px-3 align-top" onClick={(e) => e.stopPropagation()}>
+              {pipe.engineerName ? (
                 <div className="space-y-1">
-                  <div className="font-semibold text-emerald-800 flex items-center gap-1"><HardHat className="w-3.5 h-3.5 text-emerald-600" /> {assignedName}</div>
-                  <button type="button" onClick={() => setAssigningReqId(isAssigning ? null : req.id)} className="text-blue-600 hover:underline font-semibold">Change</button>
+                  <div className="font-semibold text-blue-800 flex items-center gap-1"><HardHat className="w-3.5 h-3.5 text-blue-600 shrink-0" /> {pipe.engineerName}</div>
+                  <select
+                    value=""
+                    onChange={(e) => e.target.value && onAssignEngineer(req.id, e.target.value)}
+                    className="text-[11px] px-2 py-1 bg-white border border-slate-200 rounded text-slate-600"
+                  >
+                    <option value="">Reassign Engineer...</option>
+                    {engineers.map((eng) => <option key={eng.id} value={eng.id}>{eng.name} ({eng.role || 'Site Engineer'})</option>)}
+                  </select>
                 </div>
               ) : (
-                <button type="button" onClick={() => setAssigningReqId(isAssigning ? null : req.id)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold">
-                  <UserPlus className="w-3.5 h-3.5" /> Assign Vendor
-                </button>
-              )}
-              {isAssigning && (
-                <div className="mt-1 p-2 rounded-lg bg-white border border-slate-300 shadow-lg z-20 absolute left-3 min-w-52">
-                  <div className="flex items-center justify-between pb-1 mb-1 border-b border-slate-100 font-semibold text-slate-700">
-                    <span>Select Vendor</span>
-                    <button type="button" onClick={() => setAssigningReqId(null)} className="text-slate-400 hover:text-slate-700"><X className="w-3.5 h-3.5" /></button>
-                  </div>
-                  <div className="max-h-44 overflow-y-auto space-y-1">
-                    {activeVendors.map((v) => (
-                      <button key={v.id} type="button" onClick={() => { setAssigningReqId(null); onAssignVendorDirect(req.id, v.id); }} className="w-full text-left p-1.5 rounded hover:bg-blue-50 text-slate-800">
-                        <div className="font-semibold">{v.name} (★ {v.rating || 4.9})</div>
-                        <div className="text-slate-500">{v.businessName || v.specialization} • {v.city}</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <select
+                  value=""
+                  onChange={(e) => e.target.value && onAssignEngineer(req.id, e.target.value)}
+                  className="w-full text-xs px-2.5 py-1.5 bg-amber-50 border border-amber-300 rounded-lg text-amber-900 font-semibold"
+                >
+                  <option value="">-- Assign Site Engineer --</option>
+                  {engineers.map((eng) => <option key={eng.id} value={eng.id}>{eng.name} ({eng.role || 'Site Engineer'})</option>)}
+                </select>
               )}
             </td>
+            <td className="py-3 px-3 align-top space-y-1.5" onClick={(e) => e.stopPropagation()}>
+              <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold border ${pipe.stageCls}`}>
+                {pipe.stageLabel}
+              </span>
+              {pipe.hasRequirement ? (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenPurchaser(pipe.lead, req)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-700 hover:underline"
+                  >
+                    Open in Purchaser Desk ({pipe.matCount}M / {pipe.labCount}L) →
+                  </button>
+                </div>
+              ) : (
+                <div className="text-[11px] text-slate-500">
+                  {pipe.engineerName ? 'Awaiting Site Engineer Requirement' : 'Assign Site Engineer first'}
+                </div>
+              )}
+              {q && <div className="font-mono font-bold text-slate-800">{q.quoteNumber ? `${q.quoteNumber} • ` : ''}{formatInr(q.grandtotal || q.amount)}</div>}
+            </td>
             <td className="py-3 px-3 align-top text-right space-y-1.5" onClick={(e) => e.stopPropagation()}>
-              {!q || needsQuote
-                ? <button type="button" onClick={() => onCreateQuote(req)} className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold whitespace-nowrap">Create Quote</button>
-                : <button type="button" onClick={() => onOpenQuoteModal(q)} className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold whitespace-nowrap">View Quote</button>}
+              {pipe.hasRequirement ? (
+                <button type="button" onClick={() => onOpenPurchaser(pipe.lead, req)} className="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-semibold whitespace-nowrap">Purchaser RFQs</button>
+              ) : q ? (
+                <button type="button" onClick={() => onOpenQuoteModal(q)} className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold whitespace-nowrap">View Quote</button>
+              ) : (
+                <button type="button" onClick={() => onCreateQuote(req)} className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold whitespace-nowrap">Add Requirement</button>
+              )}
               <div className="flex justify-end gap-1">
                 <button type="button" onClick={() => onOpenRequestDetail && onOpenRequestDetail(req)} className="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700" title="View Details"><Eye className="w-3.5 h-3.5" /></button>
                 <button type="button" onClick={() => onOpenChat(req.user || { name: req.customerName }, req.user?.phoneNumber || req.customerPhone, req)} className="p-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700" title="Open Chat"><MessageCircle className="w-3.5 h-3.5" /></button>
@@ -372,10 +440,16 @@ export default function OverviewSection(props) {
   const API_BASE = props.API_BASE || '';
   const {
     requests = [], quotations = [], vendors = [], directBookings = [], customerLeads = [],
-    chatThreads = [], operationalCities = [], currentUserRole, currentUserStaff, activityMetrics = {},
+    chatThreads = [], operationalCities = [], partners = [], siteEngineers = [], currentUserRole, currentUserStaff, activityMetrics = {},
     onOpenRequestDetail, onOpenVendorDetail, onOpenChatWithCustomer, onNavigateTo, showToastMsg,
     onRefresh, fetchAllData, onStartQuote, onSetSelectedLeadForReq, onSetSelectedLeadForProc
   } = props;
+
+  const engineerOptions = siteEngineers.length > 0
+    ? siteEngineers
+    : partners.filter((p) => !String(p?.category || '').toLowerCase().includes('adventure')).map((p) => ({
+        id: p.id, name: p.name, phone: p.phone || '', role: p.badge || p.cityName || p.role || 'Site Engineer', source: 'partner'
+      }));
 
   const [data, setData] = useState({ requests, quotations, vendors, bookings: directBookings, leads: customerLeads, cities: operationalCities });
   useEffect(() => {
@@ -388,7 +462,6 @@ export default function OverviewSection(props) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSyncing, setIsSyncing] = useState(false);
 
-  const [assigningReqId, setAssigningReqId] = useState(null);
   const [cityModalOpen, setCityModalOpen] = useState(false);
   const [isSavingCity, setIsSavingCity] = useState(false);
   const [cityForm, setCityForm] = useState({ name: '', state: 'Rajasthan', tagline: '', badge: 'ACTIVE HUB' });
@@ -399,7 +472,7 @@ export default function OverviewSection(props) {
   const [techForm, setTechForm] = useState({ vendorId: '', name: '', phone: '', role: 'Authorized Service Provider', rating: 4.9 });
 
   const notify = (msg, type = 'info') => { if (showToastMsg) showToastMsg(msg, type); };
-  const navigate = (tabKey) => { if (onNavigateTo) onNavigateTo(tabKey); };
+  const navigate = (tabKey, context = {}) => { if (onNavigateTo) onNavigateTo(tabKey, context); };
 
   const handleRefreshData = async (showFeedback = true) => {
     const parentRefresh = onRefresh || fetchAllData;
@@ -486,25 +559,41 @@ export default function OverviewSection(props) {
     }
   };
 
-  const handleAssignVendorDirect = async (requestId, vendorId) => {
-    const vendor = data.vendors.find((v) => v.id === vendorId);
-    if (!requestId || !vendor || !window.confirm(`Directly award this project to "${vendor.businessName || vendor.name}"?`)) return;
+  const handleAssignSiteEngineer = async (requestId, engineerId) => {
+    const eng = engineerOptions.find((e) => e.id === engineerId);
+    if (!requestId || !eng) return;
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
       const headers = token ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } : { 'Content-Type': 'application/json' };
-      const res = await fetch(`${API_BASE}/api/v1/requests/${requestId}/assign-vendor`, {
-        method: 'PATCH', headers,
-        body: JSON.stringify({ vendorId, vendorName: vendor.name, quotePrice: 0, assignedVendorId: vendorId, assignedVendorName: vendor.name, assignedQuotePrice: 0, assignedBy: 'Super Admin' })
+      const res = await fetch(`${API_BASE}/api/v1/requests/${requestId}/assign`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({
+          engineerId: eng.source === 'staff' ? eng.id : undefined,
+          technicianName: eng.name,
+          technicianPhone: eng.phone || '',
+          technicianRole: eng.role || 'Site Engineer',
+        }),
       });
       const resJson = await res.json();
       if (resJson.success) {
-        notify(`Project awarded to ${vendor.name}`, 'success');
-        setData((prev) => ({ ...prev, requests: prev.requests.map((r) => r.id === requestId ? { ...r, vendorId, assignedVendorName: vendor.name, assignedQuotePrice: 0, status: 'ASSIGNED' } : r) }));
+        notify(`Site Engineer ${eng.name} assigned!`, 'success');
+        setData((prev) => ({
+          ...prev,
+          requests: prev.requests.map((r) => (r.id === requestId ? (resJson.data ? { ...r, ...resJson.data } : { ...r, technicianName: eng.name, status: r.status === 'SUBMITTED' ? 'AUDIT_SCHEDULED' : r.status }) : r))
+        }));
         if (onRefresh || fetchAllData) await (onRefresh || fetchAllData)(false);
-      } else notify(resJson.message || 'Failed to assign vendor', 'error');
+      } else {
+        notify(resJson.message || 'Failed to assign Site Engineer', 'error');
+      }
     } catch {
-      notify('Error assigning vendor', 'error');
+      notify('Error assigning Site Engineer', 'error');
     }
+  };
+
+  const handleOpenInPurchaser = (lead, req) => {
+    if (lead && onSetSelectedLeadForProc) onSetSelectedLeadForProc(lead);
+    navigate('procurement', { lead, request: req });
   };
 
   const assignBookingVendorRequest = async (bookingId, payload) => {
@@ -583,15 +672,15 @@ export default function OverviewSection(props) {
 
   const kpiCards = [
     { id: 'received', section: 'bookings', label: 'Payments', value: formatInr(metrics.totalReceivedPayment), sub: 'Total collected', icon: CreditCard, accent: 'text-emerald-700', ring: 'border-slate-200 hover:border-emerald-400' },
-    { id: 'requests', section: 'requests', resetReqFilter: true, label: 'Requests', value: cityRequests.length, sub: `${metrics.needsQuoteRequests.length} need quote`, icon: ClipboardList, accent: 'text-blue-600', ring: activeSection === 'requests' ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200 hover:border-slate-300' },
-    { id: 'bookings', section: 'bookings', label: 'Bookings', value: cityBookings.length, sub: `${metrics.confirmedBookings.length > 0 ? `${metrics.confirmedBookings.length} pending` : `${metrics.completedBookings.length} completed`}`, icon: Zap, accent: 'text-amber-700', ring: activeSection === 'bookings' ? 'border-amber-500 ring-1 ring-amber-500' : 'border-slate-200 hover:border-slate-300' },
+    { id: 'bookings', section: 'bookings', label: 'Quick / Instant Bookings', value: cityBookings.length, sub: `Fixed-price • Assign Vendor (${metrics.confirmedBookings.length} unassigned)`, icon: Zap, accent: 'text-sky-700', ring: activeSection === 'bookings' ? 'border-sky-500 ring-1 ring-sky-500' : 'border-slate-200 hover:border-slate-300' },
+    { id: 'requests', section: 'requests', resetReqFilter: true, label: 'Inspection Requests', value: cityRequests.length, sub: `Assign Site Engineer (${metrics.needsQuoteRequests.length} pending)`, icon: ClipboardList, accent: 'text-violet-700', ring: activeSection === 'requests' ? 'border-violet-500 ring-1 ring-violet-500' : 'border-slate-200 hover:border-slate-300' },
     { id: 'quotations', section: 'quotations', label: 'Quotations', value: cityQuotes.length, sub: `${metrics.acceptedQuotes.length} accepted`, icon: FileCheck2, accent: 'text-emerald-700', ring: activeSection === 'quotations' ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-slate-200 hover:border-slate-300' },
     { id: 'vendors', section: 'vendors', label: 'Vendors', value: cityVendors.length, sub: `${metrics.activeVendors.length} active`, icon: Users, accent: 'text-blue-600', ring: activeSection === 'vendors' ? 'border-blue-500 ring-1 ring-blue-500' : 'border-slate-200 hover:border-slate-300' }
   ];
 
   const workbenchTabs = [
-    { id: 'bookings', label: 'Bookings', count: displayBookings.length },
-    { id: 'requests', label: 'Requests', count: displayRequests.length },
+    { id: 'bookings', label: 'Quick / Instant Bookings', count: displayBookings.length },
+    { id: 'requests', label: 'Inspection Requests (Engineer → Purchaser → Vendor)', count: displayRequests.length },
     { id: 'quotations', label: 'Quotations', count: displayQuotes.length },
     { id: 'vendors', label: 'Vendors', count: displayVendors.length }
   ];
@@ -656,6 +745,40 @@ export default function OverviewSection(props) {
         </button>
       </div>
 
+      {/* Clear 2-Flow Selector: Instant Service Booking vs Inspection Request */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => setActiveSection('bookings')}
+          className={`text-left p-4 rounded-xl border transition-all flex items-start justify-between gap-3 ${activeSection === 'bookings' ? 'bg-sky-50 border-sky-400 ring-1 ring-sky-400' : 'bg-white border-slate-200 hover:border-sky-300'}`}
+        >
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800 uppercase tracking-wide">
+              <Zap className="w-4 h-4 text-sky-600" /> Quick / Instant Service Bookings ({cityBookings.length})
+            </div>
+            <p className="text-xs text-slate-600">
+              Customer paid fixed visit fee → <strong className="text-slate-900">Assign Vendor directly</strong> for work.
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-sky-700 border border-sky-200 shrink-0">Direct Vendor</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => { setActiveSection('requests'); setRequestFilter('ALL'); }}
+          className={`text-left p-4 rounded-xl border transition-all flex items-start justify-between gap-3 ${activeSection === 'requests' ? 'bg-violet-50 border-violet-400 ring-1 ring-violet-400' : 'bg-white border-slate-200 hover:border-violet-300'}`}
+        >
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-800 uppercase tracking-wide">
+              <ClipboardList className="w-4 h-4 text-violet-600" /> Inspection Requests ({cityRequests.length})
+            </div>
+            <p className="text-xs text-slate-600">
+              1. <strong className="text-slate-900">Assign Site Engineer</strong> → 2. <strong className="text-slate-900">Requirement</strong> → 3. <strong className="text-slate-900">Purchaser sends to Vendor</strong> → 4. Assigned.
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-violet-700 border border-violet-200 shrink-0">4-Step Pipeline</span>
+        </button>
+      </div>
+
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="p-4 border-b border-slate-200 bg-slate-50 space-y-3">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -691,13 +814,21 @@ export default function OverviewSection(props) {
 
         {activeSection === 'requests' && (
           <RequestsTable
-            requests={displayRequests} quotations={data.quotations} vendors={data.vendors} activeVendors={allActiveVendors}
-            assigningReqId={assigningReqId} setAssigningReqId={setAssigningReqId} onOpenRequestDetail={onOpenRequestDetail}
-            onOpenPhotoModal={setPhotoModal} onAssignVendorDirect={handleAssignVendorDirect} onCreateQuote={handleCreateQuote}
-            onOpenQuoteModal={setQuoteModal} onOpenChat={handleOpenChat} onCall={callCustomer}
+            requests={displayRequests} quotations={data.quotations} engineers={engineerOptions}
+            onOpenRequestDetail={onOpenRequestDetail} onOpenPhotoModal={setPhotoModal}
+            onAssignEngineer={handleAssignSiteEngineer} onCreateQuote={handleCreateQuote}
+            onOpenPurchaser={handleOpenInPurchaser} onOpenQuoteModal={setQuoteModal}
+            onOpenChat={handleOpenChat} onCall={callCustomer}
           />
         )}
-        {activeSection === 'bookings' && <BookingsTable bookings={displayBookings} activeVendors={allActiveVendors} onOpenAssignModal={openAssignTechModal} onQuickAssign={handleQuickAssignBookingVendor} onOpenChat={handleOpenChat} onOpenDrawer={setBookingDrawer} />}
+        {activeSection === 'bookings' && (
+          <div>
+            <div className="px-4 py-2.5 bg-sky-50/70 border-b border-sky-100 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-900">
+              <span><strong>Quick / Instant Bookings:</strong> Fixed-price visits booked directly — assign an authorized Vendor from the dropdown.</span>
+            </div>
+            <BookingsTable bookings={displayBookings} activeVendors={allActiveVendors} onOpenAssignModal={openAssignTechModal} onQuickAssign={handleQuickAssignBookingVendor} onOpenChat={handleOpenChat} onOpenDrawer={setBookingDrawer} />
+          </div>
+        )}
         {activeSection === 'quotations' && <QuotationsPanel quotes={displayQuotes} metrics={metrics} totalQuotesCount={cityQuotes.length} requestCount={cityRequests.length} onOpenQuote={setQuoteModal} />}
         {activeSection === 'vendors' && <VendorsTable vendors={displayVendors} cityFilter={cityFilter} onManageVendors={() => navigate('vendors')} onOpenVendorDetail={onOpenVendorDetail} />}
       </div>

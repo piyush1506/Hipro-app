@@ -22,9 +22,17 @@ import {
 } from 'lucide-react';
 import { API_BASE } from '../../utils/apiConfig.js';
 
+const getAuthHeaders = () => {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
+  return token
+    ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
+    : { 'Content-Type': 'application/json' };
+};
+
 export default function ProcurementRFQView({
   selectedLead,
   currentUserRole = 'PURCHASE_PERSON',
+  showToastMsg,
   onBack,
   onVendorsAssigned
 }) {
@@ -60,11 +68,11 @@ export default function ProcurementRFQView({
   const fetchProcurementLeads = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/leads`);
+      const res = await fetch(`${API_BASE}/api/v1/leads?limit=100`, { headers: getAuthHeaders() });
       const data = await res.json();
       if (data.success && Array.isArray(data.leads) && data.leads.length > 0) {
         setAvailableLeads(data.leads);
-        // Find lead with requirements or active procurement
+        // Prioritize leads where Site Engineer created a Requirement (ready for Purchaser)
         const target = data.leads.find(l => ['REQUIREMENTS_CREATED', 'PROCUREMENT_IN_PROGRESS', 'QUOTATIONS_RECEIVED'].includes(l.status)) || data.leads[0];
         setCurrentLead(target);
         if (target) {
@@ -89,7 +97,7 @@ export default function ProcurementRFQView({
     }
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/requirements/lead/${id}`);
+      const res = await fetch(`${API_BASE}/api/v1/requirements/lead/${id}`, { headers: getAuthHeaders() });
       const data = await res.json();
       if (data.success) {
         setRequirementsData(data.analysis);
@@ -112,18 +120,25 @@ export default function ProcurementRFQView({
     try {
       // Fetch vendors filtered by type and category
       const categoryParam = type === 'MATERIAL'
-        ? `vendorType=MATERIAL&materialCategory=${encodeURIComponent(reqItem.materialCategory)}`
-        : `vendorType=LABOR&laborCategory=${encodeURIComponent(reqItem.laborType || reqItem.laborCategory)}`;
+        ? `vendorType=MATERIAL&materialCategory=${encodeURIComponent(reqItem.materialCategory || '')}`
+        : `vendorType=LABOR&laborCategory=${encodeURIComponent(reqItem.laborType || reqItem.laborCategory || '')}`;
 
-      const res = await fetch(`${API_BASE}/api/v1/vendors?${categoryParam}&status=active`);
+      const res = await fetch(`${API_BASE}/api/v1/vendors?${categoryParam}&status=active`, { headers: getAuthHeaders() });
       const data = await res.json();
       if (data.success) {
         const isAdv = (v) => String(v?.category || '').trim().toLowerCase().includes('adventure');
         // If no vendors matched specific category, fetch all vendors of that type
-        if (data.vendors.length === 0) {
-          const fallbackRes = await fetch(`${API_BASE}/api/v1/vendors?vendorType=${type}&status=active`);
+        if (!data.vendors || data.vendors.length === 0) {
+          const fallbackRes = await fetch(`${API_BASE}/api/v1/vendors?vendorType=${type}&status=active`, { headers: getAuthHeaders() });
           const fallbackData = await fallbackRes.json();
-          setMatchingVendors((fallbackData.vendors || []).filter((v) => !isAdv(v)));
+          const list = (fallbackData.vendors || []).filter((v) => !isAdv(v));
+          if (list.length > 0) {
+            setMatchingVendors(list);
+          } else {
+            const allRes = await fetch(`${API_BASE}/api/v1/vendors?status=active`, { headers: getAuthHeaders() });
+            const allData = await allRes.json();
+            setMatchingVendors((allData.vendors || []).filter((v) => !isAdv(v)));
+          }
         } else {
           setMatchingVendors((data.vendors || []).filter((v) => !isAdv(v)));
         }
@@ -139,7 +154,7 @@ export default function ProcurementRFQView({
     try {
       const res = await fetch(`${API_BASE}/api/v1/rfq/send`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           type: selectedReq.type,
           requirementId: selectedReq.id,
@@ -149,12 +164,14 @@ export default function ProcurementRFQView({
       const data = await res.json();
       if (data.success) {
         setRfqSuccessMsg(`RFQ dispatched to ${selectedVendorIds.length} vendor(s)!`);
+        showToastMsg?.(`RFQ dispatched to ${selectedVendorIds.length} vendor(s)!`, 'success');
         setTimeout(() => {
           setSelectedReq(null);
           fetchRequirements();
         }, 1200);
       } else {
-        alert(data.message || 'Failed to send RFQ');
+        if (showToastMsg) showToastMsg(data.message || 'Failed to send RFQ', 'error');
+        else alert(data.message || 'Failed to send RFQ');
       }
     } catch (e) {
       console.error('Send RFQ error:', e);
@@ -167,7 +184,7 @@ export default function ProcurementRFQView({
     setComparingReq({ ...reqItem, type });
     setLoadingQuotes(true);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/rfq/compare/${reqItem.id}?type=${type}`);
+      const res = await fetch(`${API_BASE}/api/v1/rfq/compare/${reqItem.id}?type=${type}`, { headers: getAuthHeaders() });
       const data = await res.json();
       if (data.success) {
         setRfqQuotes(data.rfqs || []);
@@ -185,15 +202,17 @@ export default function ProcurementRFQView({
     try {
       const res = await fetch(`${API_BASE}/api/v1/rfq/${rfqId}/assign`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' }
+        headers: getAuthHeaders()
       });
       const data = await res.json();
       if (data.success) {
+        showToastMsg?.(data.message || 'Vendor assigned!', 'success');
         setComparingReq(null);
         fetchRequirements();
         if (onVendorsAssigned) onVendorsAssigned();
       } else {
-        alert(data.message || 'Assignment failed');
+        if (showToastMsg) showToastMsg(data.message || 'Assignment failed', 'error');
+        else alert(data.message || 'Assignment failed');
       }
     } catch (e) {
       console.error('Assign error:', e);

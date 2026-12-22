@@ -4,6 +4,7 @@ const {
   loginStaff,
   getStaffProfile,
   listStaff,
+  listEngineers,
   createStaff,
   updateStaff,
   deleteStaff
@@ -19,6 +20,9 @@ router.post('/login', loginStaff);
 
 // Authenticated route: Get current staff profile
 router.get('/me', authenticate, getStaffProfile);
+
+// Operational engineer picker for assigning Inspection Requests
+router.get('/engineers', authenticate, requirePermission('leads.assign', 'requests.view', 'rbac.manage'), listEngineers);
 
 // RBAC management routes: Super Admin or any role with rbac.manage can view.
 // Mutations remain Super Admin only to prevent privilege escalation through role assignment.

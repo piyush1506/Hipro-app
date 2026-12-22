@@ -518,10 +518,56 @@ async function deleteStaff(req, res) {
   }
 }
 
+/**
+ * List active Site / Civil Engineers for Inspection Request assignment
+ */
+async function listEngineers(req, res) {
+  try {
+    const staff = await prisma.staffMember.findMany({
+      where: { isActive: true },
+      include: {
+        role: {
+          select: { id: true, name: true, displayName: true }
+        }
+      },
+      omit: { password: true },
+      orderBy: { name: 'asc' }
+    });
+
+    const engineers = staff
+      .filter((s) => {
+        const rName = String(s.role?.name || '').toUpperCase();
+        return rName === 'CIVIL_ENGINEER' || rName.includes('ENGINEER');
+      })
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        phone: s.phone || '',
+        email: s.email || '',
+        role: s.role?.displayName || 'Site Engineer',
+        source: 'staff'
+      }));
+
+    return res.status(200).json({
+      success: true,
+      count: engineers.length,
+      engineers
+    });
+  } catch (error) {
+    console.error('List engineers error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to list site engineers',
+      error: error.message
+    });
+  }
+}
+
 module.exports = {
   loginStaff,
   getStaffProfile,
   listStaff,
+  listEngineers,
   createStaff,
   updateStaff,
   deleteStaff

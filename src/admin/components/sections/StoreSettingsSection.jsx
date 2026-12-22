@@ -499,7 +499,7 @@ export default function StoreSettingsSection(props) {
 
   const navItems = [
     { key: 'store', label: 'Store & Catalog', icon: Store },
-    { key: 'direct-bookings', label: 'Direct Bookings', icon: Zap, count: directBookings.length },
+    { key: 'direct-bookings', label: 'Quick / Instant Bookings', icon: Zap, count: directBookings.length },
     { key: 'customer-activity', label: 'Customer Activity', icon: Activity, count: customerLeads.length },
     { key: 'users', label: 'Customers', icon: Users, count: users.length },
   ];
@@ -714,9 +714,12 @@ export default function StoreSettingsSection(props) {
         </div>
       )}
 
-      {/* TAB 2: DIRECT BOOKINGS */}
+      {/* TAB 2: QUICK / INSTANT BOOKINGS */}
       {mainTab === 'direct-bookings' && (
         <div className="space-y-4">
+          <div className="bg-sky-50 border border-sky-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-900">
+            <span><strong>Quick / Instant Service Bookings:</strong> Customer paid a fixed visiting charge directly — assign an authorized <strong>Vendor</strong> directly here (no Site Engineer or Purchaser required).</span>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
               ['Total Orders', directStats?.total ?? directBookings.length, 'text-slate-900'],

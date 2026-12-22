@@ -44,14 +44,14 @@ const ROLE_SUBTITLES = {
 const TAB_TITLES = {
   overview: 'Overview',
   leads: 'Customer Leads',
-  procurement: 'Procurement & RFQs',
+  procurement: 'Purchaser & Vendor RFQs',
   projects: 'Projects Execution',
   requests: 'Inspection Requests',
-  quotations: 'Quotations',
+  quotations: 'Quotations & BOQ',
   builder: 'Quote Builder',
   vendors: 'Vendors & KYC',
   chat: 'Live Chat',
-  'direct-bookings': 'Instant Bookings',
+  'direct-bookings': 'Quick / Instant Bookings',
   'customer-activity': 'Carts & Activity',
   users: 'Customers',
   'store-settings': 'Store Settings',
@@ -274,6 +274,7 @@ export default function AdminApp({
   });
   const [operationalCities, setOperationalCities] = useState([]);
   const [partners, setPartners] = useState([]);
+  const [siteEngineers, setSiteEngineers] = useState([]);
 
   // Chat state
   const socketRef = useRef(null);
@@ -516,6 +517,16 @@ export default function AdminApp({
     }
   };
 
+  const fetchSiteEngineers = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/staff/engineers`, { headers: getAuthHeaders() });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.engineers)) setSiteEngineers(data.engineers);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   const fetchThreadMessages = async (threadId) => {
     if (!threadId) return;
     try {
@@ -580,7 +591,8 @@ export default function AdminApp({
           fetchCustomerActivity(),
           fetchEntData(),
           fetchOperationalCities(),
-          fetchPartners()
+          fetchPartners(),
+          fetchSiteEngineers()
         ]);
       }
       if (showFeedback) showToastMsg('Data synced', 'success');
@@ -736,6 +748,10 @@ export default function AdminApp({
       if (tabKey === 'builder') setBuilderInitialRequest(context.request);
       if (tabKey === 'chat') handleOpenChatWithCustomer(context.request.user || {}, context.request.user?.phoneNumber || context.request.customerPhone, context.request);
     }
+    if (context?.lead) {
+      if (tabKey === 'procurement') setSelectedLeadForProc(context.lead);
+      if (tabKey === 'builder') setSelectedLeadForReq(context.lead);
+    }
     setActiveTab(tabKey);
     setSidebarOpen(false);
   };
@@ -794,13 +810,13 @@ export default function AdminApp({
       ]
     : [
         {
-          label: 'Bookings & Quotes',
+          label: 'Service Operations',
           items: [
             { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-            { id: 'direct-bookings', label: 'Instant Bookings', icon: Zap, badge: directBookings.length || null },
+            { id: 'direct-bookings', label: 'Quick / Instant Bookings', icon: Zap, badge: directBookings.length || null },
             { id: 'requests', label: 'Inspection Requests', icon: ClipboardList, badge: requests.length },
-            { id: 'quotations', label: 'Quotations', icon: Receipt, badge: quotations.length },
-            { id: 'builder', label: 'Quote Builder', icon: HardHat },
+            { id: 'procurement', label: 'Purchaser & RFQs', icon: Package },
+            { id: 'quotations', label: 'Quotations & BOQ', icon: Receipt, badge: quotations.length },
             { id: 'vendors', key: 'vendors-construction', label: 'Vendors & KYC', icon: Users, badge: constructionVendorCount, domainFilter: 'Services' },
           ]
         },
@@ -1116,6 +1132,7 @@ export default function AdminApp({
               chatThreads={chatThreads}
               operationalCities={operationalCities}
               partners={partners}
+              siteEngineers={siteEngineers}
               activityMetrics={activityMetrics}
               currentUserRole={currentUserRole}
               currentUserStaff={currentUserStaff}
@@ -1156,8 +1173,12 @@ export default function AdminApp({
             <ProcurementRFQView
               selectedLead={selectedLeadForProc}
               currentUserRole={currentUserRole}
-              onBack={() => setActiveTab('leads')}
-              onVendorsAssigned={() => setActiveTab('projects')}
+              showToastMsg={showToastMsg}
+              onBack={() => setActiveTab('requests')}
+              onVendorsAssigned={() => {
+                fetchRequests();
+                setActiveTab('requests');
+              }}
             />
           )}
 
@@ -1173,6 +1194,7 @@ export default function AdminApp({
               vendors={constructionVendorsList}
               operationalCities={operationalCities}
               partners={partners}
+              siteEngineers={siteEngineers}
               currentUserRole={currentUserRole}
               showToastMsg={showToastMsg}
               fetchRequests={fetchRequests}

@@ -755,7 +755,51 @@ router.get('/', authenticate, async (req, res) => {
     const scopedRequests = isCivilEngineer
       ? requests.filter((r) => !isAdventureItem(r))
       : requests;
-    res.json({ success: true, data: scopedRequests, total: scopedRequests.length });
+
+    // Attach linked pipeline Lead & Requirement/Purchaser progress for clear stage visibility
+    const reqIds = scopedRequests.map((r) => r.id).filter(Boolean);
+    let leadsByReqId = new Map();
+    if (reqIds.length > 0) {
+      const linkedLeads = await prisma.lead.findMany({
+        where: { originalRequestId: { in: reqIds } },
+        include: {
+          assignedTo: { select: { id: true, name: true, phone: true } },
+          requirementAnalysis: {
+            include: {
+              engineer: { select: { id: true, name: true, phone: true } },
+              materialRequirements: {
+                select: {
+                  id: true,
+                  materialName: true,
+                  status: true,
+                  assignedVendorId: true,
+                  assignedVendor: { select: { id: true, name: true, businessName: true } },
+                  rfqs: { select: { id: true, status: true, quotedPrice: true } }
+                }
+              },
+              laborRequirements: {
+                select: {
+                  id: true,
+                  laborType: true,
+                  status: true,
+                  assignedVendorId: true,
+                  assignedVendor: { select: { id: true, name: true, businessName: true } },
+                  rfqs: { select: { id: true, status: true, quotedPrice: true } }
+                }
+              }
+            }
+          }
+        }
+      });
+      leadsByReqId = new Map(linkedLeads.map((l) => [l.originalRequestId, l]));
+    }
+
+    const enrichedRequests = scopedRequests.map((r) => {
+      const lead = leadsByReqId.get(r.id) || null;
+      return lead ? { ...r, linkedLead: lead } : r;
+    });
+
+    res.json({ success: true, data: enrichedRequests, total: enrichedRequests.length });
   } catch (error) {
     console.error('Fetch requests error:', error);
     res.status(500).json({ success: false, message: error.message });
@@ -943,12 +987,27 @@ router.patch('/:id/status', authenticate, async (req, res) => {
   }
 });
 
-// PATCH /api/v1/requests/:id/assign - Assign Lead Engineer to Service Request (Admin only)
+// PATCH /api/v1/requests/:id/assign - Assign Site Engineer to Inspection Request (Admin only)
 router.patch('/:id/assign', authenticate, requireAdmin, async (req, res) => {
   try {
-    const { technicianName, technicianPhone, technicianRole } = req.body;
+    const engineerId = req.body.engineerId || req.body.staffId || null;
+    let { technicianName, technicianPhone, technicianRole } = req.body;
+
+    let matchedStaff = null;
+    if (engineerId) {
+      matchedStaff = await prisma.staffMember.findUnique({
+        where: { id: String(engineerId) },
+        include: { role: { select: { name: true, displayName: true } } }
+      }).catch(() => null);
+      if (matchedStaff) {
+        technicianName = technicianName || matchedStaff.name;
+        technicianPhone = technicianPhone || matchedStaff.phone || '';
+        technicianRole = technicianRole || matchedStaff.role?.displayName || 'Site Engineer';
+      }
+    }
+
     if (!technicianName) {
-      return res.status(400).json({ success: false, message: 'Technician/Engineer name is required' });
+      return res.status(400).json({ success: false, message: 'Site Engineer name is required' });
     }
 
     const reqItem = await prisma.serviceRequest.findFirst({
@@ -956,6 +1015,7 @@ router.patch('/:id/assign', authenticate, requireAdmin, async (req, res) => {
         OR: [{ id: req.params.id }, { requestNumber: req.params.id }]
       },
       include: {
+        user: { select: { id: true, name: true, email: true, phoneNumber: true } },
         service: { select: { id: true, name: true, code: true } },
         subService: { select: { id: true, titleEn: true, titleHi: true } },
         vendor: { select: { id: true, category: true } }
@@ -973,12 +1033,17 @@ router.patch('/:id/assign', authenticate, requireAdmin, async (req, res) => {
       });
     }
 
+    const nextReqStatus = ['SUBMITTED', 'NEW'].includes(String(reqItem.status || '').toUpperCase())
+      ? 'AUDIT_SCHEDULED'
+      : reqItem.status;
+
     const updated = await prisma.serviceRequest.update({
       where: { id: reqItem.id },
       data: {
+        status: nextReqStatus,
         technicianName: technicianName.trim(),
         technicianPhone: technicianPhone ? technicianPhone.trim() : null,
-        technicianRole: technicianRole ? technicianRole.trim() : 'Lead Inspection Engineer'
+        technicianRole: technicianRole ? technicianRole.trim() : 'Site Engineer'
       },
       include: {
         quotations: true,
@@ -994,6 +1059,78 @@ router.patch('/:id/assign', authenticate, requireAdmin, async (req, res) => {
       }
     });
 
+    // Keep linked Lead in sync so the assigned Site Engineer sees it immediately in SiteEngineerPanel
+    let syncedLead = null;
+    try {
+      const existingLead = await prisma.lead.findFirst({
+        where: { originalRequestId: reqItem.id }
+      });
+      const assignedStaffId = matchedStaff?.id || null;
+      const adminActor = req.user?.name || 'Admin';
+
+      if (existingLead) {
+        const nextLeadStatus = ['NEW', 'CONTACTED', 'VERIFIED'].includes(existingLead.status)
+          ? 'SITE_VISIT_SCHEDULED'
+          : existingLead.status;
+        syncedLead = await prisma.lead.update({
+          where: { id: existingLead.id },
+          data: {
+            ...(assignedStaffId ? { assignedToId: assignedStaffId } : {}),
+            assignedAt: new Date(),
+            status: nextLeadStatus,
+            statusHistory: {
+              create: {
+                fromStatus: existingLead.status,
+                toStatus: nextLeadStatus,
+                changedBy: adminActor,
+                notes: `Assigned Site Engineer ${updated.technicianName} for physical site inspection`
+              }
+            }
+          }
+        });
+      } else {
+        syncedLead = await prisma.lead.create({
+          data: {
+            leadNumber: `LEAD-${String(reqItem.requestNumber || Date.now()).replace(/^REQ-/, '')}`,
+            source: 'INSPECTION',
+            customerId: reqItem.userId || null,
+            customerName: reqItem.user?.name || 'Customer',
+            customerPhone: reqItem.user?.phoneNumber || '',
+            customerEmail: reqItem.user?.email || null,
+            customerAddress: reqItem.addressline || reqItem.location || null,
+            serviceId: reqItem.serviceId || null,
+            subServiceId: reqItem.subServiceId || null,
+            serviceName: reqItem.servicecode || 'Inspection',
+            subServiceName: reqItem.subServiceCode || null,
+            issueDescription: reqItem.issueDescription || null,
+            mediaUrl: Array.isArray(reqItem.mediaUrl) ? reqItem.mediaUrl : [],
+            propertyType: reqItem.propertyType || null,
+            propertySize: reqItem.propertySize || null,
+            location: reqItem.location || reqItem.addressline || null,
+            city: reqItem.city || null,
+            latitude: reqItem.latitude ?? null,
+            longitude: reqItem.longitude ?? null,
+            preferredDate: reqItem.preferredDate || null,
+            preferredTime: reqItem.preferredTime || null,
+            status: 'SITE_VISIT_SCHEDULED',
+            originalRequestId: reqItem.id,
+            ...(assignedStaffId ? { assignedToId: assignedStaffId } : {}),
+            assignedAt: new Date(),
+            statusHistory: {
+              create: {
+                fromStatus: 'NONE',
+                toStatus: 'SITE_VISIT_SCHEDULED',
+                changedBy: adminActor,
+                notes: `Lead auto-linked & assigned to Site Engineer ${updated.technicianName}`
+              }
+            }
+          }
+        });
+      }
+    } catch (leadErr) {
+      console.warn('Assign engineer lead sync warning:', leadErr.message);
+    }
+
     const io = req.app.get('io');
     if (io) {
       io.to('admin_room').emit('request_updated', {
@@ -1007,7 +1144,7 @@ router.patch('/:id/assign', authenticate, requireAdmin, async (req, res) => {
     try {
       const { addNotification } = require('./notifications');
       addNotification({
-        title: 'Lead Engineer Assigned',
+        title: 'Site Engineer Assigned',
         description: `${updated.technicianName} (${updated.technicianRole}) has been assigned for your inspection #${updated.requestNumber}.`,
         type: 'REQUEST',
         referenceId: updated.id,
@@ -1022,7 +1159,11 @@ router.patch('/:id/assign', authenticate, requireAdmin, async (req, res) => {
       console.error('Failed to dispatch engineer assignment notification:', notifErr);
     }
 
-    res.json({ success: true, message: 'Engineer assigned successfully', data: updated });
+    res.json({
+      success: true,
+      message: `Site Engineer ${updated.technicianName} assigned successfully`,
+      data: syncedLead ? { ...updated, linkedLead: syncedLead } : updated
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

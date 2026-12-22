@@ -453,8 +453,9 @@ async function assignVendorRFQ(req, res) {
 
       const unassignedMats = (analysis?.materialRequirements || []).filter(m => m.status !== 'VENDOR_ASSIGNED' && m.status !== 'CANCELLED');
       const unassignedLabs = (analysis?.laborRequirements || []).filter(l => l.status !== 'VENDOR_ASSIGNED' && l.status !== 'CANCELLED');
+      const allAssigned = unassignedMats.length === 0 && unassignedLabs.length === 0;
 
-      if (unassignedMats.length === 0 && unassignedLabs.length === 0) {
+      if (allAssigned) {
         await prisma.lead.update({
           where: { id: parentLead.id },
           data: {
@@ -463,12 +464,32 @@ async function assignVendorRFQ(req, res) {
               create: {
                 fromStatus: parentLead.status,
                 toStatus: 'VENDORS_ASSIGNED',
-                changedBy: req.user.name || 'Coordinator',
+                changedBy: req.user.name || 'Purchaser Desk',
                 notes: 'All material suppliers and labor contractors assigned. Project ready to begin.'
               }
             }
           }
         });
+      }
+
+      // Sync assigned vendor info back onto the originating ServiceRequest so Admin Inspection Request stays updated
+      if (parentLead.originalRequestId) {
+        const assignedVendorName = winningRFQ.vendor.businessName || winningRFQ.vendor.name;
+        const totalAwarded = [
+          ...(analysis?.materialRequirements || []),
+          ...(analysis?.laborRequirements || [])
+        ].reduce((sum, item) => sum + (Number(item.assignedPrice) || 0), 0);
+
+        await prisma.serviceRequest.update({
+          where: { id: parentLead.originalRequestId },
+          data: {
+            vendorId: winningRFQ.vendorId,
+            assignedVendorName,
+            assignedQuotePrice: totalAwarded > 0 ? totalAwarded : (winningRFQ.quotedPrice || null),
+            assignedBy: req.user.name || 'Purchaser Desk',
+            ...(allAssigned ? { status: 'ASSIGNED' } : {})
+          }
+        }).catch(() => {});
       }
     }
 
