@@ -514,7 +514,7 @@ export default function OverviewSection(props) {
     const resJson = await res.json();
     if (resJson.success && resJson.booking) {
       setData((prev) => ({ ...prev, bookings: prev.bookings.map((b) => (b.id === bookingId ? resJson.booking : b)) }));
-      if (bookingDrawer && bookingDrawer.id === bookingId) setBookingDrawer(resJson.booking);
+      setBookingDrawer(null);
     }
     if (resJson.success && (onRefresh || fetchAllData)) await (onRefresh || fetchAllData)(false);
     return resJson;
@@ -544,9 +544,12 @@ export default function OverviewSection(props) {
         technicianRole: techForm.role || 'Authorized Service Provider', technicianRating: techForm.rating || 4.9
       });
       if (resJson.success) {
-        notify(`Vendor ${techForm.name} assigned to #${assignTechBooking.bookingNumber}!`, 'success');
+        const assignedName = techForm.name;
+        const assignedNum = assignTechBooking.bookingNumber;
         setAssignTechBooking(null);
+        setBookingDrawer(null);
         setTechForm({ vendorId: '', name: '', phone: '', role: 'Authorized Service Provider', rating: 4.9 });
+        notify(`Vendor ${assignedName} assigned to #${assignedNum}!`, 'success');
       } else notify(resJson.message || 'Failed to assign provider', 'error');
     } catch {
       notify('Network error assigning service provider', 'error');
