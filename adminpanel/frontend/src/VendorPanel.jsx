@@ -16,7 +16,7 @@ import {
   MessageCircle, CheckCheck, TrendingUp, HardHat, CheckCircle, ChevronDown,
   Filter, UserCheck, AlertTriangle, ArrowUpRight, Award, Shield, UserPlus, ShoppingCart, Compass,
   Edit, Edit2, Edit3, LogOut, CreditCard, Banknote, Briefcase, Package,
-  FolderOpen, Building2, Languages, Lock
+  FolderOpen, Building2, Languages, Lock, Bell, BellRing
 } from 'lucide-react';
 import {
   HiproSmartCardModal,
@@ -71,6 +71,21 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   const t = (en, hi) => (lang === 'hi' ? hi : en);
   const [empanelmentDispatches, setEmpanelmentDispatches] = useState([]);
   const [smartCardOpen, setSmartCardOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [seenNotifIds, setSeenNotifIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem('hipro_vendor_notif_seen');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  });
+  const [notifPerm, setNotifPerm] = useState(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  );
+  const notifSeededRef = useRef(false);
+  const seenNotifRef = useRef(new Set());
   const [dispatchQuoteTarget, setDispatchQuoteTarget] = useState(null);
   const [dispatchQuoteAmount, setDispatchQuoteAmount] = useState('');
   const [dispatchQuoteNotes, setDispatchQuoteNotes] = useState('');
@@ -197,6 +212,125 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   const isVendorApproved = canAccessVendorWork(vendorProfile);
   const profileRequest = useRef(0);
   const isAdventure = !!vendorProfile && (vendorProfile.category || '').toLowerCase().includes('adventure');
+
+  // ==================== REAL-TIME VENDOR NOTIFICATIONS ====================
+  const vendorNotifications = React.useMemo(() => {
+    const items = [];
+    for (const job of assignedJobs || []) {
+      const key = `job_${job.id || job.requestNumber}`;
+      items.push({
+        id: key,
+        tab: 'assigned',
+        title: job.type === 'DIRECT_BOOKING'
+          ? t('New Direct Job Assigned', 'नया सीधा कार्य सौंपा गया')
+          : t('New Job Assigned', 'नया कार्य सौंपा गया'),
+        body: `${job.requestNumber || ''} • ${job.serviceName || 'Assigned Work'}${job.customerName ? ` (${job.customerName})` : ''}`.trim(),
+        time: job.updatedAt || job.createdAt || null,
+        badge: job.status || 'ASSIGNED',
+      });
+    }
+    for (const disp of empanelmentDispatches || []) {
+      items.push({
+        id: `disp_${disp.id}`,
+        tab: 'requests',
+        title: t('Direct Quotation Request', 'सीधा कोटेशन अनुरोध'),
+        body: `${disp.dispatchNumber || ''} • ${disp.title || 'Work scope shared'}`.trim(),
+        time: disp.createdAt || null,
+        badge: disp.priority === 'URGENT' ? 'URGENT' : (disp.status || 'NEW'),
+      });
+    }
+    for (const rfq of vendorRFQs || []) {
+      items.push({
+        id: `rfq_${rfq.id}`,
+        tab: 'rfqs',
+        title: t('New RFQ Received', 'नया RFQ प्राप्त हुआ'),
+        body: `${rfq.rfqNumber || ''} • ${rfq.title || rfq.materialRequirement?.materialName || rfq.laborRequirement?.laborType || 'Procurement RFQ'}`.trim(),
+        time: rfq.sentAt || rfq.createdAt || null,
+        badge: rfq.status || 'OPEN',
+      });
+    }
+    for (const req of (vendorRequests || []).slice(0, 10)) {
+      items.push({
+        id: `req_${req.id}`,
+        tab: 'requests',
+        title: t('Customer Request Available', 'नया ग्राहक अनुरोध उपलब्ध'),
+        body: `${req.requestNumber || ''} • ${req.subService?.titleEn || req.service?.name || req.servicecode || 'Inspection Request'}`.trim(),
+        time: req.created_at || req.createdAt || null,
+        badge: req.status || 'OPEN',
+      });
+    }
+    if (vendorProfile?.id) {
+      const empSt = String(vendorProfile.empanelmentStatus || (isVendorApproved ? 'APPROVED' : 'PENDING_VERIFICATION')).toUpperCase();
+      items.push({
+        id: `status_${vendorProfile.id}_${empSt}`,
+        tab: 'profile',
+        title: isVendorApproved
+          ? t('Profile Approved & Active', 'प्रोफ़ाइल सत्यापित और सक्रिय है')
+          : t('Verification Status Update', 'सत्यापन स्थिति अपडेट'),
+        body: isVendorApproved
+          ? t('Your account is verified. You can view jobs and submit quotations.', 'आपका अकाउंट सत्यापित है। अब आप कार्य और कोटेशन देख सकते हैं।')
+          : `${empSt.replace(/_/g, ' ')} — ${t('Tap to check your profile & KYC documents.', 'अपनी प्रोफ़ाइल और KYC दस्तावेज़ जांचें।')}`,
+        time: vendorProfile.updatedAt || vendorProfile.created_at || null,
+        badge: isVendorApproved ? 'VERIFIED' : empSt.replace(/_/g, ' '),
+      });
+    }
+    return items.sort((a, b) => new Date(b.time || 0) - new Date(a.time || 0)).slice(0, 30);
+  }, [assignedJobs, empanelmentDispatches, vendorRFQs, vendorRequests, vendorProfile, isVendorApproved, lang]);
+
+  const unreadNotifCount = React.useMemo(
+    () => vendorNotifications.filter((n) => !seenNotifIds.includes(n.id)).length,
+    [vendorNotifications, seenNotifIds]
+  );
+
+  const markNotifRead = (id) => {
+    setSeenNotifIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id].slice(-200);
+      try { localStorage.setItem('hipro_vendor_notif_seen', JSON.stringify(next)); } catch (_) {}
+      return next;
+    });
+  };
+
+  const markAllNotifsRead = () => {
+    const next = Array.from(new Set([...seenNotifIds, ...vendorNotifications.map((n) => n.id)])).slice(-200);
+    setSeenNotifIds(next);
+    try { localStorage.setItem('hipro_vendor_notif_seen', JSON.stringify(next)); } catch (_) {}
+  };
+
+  const requestNotifPermission = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      showToastMsg(t('Device notifications are not supported on this browser.', 'इस ब्राउज़र में नोटिफिकेशन समर्थित नहीं हैं।'), 'info');
+      return;
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      setNotifPerm(perm);
+      if (perm === 'granted') {
+        showToastMsg(t('Notifications enabled! You will be alerted for new jobs.', 'नोटिफिकेशन चालू हो गए! नए काम का अलर्ट मिलेगा।'), 'success');
+      } else {
+        showToastMsg(t('Notification permission denied.', 'नोटिफिकेशन की अनुमति नहीं मिली।'), 'error');
+      }
+    } catch (_) {}
+  };
+
+  useEffect(() => {
+    if (!vendorNotifications.length) return;
+    if (!notifSeededRef.current) {
+      vendorNotifications.forEach((n) => seenNotifRef.current.add(n.id));
+      notifSeededRef.current = true;
+      return;
+    }
+    const fresh = vendorNotifications.filter((n) => !seenNotifRef.current.has(n.id));
+    if (!fresh.length) return;
+    fresh.forEach((n) => seenNotifRef.current.add(n.id));
+    const latest = fresh[0];
+    showToastMsg(`${latest.title}: ${latest.body}`, 'info');
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification(latest.title, { body: latest.body, icon: '/pwa-192.png' });
+      } catch (_) {}
+    }
+  }, [vendorNotifications]);
 
   const pwa = usePanelPwa({
     id: isAdventure ? 'adventure-partner' : 'vendor-partner',
@@ -3434,6 +3568,113 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* VENDOR NOTIFICATIONS DRAWER */}
+      {notifOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setNotifOpen(false)}
+        >
+          <div
+            className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl max-h-[82vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/80">
+              <div className="flex items-center gap-2">
+                <Bell className="w-5 h-5 text-[#007AFF]" />
+                <h2 className="text-base font-bold text-slate-900">
+                  {t('Notifications', 'नोटिफिकेशन')}
+                </h2>
+                {unreadNotifCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#007AFF] text-xs font-semibold">
+                    {unreadNotifCount} {t('new', 'नए')}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotifOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2 bg-white">
+              {notifPerm === 'default' ? (
+                <button
+                  type="button"
+                  onClick={requestNotifPermission}
+                  className="px-3 py-1.5 rounded-lg bg-[#007AFF] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <BellRing className="w-3.5 h-3.5" />
+                  <span>{t('Enable Push Alerts', 'अलर्ट चालू करें')}</span>
+                </button>
+              ) : (
+                <span className="text-xs text-slate-500 font-medium">
+                  {notifPerm === 'granted'
+                    ? t('Push alerts are ON', 'अलर्ट चालू हैं')
+                    : t('In-app alerts active', 'इन-ऐप अलर्ट सक्रिय')}
+                </span>
+              )}
+              {unreadNotifCount > 0 && (
+                <button
+                  type="button"
+                  onClick={markAllNotifsRead}
+                  className="text-xs font-semibold text-[#007AFF] hover:underline"
+                >
+                  {t('Mark all read', 'सभी पढ़ें')}
+                </button>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+              {vendorNotifications.length === 0 ? (
+                <div className="py-12 px-6 text-center text-sm text-slate-500">
+                  {t('No notifications yet. New jobs and quotation requests will appear here.', 'अभी कोई नोटिफिकेशन नहीं है। नए काम और अनुरोध यहाँ दिखेंगे।')}
+                </div>
+              ) : (
+                vendorNotifications.map((n) => {
+                  const isUnread = !seenNotifIds.includes(n.id);
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => {
+                        markNotifRead(n.id);
+                        setNotifOpen(false);
+                        setActiveTab(n.tab);
+                      }}
+                      className={`w-full text-left px-5 py-3.5 flex items-start gap-3 transition-colors ${
+                        isUnread ? 'bg-blue-50/50 hover:bg-blue-50' : 'bg-white hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${isUnread ? 'bg-[#007AFF]' : 'bg-transparent'}`} />
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-slate-900 truncate">{n.title}</span>
+                          {n.badge && (
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold uppercase shrink-0">
+                              {n.badge}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-600 line-clamp-2">{n.body}</p>
+                        {n.time && (
+                          <div className="text-[11px] text-slate-400">
+                            {new Date(n.time).toLocaleString('en-IN')}
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
           </div>
         </div>
       )}
