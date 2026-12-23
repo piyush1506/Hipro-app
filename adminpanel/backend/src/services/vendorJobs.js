@@ -1,7 +1,7 @@
 // Build the same work list for the authenticated vendor and admin detail page.
 async function listVendorJobs(db, vendorId) {
   if (!vendorId) throw new Error('Vendor identity required');
-  const [requests, orders, awards] = await Promise.all([
+  const [requests, orders, awards, directBookings] = await Promise.all([
     db.serviceRequest.findMany({
       where: { vendorId },
       select: {
@@ -20,6 +20,18 @@ async function listVendorJobs(db, vendorId) {
       where: { vendorId, status: 'ACCEPTED' },
       include: { materialRequirement: true, laborRequirement: true },
     }),
+    db.directBooking?.findMany
+      ? db.directBooking.findMany({
+          where: { technicianId: vendorId, status: { not: 'CANCELLED' } },
+          select: {
+            id: true, bookingNumber: true, status: true, serviceName: true, subServiceName: true,
+            subServiceDesc: true, customerName: true, customerPhone: true, customerAddress: true,
+            city: true, landmark: true, pincode: true, scheduledDate: true, scheduledSlot: true,
+            totalAmount: true, onlinePaidAmount: true, notes: true, assignedAt: true,
+            created_at: true, updated_at: true,
+          },
+        })
+      : Promise.resolve([]),
   ]);
   const linked = new Map(requests.map(r => [r.id, {
     id: r.id, requestNumber: r.requestNumber, status: r.status,
@@ -40,6 +52,25 @@ async function listVendorJobs(db, vendorId) {
     };
   });
   jobs.push(...linked.values());
+  for (const b of directBookings) {
+    jobs.push({
+      id: 'booking-' + b.id,
+      bookingId: b.id,
+      type: 'DIRECT_BOOKING',
+      requestNumber: b.bookingNumber,
+      status: b.status,
+      serviceName: b.subServiceName || b.serviceName,
+      scope: [b.serviceName, b.scheduledSlot, b.subServiceDesc, b.notes].filter(Boolean).join(' • '),
+      customerName: b.customerName,
+      customerPhone: b.customerPhone,
+      addressline: [b.customerAddress, b.landmark, b.city, b.pincode].filter(Boolean).join(', '),
+      preferredDate: b.scheduledDate,
+      preferredTime: b.scheduledSlot,
+      quotePrice: b.totalAmount || b.onlinePaidAmount || 199,
+      createdAt: b.assignedAt || b.created_at,
+      updatedAt: b.updated_at || b.assignedAt || b.created_at,
+    });
+  }
   for (const award of awards) {
     const req = award.materialRequirement || award.laborRequirement;
     if (req?.assignedVendorId !== vendorId || req.status === 'CANCELLED') continue;
