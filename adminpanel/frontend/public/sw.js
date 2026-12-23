@@ -82,7 +82,7 @@ self.addEventListener('fetch', (event) => {
             return response;
           })
           .catch(() => cached);
-        return cached || networkFetch;
+        return networkFetch.then((res) => res || cached);
       })
     );
   }

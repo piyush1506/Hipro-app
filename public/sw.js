@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hipro-pwa-shell-v1';
+const CACHE_NAME = 'hipro-pwa-shell-v2';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -78,7 +78,7 @@ self.addEventListener('fetch', (event) => {
             return response;
           })
           .catch(() => cached);
-        return cached || networkFetch;
+        return networkFetch.then((res) => res || cached);
       })
     );
   }
