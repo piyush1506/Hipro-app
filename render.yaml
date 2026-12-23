@@ -63,7 +63,7 @@ services:
       - key: BASE_URL
         sync: false
       - key: EXTRA_CORS_ORIGINS
-        value: https://app.hindustanprojects.in,https://hindustanprojects.in,https://www.hindustanprojects.in,https://hipro-app.netlify.app
+        value: https://app.hindustanprojects.in,https://hindustanprojects.in,https://www.hindustanprojects.in,https://hipro-app.netlify.app,https://main--hipro-app.netlify.app
       - key: FIREBASE_PROJECT_ID
         value: hipro-e3170
       - key: COMPANY_NAME

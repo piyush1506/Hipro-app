@@ -24,6 +24,7 @@ const ALLOWED_ORIGINS = [
   'https://hindustanprojects.in',
   'https://www.hindustanprojects.in',
   'https://hipro-app.netlify.app',
+  'https://main--hipro-app.netlify.app',
   ...(process.env.EXTRA_CORS_ORIGINS ? process.env.EXTRA_CORS_ORIGINS.split(',') : [])
 ];
 
@@ -32,6 +33,7 @@ const isOriginAllowed = (origin) => {
   if (ALLOWED_ORIGINS.includes(origin)) return true;
   if (/^https:\/\/.*\.vercel\.app$/.test(origin)) return true;
   if (/^https:\/\/.*\.onrender\.com$/.test(origin)) return true;
+  if (/^https:\/\/.*\.netlify\.app$/.test(origin)) return true;
   if (process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/.test(origin)) return true;
   return false;
 };
