@@ -23,6 +23,7 @@ const ALLOWED_ORIGINS = [
   'https://app.hindustanprojects.in',
   'https://hindustanprojects.in',
   'https://www.hindustanprojects.in',
+  'https://hipro-app.netlify.app',
   ...(process.env.EXTRA_CORS_ORIGINS ? process.env.EXTRA_CORS_ORIGINS.split(',') : [])
 ];
 
