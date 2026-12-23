@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 
 const DEFAULT_VENDORS = [
-  { id: 'v_1', name: 'Vikram Singh', businessName: 'Mewar Waterproofing Co.', phone: '+91 98290 11101', city: 'Udaipur', specialization: 'Waterproofing & Grouting', rating: 4.9, status: 'active' },
+  { id: 'v_1', name: 'Vikram Singh', businessName: 'Mewar Waterproofing Co.', phone: '+91 98290 11101', city: 'Udaipur', specialization: 'Waterproofing & Grouting', rating: null, status: 'active' },
   { id: 'v_2', name: 'Ramesh Sharma', businessName: 'Shreeji Civil & Plumbing', phone: '+91 98290 22202', city: 'Udaipur', specialization: 'Plumbing & Core Cutting', rating: 4.8, status: 'active' },
   { id: 'v_3', name: 'Mahesh Prajapat', businessName: 'Bhilwara Infra Solutions', phone: '+91 94141 33303', city: 'Bhilwara', specialization: 'Electrical & Renovation', rating: 4.7, status: 'active' },
   { id: 'v_4', name: 'Karan Chauhan', businessName: 'Rajputana Painting & Decor', phone: '+91 94141 44404', city: 'Jaipur', specialization: 'Interior Painting & Dampness', rating: 4.8, status: 'active' },
@@ -35,7 +35,7 @@ const APP_ROUTES = [
   { value: 'profile', label: 'User Profile Tab' },
 ];
 const DEF_SVC_IMG = 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80';
-const DEF_SVC = { code: '', name: '', description: '', imageUrl: '', rating: 4.8 };
+const DEF_SVC = { code: '', name: '', description: '', imageUrl: '', rating: '' };
 const DEF_SUB = { titleEn: '', titleHi: '', desc: '', image: '', visitingCharge: 199, bookNowEnabled: true, getQuoteEnabled: true, checklist: '', requiredFields: [] };
 const DEF_FIELD = { label: '', fieldType: 'text', options: '', required: false };
 const DEF_SLIDE = { title: '', subtitle: '', imageUrl: '', targetRoute: 'create_inspection', section: 'services', badgeText: 'LIMITED OFFER', order: 1, isActive: true };
@@ -90,9 +90,9 @@ function Tbl({ cols, empty, count, header, bare = false, children }) {
   return (
     <div className={bare ? 'overflow-x-auto' : 'bg-white border border-slate-200 rounded-xl overflow-x-auto'}>
       {header}
-      <table className="w-full text-left text-xs">
+      <table className="w-full text-left text-sm">
         <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
-          <tr>{cols.map((c, i) => <th key={c} className={`py-2.5 px-3 font-medium ${i === cols.length - 1 ? 'text-right' : ''}`}>{c}</th>)}</tr>
+          <tr>{cols.map((c, i) => <th key={c} className={`py-3 px-3 text-xs font-semibold uppercase tracking-wide ${i === cols.length - 1 ? 'text-right' : ''}`}>{c}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {count === 0 ? <tr><td colSpan={cols.length} className="py-6 text-center text-slate-400">{empty}</td></tr> : children}
@@ -233,6 +233,8 @@ export default function StoreSettingsSection(props) {
   const { showToastMsg = () => {}, fetchAllData, onNavigateTo } = props;
 
   const workspace = props.workspace || null; // 'construction' | 'adventure' | null
+  const [serviceLang, setServiceLang] = useState(() => { try { return localStorage.getItem('hipro_service_lang') || 'en'; } catch { return 'en'; } });
+  const toggleServiceLang = (lang) => { setServiceLang(lang); try { localStorage.setItem('hipro_service_lang', lang); } catch {} };
   const [mainTab, setMainTab] = useState(['direct-bookings', 'customer-activity', 'users'].includes(props.initialTab) ? props.initialTab : 'store');
   const [storeSubTab, setStoreSubTab] = useState(['services', 'slides', 'offers', 'adventure'].includes(props.initialTab) ? props.initialTab : (props.initialTab === 'adventure-bookings' ? 'adventure' : 'services'));
 
@@ -315,7 +317,7 @@ export default function StoreSettingsSection(props) {
   const [expForm, setExpForm] = useState(DEF_EXP);
 
   const [assignModal, setAssignModal] = useState(null);
-  const [techForm, setTechForm] = useState({ vendorId: '', name: '', phone: '', role: 'Authorized Service Provider', rating: 4.9 });
+  const [techForm, setTechForm] = useState({ vendorId: '', name: '', phone: '', role: 'Authorized Service Provider', rating: null });
   const [statusModal, setStatusModal] = useState(null);
   const [statusForm, setStatusForm] = useState({ status: '', reason: '' });
   const [refundModal, setRefundModal] = useState(null);
@@ -417,7 +419,7 @@ export default function StoreSettingsSection(props) {
     const ed = serviceModal.editing;
     if (await mutate(ed ? `/api/v1/admin/services/${ed.id}` : '/api/v1/admin/services', ed ? 'PUT' : 'POST', {
       code: serviceForm.code.toUpperCase().trim(), name: serviceForm.name.trim(), description: serviceForm.description.trim(),
-      imageUrl: serviceForm.imageUrl.trim(), iconImage: serviceForm.imageUrl.trim(), icon: serviceForm.imageUrl.trim() || DEF_SVC_IMG, rating: parseFloat(serviceForm.rating) || 4.8,
+      imageUrl: serviceForm.imageUrl.trim(), iconImage: serviceForm.imageUrl.trim(), icon: serviceForm.imageUrl.trim() || DEF_SVC_IMG, rating: parseFloat(serviceForm.rating) || 0,
     }, ed ? 'Service category updated!' : 'Service category created!', fetchServices, fetchAllData)) setServiceModal({ open: false, editing: null });
   };
   const makeReqField = (f) => ({ id: `${f.label.trim().toLowerCase().replace(/[^a-z0-9]/g, '_')}_${Date.now().toString().slice(-4)}`, label: f.label.trim(), fieldType: f.fieldType || 'text', options: f.fieldType === 'select' ? f.options.split(',').map((s) => s.trim()).filter(Boolean) : [], required: Boolean(f.required) });
@@ -466,7 +468,7 @@ export default function StoreSettingsSection(props) {
 
   const openAssignModalFor = (b) => {
     const mv = vendors.filter((v) => !isAdventureVendor(v)).find((v) => v.id === b.technicianId || v.phone === b.technicianPhone || v.name === b.technicianName);
-    setTechForm({ vendorId: mv?.id || '', name: b.technicianName || mv?.name || '', phone: b.technicianPhone || mv?.phone || '', role: b.technicianRole || (mv ? `${mv.businessName || mv.name} • ${mv.specialization || 'Field Specialist'}` : 'Authorized Service Provider'), rating: mv?.rating || 4.9 });
+    setTechForm({ vendorId: mv?.id || '', name: b.technicianName || mv?.name || '', phone: b.technicianPhone || mv?.phone || '', role: b.technicianRole || (mv ? `${mv.businessName || mv.name} • ${mv.specialization || 'Field Specialist'}` : 'Authorized Service Provider'), rating: Number(mv?.rating) > 0 ? Number(mv.rating) : null });
     setAssignModal(b);
   };
   const assignVendor = async (bookingId, payload) => {
@@ -552,7 +554,7 @@ export default function StoreSettingsSection(props) {
               </div>
             )}
             <div className="flex items-center gap-2">
-              {storeSubTab === 'services' && <button onClick={() => { setServiceForm(DEF_SVC); setServiceModal({ open: true, editing: null }); }} className={btnPri}><Plus className="w-3.5 h-3.5" />Add Service</button>}
+              {storeSubTab === 'services' && (<div className="flex items-center gap-2"><div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-medium"><button type="button" onClick={() => toggleServiceLang('en')} className={`px-2.5 py-1 rounded-md transition-colors ${serviceLang === 'en' ? 'bg-white text-slate-900 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>English</button><button type="button" onClick={() => toggleServiceLang('hi')} className={`px-2.5 py-1 rounded-md transition-colors ${serviceLang === 'hi' ? 'bg-white text-slate-900 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>हिंदी</button></div><button onClick={() => { setServiceForm(DEF_SVC); setServiceModal({ open: true, editing: null }); }} className={btnPri}><Plus className="w-3.5 h-3.5" />Add Service</button></div>)}
               {storeSubTab === 'slides' && <button onClick={() => { setSlideForm({ ...DEF_SLIDE, order: slides.length + 1 }); setSlideModal({ open: true, editing: null }); }} className={btnPri}><Plus className="w-3.5 h-3.5" />Add Slide</button>}
               {storeSubTab === 'offers' && <button onClick={() => { setOfferForm({ ...DEF_OFFER, order: offers.length + 1 }); setOfferModal({ open: true, editing: null }); }} className={btnPri}><Plus className="w-3.5 h-3.5" />Create Offer</button>}
               {storeSubTab === 'adventure' && (
@@ -573,12 +575,12 @@ export default function StoreSettingsSection(props) {
                   <img src={svc.imageUrl || svc.iconImage || svc.icon || DEF_SVC_IMG} alt={svc.name} className="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-white" />
                   <div>
                     <div className="text-sm font-semibold text-slate-900">{svc.name} <span className="text-xs font-mono text-slate-500">({svc.code})</span></div>
-                    <div className="text-xs text-slate-500">{svc.description || 'No description'} • ★ {svc.rating || 4.8}</div>
+                    <div className="text-xs text-slate-500">{svc.description || 'No description'}{Number(svc.rating) > 0 ? ` • ★ ${svc.rating}` : ''}</div>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <label className={`${btnSec} cursor-pointer`}><Upload className="w-3.5 h-3.5" />Image<input type="file" accept="image/*" className="hidden" onChange={(e) => uploadMedia(e.target.files?.[0], '/services', (url) => mutate(`/api/v1/admin/services/${svc.id}`, 'PUT', { imageUrl: url, iconImage: url, icon: url }, `${svc.name} image updated`, fetchServices))} /></label>
-                  <button onClick={() => { setServiceForm({ code: svc.code || '', name: svc.name || '', description: svc.description || '', imageUrl: svc.imageUrl || svc.iconImage || '', rating: svc.rating || 4.8 }); setServiceModal({ open: true, editing: svc }); }} className={btnSec}><Edit3 className="w-3.5 h-3.5" />Edit</button>
+                  <button onClick={() => { setServiceForm({ code: svc.code || '', name: svc.name || '', description: svc.description || '', imageUrl: svc.imageUrl || svc.iconImage || '', rating: Number(svc.rating) > 0 ? svc.rating : '' }); setServiceModal({ open: true, editing: svc }); }} className={btnSec}><Edit3 className="w-3.5 h-3.5" />Edit</button>
                   <button onClick={() => { setSubForm(DEF_SUB); setNewField(DEF_FIELD); setSubModal({ open: true, editing: null, parent: svc }); }} className={btnPri}><Plus className="w-3.5 h-3.5" />Sub-Service</button>
                   <button onClick={() => window.confirm('Delete this service category and all its sub-services?') && mutate(`/api/v1/admin/services/${svc.id}`, 'DELETE', undefined, 'Service category deleted', fetchServices, fetchAllData)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4" /></button>
                 </div>
@@ -586,7 +588,7 @@ export default function StoreSettingsSection(props) {
               <Tbl bare cols={['Sub-Service', 'Visiting Fee', 'Modes', 'Questions', 'Status', 'Actions']} empty="No sub-services yet." count={(svc.subServices || []).length}>
                 {(svc.subServices || []).map((sub) => (
                   <tr key={sub.id} className="hover:bg-slate-50">
-                    <td className="py-2.5 px-3"><div className="font-medium text-slate-900">{sub.titleEn} {sub.titleHi ? `(${sub.titleHi})` : ''}</div><div className="text-slate-500 truncate max-w-xs">{sub.desc}</div></td>
+                    <td className="py-2.5 px-3"><div className="font-medium text-slate-900">{serviceLang === 'hi' ? (sub.titleHi || sub.titleEn) : (sub.titleEn || sub.titleHi)}</div><div className="text-slate-500 line-clamp-2 max-w-md">{sub.desc}</div></td>
                     <td className="py-2.5 px-3 font-mono font-semibold">₹{sub.visitingCharge ?? 199}</td>
                     <td className="py-2.5 px-3 text-slate-600">{[sub.bookNowEnabled !== false && 'Book Now', sub.getQuoteEnabled !== false && 'Get Quote'].filter(Boolean).join(', ') || 'None'}</td>
                     <td className="py-2.5 px-3 text-slate-600">{Array.isArray(sub.requiredFields) ? sub.requiredFields.length : 0} fields</td>
@@ -758,7 +760,7 @@ export default function StoreSettingsSection(props) {
                     <select value="" onChange={(e) => {
                       const v = vendors.filter((x) => !isAdventureVendor(x)).find((x) => x.id === e.target.value);
                       if (e.target.value === '__modal__') openAssignModalFor(b);
-                      else if (v && window.confirm(`Assign ${v.businessName || v.name} (${v.phone}) to #${b.bookingNumber}?`)) assignVendor(b.id, { technicianId: v.id, technicianName: v.name, technicianPhone: v.phone, technicianRole: `${v.businessName || v.name} • ${v.specialization || 'Authorized Specialist'}`, technicianRating: v.rating || 4.9 });
+                      else if (v && window.confirm(`Assign ${v.businessName || v.name} (${v.phone}) to #${b.bookingNumber}?`)) assignVendor(b.id, { technicianId: v.id, technicianName: v.name, technicianPhone: v.phone, technicianRole: `${v.businessName || v.name} • ${v.specialization || 'Authorized Specialist'}`, technicianRating: Number(v.rating) > 0 ? Number(v.rating) : null });
                     }} className="px-2 py-1 text-xs border border-amber-300 bg-amber-50 rounded">
                       <option value="">Assign vendor...</option>
                       {vendors.filter((v) => v.status === 'active' && !isAdventureVendor(v)).map((v) => <option key={v.id} value={v.id}>{v.name} ({v.city})</option>)}
@@ -785,20 +787,20 @@ export default function StoreSettingsSection(props) {
         <div className="space-y-4">
           <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <button onClick={() => setActivityView('leads')} className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${activityView === 'leads' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`}>Leads ({customerLeads.length})</button>
-              <button onClick={() => setActivityView('stream')} className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${activityView === 'stream' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`}>Live Stream ({activityStream.length})</button>
-              <select value={activityCity} onChange={(e) => setActivityCity(e.target.value)} className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"><option value="ALL">All Cities</option>{cities.filter((c) => c.isActive !== false).map((c) => <option key={c.id || c.name} value={c.name}>{c.name}</option>)}</select>
+              <button onClick={() => setActivityView('leads')} className={`px-3.5 py-2 rounded-lg text-sm font-medium border ${activityView === 'leads' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`}>Leads ({customerLeads.length})</button>
+              <button onClick={() => setActivityView('stream')} className={`px-3.5 py-2 rounded-lg text-sm font-medium border ${activityView === 'stream' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`}>Live Stream ({activityStream.length})</button>
+              <select value={activityCity} onChange={(e) => setActivityCity(e.target.value)} className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"><option value="ALL">All Cities</option>{cities.filter((c) => c.isActive !== false).map((c) => <option key={c.id || c.name} value={c.name}>{c.name}</option>)}</select>
             </div>
             <div className="flex items-center gap-2">
-              <input value={activitySearch} onChange={(e) => setActivitySearch(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && fetchActivity()} placeholder="Search lead, phone, service..." className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-56" />
+              <input value={activitySearch} onChange={(e) => setActivitySearch(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && fetchActivity()} placeholder="Search lead, phone, service..." className="px-3 py-2 text-sm border border-slate-300 rounded-lg w-64" />
               <button onClick={() => fetchActivity(true)} disabled={activityLoading} className={btnSec}><RefreshCw className={`w-3.5 h-3.5 ${activityLoading ? 'animate-spin' : ''}`} />Sync</button>
               <button onClick={() => window.confirm('Clear old exploration logs?') && mutate('/api/v1/activity/admin/clear', 'DELETE', undefined, 'Activity logs cleared', fetchActivity)} className="p-1.5 text-red-600 border border-slate-200 rounded-lg hover:bg-red-50" title="Clear logs"><Trash2 className="w-4 h-4" /></button>
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="bg-white border border-slate-200 rounded-xl p-3"><div className="text-xs text-slate-500">Active Carts Pipeline</div><div className="text-lg font-bold text-emerald-700 mt-0.5">{activityMetrics.activeCartLeads || 0} carts (₹{(activityMetrics.totalCartValue || 0).toLocaleString('en-IN')})</div></div>
-            <div className="bg-white border border-slate-200 rounded-xl p-3"><div className="text-xs text-slate-500">Unique Exploring Leads</div><div className="text-lg font-bold text-blue-700 mt-0.5">{activityMetrics.totalLeads || customerLeads.length}</div></div>
-            <div className="bg-white border border-slate-200 rounded-xl p-3"><div className="text-xs text-slate-500">Top Explored</div><div className="text-xs font-medium text-slate-800 mt-1 truncate">{(activityMetrics.topExplored || []).map((i) => `${i.name} (${i.count})`).join(', ') || 'Collecting signals...'}</div></div>
+            <div className="bg-white border border-slate-200 rounded-xl p-3"><div className="text-sm text-slate-500">Active Carts Pipeline</div><div className="text-lg font-bold text-emerald-700 mt-0.5">{activityMetrics.activeCartLeads || 0} carts (₹{(activityMetrics.totalCartValue || 0).toLocaleString('en-IN')})</div></div>
+            <div className="bg-white border border-slate-200 rounded-xl p-3"><div className="text-sm text-slate-500">Unique Exploring Leads</div><div className="text-lg font-bold text-blue-700 mt-0.5">{activityMetrics.totalLeads || customerLeads.length}</div></div>
+            <div className="bg-white border border-slate-200 rounded-xl p-3"><div className="text-sm text-slate-500">Top Explored</div><div className="text-sm font-medium text-slate-800 mt-1 truncate">{(activityMetrics.topExplored || []).map((i) => `${i.name} (${i.count})`).join(', ') || 'Collecting signals...'}</div></div>
           </div>
           {activityView === 'leads' ? (
             <Tbl cols={['Customer & City', 'Phone', 'Active Cart', 'Explored Services', 'Actions']} empty="No customer activity recorded yet." count={customerLeads.length}>
@@ -809,9 +811,9 @@ export default function StoreSettingsSection(props) {
                   <td className="py-2.5 px-3">{lead.hasActiveCart ? <span className="font-semibold text-emerald-700">{lead.cartItemCount} items (₹{lead.cartTotal})</span> : '—'}</td>
                   <td className="py-2.5 px-3 text-slate-600">{(lead.exploredServices || []).map((s) => s.name).slice(0, 3).join(', ') || '—'}</td>
                   <td className="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
-                    {lead.customerPhone && <button onClick={() => openWaLead(lead)} className="px-2 py-1 text-xs bg-emerald-600 text-white rounded">WA</button>}
-                    {lead.customerPhone && <a href={`tel:${lead.customerPhone}`} className="px-2 py-1 text-xs border border-slate-300 rounded inline-block">Call</a>}
-                    <button onClick={() => goChat(lead)} className="px-2 py-1 text-xs bg-blue-50 text-blue-700 border border-blue-200 rounded">Chat</button>
+                    {lead.customerPhone && <button onClick={() => openWaLead(lead)} className="px-2.5 py-1.5 text-sm bg-emerald-600 text-white rounded">WA</button>}
+                    {lead.customerPhone && <a href={`tel:${lead.customerPhone}`} className="px-2.5 py-1.5 text-sm border border-slate-300 rounded inline-block">Call</a>}
+                    <button onClick={() => goChat(lead)} className="px-2.5 py-1.5 text-sm bg-blue-50 text-blue-700 border border-blue-200 rounded">Chat</button>
                     <button onClick={() => setSelectedLead(lead)} className="p-1 text-slate-500 hover:text-slate-800"><Eye className="w-4 h-4 inline" /></button>
                   </td>
                 </tr>
@@ -837,8 +839,8 @@ export default function StoreSettingsSection(props) {
       {mainTab === 'users' && (
         <div className="space-y-4">
           <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-slate-900">Registered Customers ({filteredUsers.length})</h2>
-            <div className="relative w-64"><Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" /><input value={userSearch} onChange={(e) => setUserSearch(e.target.value)} placeholder="Search name, phone, address..." className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg" /></div>
+            <h2 className="text-base font-semibold text-slate-900">Registered Customers ({filteredUsers.length})</h2>
+            <div className="relative w-64"><Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" /><input value={userSearch} onChange={(e) => setUserSearch(e.target.value)} placeholder="Search name, phone, address..." className="w-full pl-8 pr-3 py-2 text-sm border border-slate-300 rounded-lg" /></div>
           </div>
           <Tbl cols={['Customer', 'Phone', 'Addresses', 'Requests', 'Registered', 'Actions']} empty="No customers found." count={filteredUsers.length}>
             {filteredUsers.map((u) => (
@@ -849,9 +851,9 @@ export default function StoreSettingsSection(props) {
                 <td className="py-2.5 px-3">{(u.requests || []).length} Requests</td>
                 <td className="py-2.5 px-3 text-slate-500">{u.created_at ? new Date(u.created_at).toLocaleDateString('en-IN') : '—'}</td>
                 <td className="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
-                  <button onClick={() => openUserDetail(u.id)} className="px-2 py-1 text-xs bg-slate-100 hover:bg-slate-200 rounded">Details</button>
-                  <button onClick={() => goChat(u)} className="px-2 py-1 text-xs bg-blue-50 text-blue-700 border border-blue-200 rounded">Chat</button>
-                  {u.phoneNumber && <a href={`tel:${u.phoneNumber}`} className="px-2 py-1 text-xs border border-slate-300 rounded inline-block">Call</a>}
+                  <button onClick={() => openUserDetail(u.id)} className="px-2.5 py-1.5 text-sm bg-slate-100 hover:bg-slate-200 rounded">Details</button>
+                  <button onClick={() => goChat(u)} className="px-2.5 py-1.5 text-sm bg-blue-50 text-blue-700 border border-blue-200 rounded">Chat</button>
+                  {u.phoneNumber && <a href={`tel:${u.phoneNumber}`} className="px-2.5 py-1.5 text-sm border border-slate-300 rounded inline-block">Call</a>}
                 </td>
               </tr>
             ))}
@@ -1020,7 +1022,7 @@ export default function StoreSettingsSection(props) {
             <Field label="Select Authorized Vendor">
               <select className={inCls} value={techForm.vendorId} onChange={(e) => {
                 const v = vendors.filter((x) => !isAdventureVendor(x)).find((x) => x.id === e.target.value);
-                setTechForm(v ? { vendorId: v.id, name: v.name, phone: v.phone, role: `${v.businessName || v.name} • ${v.specialization || 'Authorized Specialist'}`, rating: v.rating || 4.9 } : { vendorId: '', name: '', phone: '', role: 'Authorized Service Provider', rating: 4.9 });
+                setTechForm(v ? { vendorId: v.id, name: v.name, phone: v.phone, role: `${v.businessName || v.name} • ${v.specialization || 'Authorized Specialist'}`, rating: Number(v.rating) > 0 ? Number(v.rating) : null } : { vendorId: '', name: '', phone: '', role: 'Authorized Service Provider', rating: null });
               }}>
                 <option value="">-- Choose Authorized Vendor --</option>
                 {vendors.filter((v) => v.status === 'active' && !isAdventureVendor(v)).map((v) => <option key={v.id} value={v.id}>{v.businessName || v.name} ({v.city}) • {v.phone}</option>)}

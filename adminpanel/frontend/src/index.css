@@ -541,3 +541,408 @@ html, body {
 .staff-mono-theme [style*="border-top"] {
   filter: grayscale(1);
 }
+
+/* ============================================================
+   Global Readability Boost (All Tiny / Arbitrary Pixel Sizes)
+   Eliminates sub-12px micro text across the entire codebase
+   without altering layout spacing, padding, or box dimensions.
+   ============================================================ */
+.text-\[8px\],
+.text-\[8\.5px\],
+.text-\[9px\],
+.text-\[9\.5px\] {
+  font-size: 11.5px !important;
+  line-height: 1.4 !important;
+}
+
+.text-\[10px\],
+.text-\[10\.5px\] {
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
+
+.text-\[11px\],
+.text-\[11\.5px\] {
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+}
+
+.text-\[12px\],
+.text-\[12\.5px\] {
+  font-size: 13.5px !important;
+  line-height: 1.45 !important;
+}
+
+/* Consistent upgraded scale inside .hipro-admin-panel */
+.hipro-admin-panel .text-xs {
+  font-size: 13.5px !important;
+  line-height: 1.25rem !important;
+}
+.hipro-admin-panel .text-sm {
+  font-size: 15px !important;
+  line-height: 1.4rem !important;
+}
+.hipro-admin-panel .text-base {
+  font-size: 17px !important;
+  line-height: 1.55rem !important;
+}
+.hipro-admin-panel .text-lg {
+  font-size: 19px !important;
+  line-height: 1.7rem !important;
+}
+.hipro-admin-panel .text-xl {
+  font-size: 21.5px !important;
+  line-height: 1.85rem !important;
+}
+/* ============================================================
+   Apple Design System Theme (macOS / iOS)
+   Applied to all Admin, Staff, Engineer, Telecaller, Purchaser
+   and Vendor panels via .apple-theme.
+   ============================================================ */
+.apple-theme {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Plus Jakarta Sans", "Inter", system-ui, sans-serif !important;
+  background-color: #f5f5f7 !important;
+  color: #1d1d1f !important;
+  letter-spacing: -0.011em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.apple-theme h1,
+.apple-theme h2,
+.apple-theme h3,
+.apple-theme .font-heading {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Outfit", system-ui, sans-serif !important;
+  letter-spacing: -0.022em;
+  color: #1d1d1f;
+}
+
+/* Frosted glass sidebar & sticky headers */
+.apple-theme aside {
+  background: rgba(255, 255, 255, 0.8) !important;
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-right: 1px solid rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.6);
+}
+
+.apple-theme header {
+  background: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Apple soft background overrides */
+.apple-theme .bg-slate-50 {
+  background-color: #f5f5f7 !important;
+}
+
+.apple-theme .bg-slate-100 {
+  background-color: rgba(118, 118, 128, 0.1) !important;
+}
+
+/* Elevated Apple cards */
+.apple-theme .bg-white.border,
+.apple-theme .bg-white.rounded-xl,
+.apple-theme .bg-white.rounded-2xl {
+  background-color: #ffffff;
+  border-color: rgba(0, 0, 0, 0.06) !important;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 4px 16px rgba(0, 0, 0, 0.04);
+}
+
+/* Soft hairline borders */
+.apple-theme .border-slate-200,
+.apple-theme .border-slate-100 {
+  border-color: rgba(0, 0, 0, 0.07) !important;
+}
+
+/* Apple system blue primary accents */
+.apple-theme .bg-blue-600 {
+  background-color: #007aff !important;
+}
+.apple-theme .bg-blue-600:hover,
+.apple-theme .hover\:bg-blue-700:hover {
+  background-color: #0066d6 !important;
+}
+.apple-theme .text-blue-600,
+.apple-theme .text-blue-700 {
+  color: #007aff !important;
+}
+.apple-theme .bg-blue-50 {
+  background-color: rgba(0, 122, 255, 0.09) !important;
+}
+.apple-theme .hover\:bg-blue-50:hover {
+  background-color: rgba(0, 122, 255, 0.08) !important;
+}
+.apple-theme .border-blue-200 {
+  border-color: rgba(0, 122, 255, 0.22) !important;
+}
+
+/* Tactile Apple buttons */
+.apple-theme button,
+.apple-theme a.inline-block {
+  border-radius: 10px;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.1s ease, box-shadow 0.16s ease;
+}
+.apple-theme button:active {
+  transform: scale(0.985);
+}
+
+/* Active sidebar item subtle Apple glow */
+.apple-theme nav button.bg-blue-600 {
+  background: linear-gradient(180deg, #1a88ff 0%, #007aff 100%) !important;
+  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.28) !important;
+  border-radius: 11px !important;
+}
+
+/* Clean macOS-style inputs & selects */
+.apple-theme input[type="text"],
+.apple-theme input[type="search"],
+.apple-theme input[type="email"],
+.apple-theme input[type="password"],
+.apple-theme input[type="number"],
+.apple-theme input[type="tel"],
+.apple-theme input[type="date"],
+.apple-theme select,
+.apple-theme textarea {
+  border-radius: 10px !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+  background-color: #ffffff;
+  color: #1d1d1f;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.apple-theme input:focus,
+.apple-theme select:focus,
+.apple-theme textarea:focus {
+  outline: none !important;
+  border-color: #007aff !important;
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.18) !important;
+}
+
+/* Crisp Apple tables */
+.apple-theme table thead tr,
+.apple-theme table thead.bg-slate-50 {
+  background-color: rgba(245, 245, 247, 0.85) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+.apple-theme table th {
+  color: #6e6e73 !important;
+  font-weight: 600 !important;
+}
+.apple-theme table tbody tr {
+  border-color: rgba(0, 0, 0, 0.05) !important;
+}
+.apple-theme table tbody tr:hover {
+  background-color: rgba(0, 122, 255, 0.04) !important;
+}
+
+/* Frosted modal backdrop & rounded Apple dialogs */
+.apple-theme .fixed.inset-0.bg-slate-900\/60,
+.apple-theme .fixed.inset-0.bg-slate-900\/50,
+.apple-theme .fixed.inset-0.bg-slate-900\/40 {
+  background-color: rgba(0, 0, 0, 0.28) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.apple-theme .fixed.inset-0 > .bg-white.rounded-xl,
+.apple-theme .fixed.inset-0 > .bg-white.rounded-2xl {
+  border-radius: 20px !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.06) !important;
+}
+
+/* Secondary neutral text matching Apple's label hierarchy */
+.apple-theme .text-slate-900 {
+  color: #1d1d1f !important;
+}
+.apple-theme .text-slate-600,
+.apple-theme .text-slate-500 {
+  color: #6e6e73 !important;
+}
+
+/* Sleek macOS scrollbars */
+.apple-theme ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.apple-theme ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.18);
+  border-radius: 9999px;
+}
+.apple-theme ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.32);
+}
+/* ============================================================
+   No-Green Neutral / Apple Blue Override (.apple-theme)
+   Replaces all green / emerald / teal / lime / success shades
+   with clean Apple neutral & system blue accents.
+   ============================================================ */
+.apple-theme [class*="bg-emerald-50"],
+.apple-theme [class*="bg-emerald-100"],
+.apple-theme [class*="bg-green-50"],
+.apple-theme [class*="bg-green-100"],
+.apple-theme [class*="bg-teal-50"],
+.apple-theme [class*="bg-teal-100"],
+.apple-theme [class*="bg-lime-50"],
+.apple-theme [class*="bg-lime-100"],
+.apple-theme [class*="bg-success-50"],
+.apple-theme [class*="bg-success-100"] {
+  background-color: rgba(118, 118, 128, 0.1) !important;
+}
+
+.apple-theme .hover\:bg-emerald-50:hover,
+.apple-theme .hover\:bg-green-50:hover,
+.apple-theme .hover\:bg-teal-50:hover,
+.apple-theme .hover\:bg-lime-50:hover,
+.apple-theme .hover\:bg-emerald-100:hover,
+.apple-theme .hover\:bg-green-100:hover,
+.apple-theme .hover\:bg-teal-100:hover {
+  background-color: rgba(0, 122, 255, 0.08) !important;
+}
+
+.apple-theme [class*="bg-emerald-500"],
+.apple-theme [class*="bg-emerald-600"],
+.apple-theme [class*="bg-emerald-700"],
+.apple-theme [class*="bg-green-500"],
+.apple-theme [class*="bg-green-600"],
+.apple-theme [class*="bg-green-700"],
+.apple-theme [class*="bg-teal-500"],
+.apple-theme [class*="bg-teal-600"],
+.apple-theme [class*="bg-teal-700"],
+.apple-theme [class*="bg-lime-500"],
+.apple-theme [class*="bg-lime-600"],
+.apple-theme [class*="bg-lime-700"],
+.apple-theme [class*="bg-success-500"],
+.apple-theme [class*="bg-success-600"],
+.apple-theme [class*="bg-success-700"],
+.apple-theme .bg-\[\#0F766E\] {
+  background-color: #007aff !important;
+  color: #ffffff !important;
+}
+
+.apple-theme [class*="bg-emerald-600"]:hover,
+.apple-theme [class*="bg-emerald-700"]:hover,
+.apple-theme [class*="bg-green-600"]:hover,
+.apple-theme [class*="bg-green-700"]:hover,
+.apple-theme [class*="bg-teal-600"]:hover,
+.apple-theme [class*="bg-teal-700"]:hover,
+.apple-theme .bg-\[\#0F766E\]:hover {
+  background-color: #0066d6 !important;
+}
+
+.apple-theme [class*="text-emerald-"],
+.apple-theme [class*="text-green-"],
+.apple-theme [class*="text-teal-"],
+.apple-theme [class*="text-lime-"],
+.apple-theme [class*="text-success-"],
+.apple-theme .text-\[\#0F766E\] {
+  color: #1d1d1f !important;
+}
+
+.apple-theme button[class*="bg-emerald-600"],
+.apple-theme button[class*="bg-emerald-700"],
+.apple-theme button[class*="bg-green-600"],
+.apple-theme button[class*="bg-green-700"],
+.apple-theme button[class*="bg-teal-600"],
+.apple-theme button[class*="bg-teal-700"],
+.apple-theme button.bg-\[\#0F766E\],
+.apple-theme button[class*="bg-emerald-600"] *,
+.apple-theme button[class*="bg-green-600"] *,
+.apple-theme button[class*="bg-teal-600"] *,
+.apple-theme button.bg-\[\#0F766E\] * {
+  color: #ffffff !important;
+}
+
+.apple-theme [class*="border-emerald-"],
+.apple-theme [class*="border-green-"],
+.apple-theme [class*="border-teal-"],
+.apple-theme [class*="border-lime-"],
+.apple-theme [class*="border-success-"] {
+  border-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+.apple-theme [class*="ring-emerald-"],
+.apple-theme [class*="ring-green-"],
+.apple-theme [class*="ring-teal-"] {
+  --tw-ring-color: rgba(0, 122, 255, 0.35) !important;
+}
+/* ============================================================
+   iOS Soft Black Override (.apple-theme)
+   Replaces harsh jet black (#000 / #0f172a / #020617) with
+   authentic iOS charcoal blacks (#1c1c1e text, #2c2c2e surfaces).
+   ============================================================ */
+.apple-theme {
+  color: #1c1c1e !important;
+}
+
+.apple-theme h1,
+.apple-theme h2,
+.apple-theme h3,
+.apple-theme .font-heading {
+  color: #1c1c1e !important;
+}
+
+.apple-theme .bg-black,
+.apple-theme .bg-slate-950,
+.apple-theme .bg-slate-900,
+.apple-theme .bg-gray-900,
+.apple-theme .bg-zinc-900,
+.apple-theme .bg-neutral-900,
+.apple-theme .bg-\[\#071930\],
+.apple-theme .bg-\[\#0B2545\],
+.apple-theme .bg-\[\#0f172a\] {
+  background-color: #2c2c2e !important;
+  color: #f5f5f7 !important;
+}
+
+.apple-theme .hover\:bg-black:hover,
+.apple-theme .hover\:bg-slate-900:hover,
+.apple-theme .hover\:bg-slate-950:hover,
+.apple-theme .hover\:bg-gray-900:hover {
+  background-color: #3a3a3c !important;
+}
+
+.apple-theme .text-black,
+.apple-theme .text-slate-950,
+.apple-theme .text-slate-900,
+.apple-theme .text-gray-900,
+.apple-theme .text-zinc-900,
+.apple-theme .text-neutral-900 {
+  color: #1c1c1e !important;
+}
+
+.apple-theme .text-slate-800,
+.apple-theme .text-gray-800 {
+  color: #2c2c2e !important;
+}
+
+.apple-theme .border-black,
+.apple-theme .border-slate-900,
+.apple-theme .border-slate-950 {
+  border-color: #3a3a3c !important;
+}
+
+/* Keep white text inside dark iOS buttons & badges */
+.apple-theme .bg-black.text-white,
+.apple-theme .bg-slate-900.text-white,
+.apple-theme .bg-slate-950.text-white,
+.apple-theme .bg-black *,
+.apple-theme .bg-slate-900 *,
+.apple-theme .bg-slate-950 * {
+  color: #ffffff !important;
+}
+/* iOS Frosted Tab Bar & App Icon Tile for Telecaller / Engineer Panels */
+.apple-theme nav.fixed.bottom-0 {
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.04);
+}
+.apple-theme header .w-9.h-9.bg-blue-600 {
+  background: linear-gradient(180deg, #1a88ff 0%, #007aff 100%) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.25);
+}

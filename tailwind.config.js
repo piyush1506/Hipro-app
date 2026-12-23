@@ -11,6 +11,13 @@ export default {
         heading: ['"Outfit"', 'sans-serif'],
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
       },
+      fontSize: {
+        xs: ['0.84375rem', { lineHeight: '1.25rem' }],     // 13.5px (was 12px)
+        sm: ['0.9375rem', { lineHeight: '1.4rem' }],       // 15px   (was 14px)
+        base: ['1.0625rem', { lineHeight: '1.55rem' }],    // 17px   (was 16px)
+        lg: ['1.1875rem', { lineHeight: '1.7rem' }],       // 19px   (was 18px)
+        xl: ['1.34375rem', { lineHeight: '1.85rem' }],     // 21.5px (was 20px)
+      },
       colors: {
         // Minimal color palette - only essential colors
         brand: {

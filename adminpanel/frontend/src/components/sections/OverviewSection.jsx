@@ -72,7 +72,7 @@ function computeMetrics({ cityRequests, cityBookings, cityVendors, cityLeads, ci
   const inspectionReceived = quotesAdvance + paidInspections.length * 199;
 
   const activeVendors = cityVendors.filter((v) => v.status === 'active');
-  const avgVendorRating = cityVendors.length > 0 ? (cityVendors.reduce((acc, v) => acc + (v.rating || 4.5), 0) / cityVendors.length).toFixed(1) : '4.8';
+  const ratedVendors = cityVendors.filter((v) => Number(v.rating) > 0); const avgVendorRating = ratedVendors.length > 0 ? (ratedVendors.reduce((acc, v) => acc + Number(v.rating), 0) / ratedVendors.length).toFixed(1) : '—';
   const activeCartLeads = cityLeads.filter((l) => l.hasActiveCart);
   const totalCartValue = activeCartLeads.reduce((s, l) => s + (l.cartTotal || 0), 0);
   const categoryDemand = cityRequests.reduce((acc, r) => {
@@ -93,10 +93,10 @@ function computeMetrics({ cityRequests, cityBookings, cityVendors, cityLeads, ci
 function SimpleTable({ columns, isEmpty, emptyText, children }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs border-collapse">
+      <table className="w-full min-w-[960px] text-left text-sm border-collapse">
         <thead>
           <tr className="bg-slate-100 text-slate-600 uppercase font-semibold border-b border-slate-200">
-            {columns.map((c, i) => <th key={i} className={`py-2.5 px-3 ${c.right ? 'text-right' : ''}`}>{c.label}</th>)}
+            {columns.map((c, i) => <th key={i} className={`py-3 px-3 text-xs tracking-wide whitespace-nowrap ${c.right ? 'text-right' : ''}`}>{c.label}</th>)}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -112,7 +112,7 @@ function ModalShell({ title, subtitle, onClose, maxWidth = 'max-w-lg', headerExt
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
       <div className={`bg-white rounded-xl ${maxWidth} w-full overflow-hidden shadow-xl border border-slate-200 flex flex-col max-h-[90vh]`}>
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-          <div><h3 className="text-base font-bold text-slate-900">{title}</h3>{subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}</div>
+          <div><h3 className="text-lg font-bold text-slate-900">{title}</h3>{subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}</div>
           <div className="flex items-center gap-2">{headerExtra}<button type="button" onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button></div>
         </div>
         <div className="p-5 overflow-y-auto">{children}</div>
@@ -218,7 +218,7 @@ function RequestsTable({
         { label: 'Location' },
         { label: 'Service Scope' },
         { label: '1. Assigned Site Engineer' },
-        { label: '2–4. Inspection → Purchaser → Vendor' },
+        { label: 'Pipeline Stage' },
         { label: 'Actions', right: true }
       ]}
       isEmpty={requests.length === 0}
@@ -258,14 +258,14 @@ function RequestsTable({
                 </button>
               )}
             </td>
-            <td className="py-3 px-3 align-top" onClick={(e) => e.stopPropagation()}>
+            <td className="py-3 px-3 align-top min-w-[190px]" onClick={(e) => e.stopPropagation()}>
               {pipe.engineerName ? (
                 <div className="space-y-1">
                   <div className="font-semibold text-blue-800 flex items-center gap-1"><HardHat className="w-3.5 h-3.5 text-blue-600 shrink-0" /> {pipe.engineerName}</div>
                   <select
                     value=""
                     onChange={(e) => e.target.value && onAssignEngineer(req.id, e.target.value)}
-                    className="text-[11px] px-2 py-1 bg-white border border-slate-200 rounded text-slate-600"
+                    className="w-44 max-w-[180px] truncate text-xs px-2 py-1 bg-white border border-slate-200 rounded text-slate-600"
                   >
                     <option value="">Reassign Engineer...</option>
                     {engineers.map((eng) => <option key={eng.id} value={eng.id}>{eng.name} ({eng.role || 'Site Engineer'})</option>)}
@@ -275,15 +275,15 @@ function RequestsTable({
                 <select
                   value=""
                   onChange={(e) => e.target.value && onAssignEngineer(req.id, e.target.value)}
-                  className="w-full text-xs px-2.5 py-1.5 bg-amber-50 border border-amber-300 rounded-lg text-amber-900 font-semibold"
+                  className="w-48 max-w-[200px] truncate text-xs px-2.5 py-1.5 bg-amber-50 border border-amber-300 rounded-lg text-amber-900 font-semibold"
                 >
                   <option value="">-- Assign Site Engineer --</option>
                   {engineers.map((eng) => <option key={eng.id} value={eng.id}>{eng.name} ({eng.role || 'Site Engineer'})</option>)}
                 </select>
               )}
             </td>
-            <td className="py-3 px-3 align-top space-y-1.5" onClick={(e) => e.stopPropagation()}>
-              <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold border ${pipe.stageCls}`}>
+            <td className="py-3 px-3 align-top space-y-1.5 min-w-[230px]" onClick={(e) => e.stopPropagation()}>
+              <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold border leading-snug whitespace-nowrap ${pipe.stageCls}`}>
                 {pipe.stageLabel}
               </span>
               {pipe.hasRequirement ? (
@@ -303,7 +303,7 @@ function RequestsTable({
               )}
               {q && <div className="font-mono font-bold text-slate-800">{q.quoteNumber ? `${q.quoteNumber} • ` : ''}{formatInr(q.grandtotal || q.amount)}</div>}
             </td>
-            <td className="py-3 px-3 align-top text-right space-y-1.5" onClick={(e) => e.stopPropagation()}>
+            <td className="py-3 px-3 align-top text-right space-y-1.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
               {pipe.hasRequirement ? (
                 <button type="button" onClick={() => onOpenPurchaser(pipe.lead, req)} className="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-semibold whitespace-nowrap">Purchaser RFQs</button>
               ) : q ? (
@@ -341,7 +341,7 @@ function BookingsTable({ bookings, activeVendors, onOpenAssignModal, onQuickAssi
             {b.technicianName ? (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold"><HardHat className="w-3.5 h-3.5" /> {b.technicianName}</span>
             ) : (
-              <select value="" onChange={(e) => e.target.value === '__modal__' ? onOpenAssignModal(b) : (e.target.value && onQuickAssign(b.id, e.target.value))} className="text-xs px-2 py-1 bg-white border border-slate-300 rounded-lg text-slate-700">
+              <select value="" onChange={(e) => e.target.value === '__modal__' ? onOpenAssignModal(b) : (e.target.value && onQuickAssign(b.id, e.target.value))} className="text-sm px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-700">
                 <option value="">-- Assign Vendor --</option>
                 {activeVendors.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.businessName || v.city})</option>)}
                 <option value="__modal__">Open Assignment Modal...</option>
@@ -423,7 +423,7 @@ function VendorsTable({ vendors, cityFilter, onManageVendors, onOpenVendorDetail
             <td className="py-3 px-3"><div className="font-semibold text-slate-900">{v.name}</div><div className="text-slate-500">{v.businessName}</div></td>
             <td className="py-3 px-3 text-slate-700">{v.city}</td>
             <td className="py-3 px-3 text-slate-700">{v.category} • {v.specialization}</td>
-            <td className="py-3 px-3 font-mono text-slate-700">★ {v.rating || 4.5} • Min {formatInr(v.minCharge || 500)}</td>
+            <td className="py-3 px-3 font-mono text-slate-700">{Number(v.rating) > 0 ? `★ ${v.rating} • ` : ''}Min {formatInr(v.minCharge || 500)}</td>
             <td className="py-3 px-3"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(v.status === 'active' ? 'ACCEPTED' : 'INACTIVE')}`}>{v.status}</span></td>
             <td className="py-3 px-3 text-right space-x-2">
               <a href={`tel:${v.phone}`} className="text-blue-600 font-semibold hover:underline">Call</a>
@@ -469,7 +469,7 @@ export default function OverviewSection(props) {
   const [quoteModal, setQuoteModal] = useState(null);
   const [bookingDrawer, setBookingDrawer] = useState(null);
   const [assignTechBooking, setAssignTechBooking] = useState(null);
-  const [techForm, setTechForm] = useState({ vendorId: '', name: '', phone: '', role: 'Authorized Service Provider', rating: 4.9 });
+  const [techForm, setTechForm] = useState({ vendorId: '', name: '', phone: '', role: 'Authorized Service Provider', rating: null });
 
   const notify = (msg, type = 'info') => { if (showToastMsg) showToastMsg(msg, type); };
   const navigate = (tabKey, context = {}) => { if (onNavigateTo) onNavigateTo(tabKey, context); };
@@ -615,7 +615,7 @@ export default function OverviewSection(props) {
     try {
       const resJson = await assignBookingVendorRequest(bookingId, {
         technicianId: vendor.id, technicianName: vendor.name, technicianPhone: vendor.phone,
-        technicianRole: `${vendor.businessName || vendor.name} • ${vendor.specialization || 'Authorized Specialist'}`, technicianRating: vendor.rating || 4.9
+        technicianRole: `${vendor.businessName || vendor.name} • ${vendor.specialization || 'Authorized Specialist'}`, technicianRating: Number(vendor.rating) > 0 ? Number(vendor.rating) : null
       });
       notify(resJson.success ? `Vendor ${vendor.name} assigned!` : (resJson.message || 'Failed to assign vendor'), resJson.success ? 'success' : 'error');
     } catch {
@@ -630,14 +630,14 @@ export default function OverviewSection(props) {
     try {
       const resJson = await assignBookingVendorRequest(assignTechBooking.id, {
         technicianId: techForm.vendorId || undefined, technicianName: techForm.name, technicianPhone: techForm.phone,
-        technicianRole: techForm.role || 'Authorized Service Provider', technicianRating: techForm.rating || 4.9
+        technicianRole: techForm.role || 'Authorized Service Provider', technicianRating: Number(techForm.rating) > 0 ? Number(techForm.rating) : null
       });
       if (resJson.success) {
         const assignedName = techForm.name;
         const assignedNum = assignTechBooking.bookingNumber;
         setAssignTechBooking(null);
         setBookingDrawer(null);
-        setTechForm({ vendorId: '', name: '', phone: '', role: 'Authorized Service Provider', rating: 4.9 });
+        setTechForm({ vendorId: '', name: '', phone: '', role: 'Authorized Service Provider', rating: null });
         notify(`Vendor ${assignedName} assigned to #${assignedNum}!`, 'success');
       } else notify(resJson.message || 'Failed to assign provider', 'error');
     } catch {
@@ -651,7 +651,7 @@ export default function OverviewSection(props) {
     setTechForm({
       vendorId: m ? m.id : '', name: booking.technicianName || m?.name || '', phone: booking.technicianPhone || m?.phone || '',
       role: booking.technicianRole || (m ? `${m.businessName || m.name} • ${m.specialization || 'Field Specialist'}` : 'Authorized Service Provider'),
-      rating: m?.rating || 4.9
+      rating: Number(m?.rating) > 0 ? Number(m.rating) : null
     });
   };
 
@@ -823,7 +823,7 @@ export default function OverviewSection(props) {
         )}
         {activeSection === 'bookings' && (
           <div>
-            <div className="px-4 py-2.5 bg-sky-50/70 border-b border-sky-100 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-900">
+            <div className="px-4 py-3 bg-sky-50/70 border-b border-sky-100 flex flex-wrap items-center justify-between gap-2 text-sm text-sky-900">
               <span><strong>Quick / Instant Bookings:</strong> Fixed-price visits booked directly — assign an authorized Vendor from the dropdown.</span>
             </div>
             <BookingsTable bookings={displayBookings} activeVendors={allActiveVendors} onOpenAssignModal={openAssignTechModal} onQuickAssign={handleQuickAssignBookingVendor} onOpenChat={handleOpenChat} onOpenDrawer={setBookingDrawer} />
@@ -875,7 +875,7 @@ export default function OverviewSection(props) {
                   value={techForm.vendorId || ''}
                   onChange={(e) => {
                     const v = allActiveVendors.find((item) => item.id === e.target.value);
-                    setTechForm(v ? { vendorId: v.id, name: v.name, phone: v.phone, role: `${v.businessName || v.name} • ${v.specialization || 'Authorized Specialist'}`, rating: v.rating || 4.9 } : { vendorId: '', name: '', phone: '', role: '', rating: 4.9 });
+                    setTechForm(v ? { vendorId: v.id, name: v.name, phone: v.phone, role: `${v.businessName || v.name} • ${v.specialization || 'Authorized Specialist'}`, rating: Number(v.rating) > 0 ? Number(v.rating) : null } : { vendorId: '', name: '', phone: '', role: '', rating: null });
                   }}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"
                 >
@@ -893,30 +893,113 @@ export default function OverviewSection(props) {
       )}
 
       {bookingDrawer && (
-        <ModalShell title={bookingDrawer.bookingNumber} subtitle={`${bookingDrawer.serviceName} • ${bookingDrawer.subServiceName}`} onClose={() => setBookingDrawer(null)}>
-          <div className="space-y-3 text-xs text-slate-700">
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-900">{bookingDrawer.customerName}</span>
-                <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(bookingDrawer.status)}`}>{bookingDrawer.status}</span>
+        <ModalShell title={`Booking #${bookingDrawer.bookingNumber}`} subtitle={`${bookingDrawer.serviceName} • ${bookingDrawer.subServiceName}`} maxWidth="max-w-2xl" onClose={() => setBookingDrawer(null)}>
+          <div className="space-y-4 text-sm text-slate-700">
+            {/* Customer & Contact */}
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-base font-bold text-slate-900">{bookingDrawer.customerName || 'Customer'}</span>
+                  {bookingDrawer.created_at && (
+                    <span className="ml-2 text-xs text-slate-500">Booked {new Date(bookingDrawer.created_at).toLocaleString('en-IN')}</span>
+                  )}
+                </div>
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(bookingDrawer.status)}`}>{bookingDrawer.status}</span>
               </div>
-              <div className="font-mono">{bookingDrawer.customerPhone}</div>
-              <div>{bookingDrawer.customerAddress}, {bookingDrawer.city}</div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {bookingDrawer.customerPhone && (
+                  <a href={`tel:${bookingDrawer.customerPhone}`} className="font-mono font-medium text-blue-600 hover:underline">{bookingDrawer.customerPhone}</a>
+                )}
+                {bookingDrawer.user?.email && <span className="text-slate-600">{bookingDrawer.user.email}</span>}
+              </div>
+              <div className="text-slate-700">
+                <span className="font-semibold text-slate-800">Address: </span>
+                {bookingDrawer.customerAddress || 'Not provided'}
+                {bookingDrawer.landmark ? `, Landmark: ${bookingDrawer.landmark}` : ''}
+                {bookingDrawer.city ? `, ${bookingDrawer.city}` : ''}
+                {bookingDrawer.pincode ? ` - ${bookingDrawer.pincode}` : ''}
+              </div>
               {bookingDrawer.latitude && bookingDrawer.longitude && (
-                <a href={`https://www.google.com/maps?q=${bookingDrawer.latitude},${bookingDrawer.longitude}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold"><ExternalLink className="w-3.5 h-3.5" /> Open GPS Location</a>
+                <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                  <a href={`https://www.google.com/maps?q=${bookingDrawer.latitude},${bookingDrawer.longitude}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold"><ExternalLink className="w-3.5 h-3.5" /> Open GPS Location</a>
+                  <span className="text-xs font-mono text-slate-500">{Number(bookingDrawer.latitude).toFixed(5)}, {Number(bookingDrawer.longitude).toFixed(5)}</span>
+                </div>
               )}
             </div>
-            <div className="flex justify-between p-3 rounded-lg bg-slate-50 border border-slate-200">
-              <span>Scheduled: <strong>{bookingDrawer.scheduledDate}</strong> ({bookingDrawer.scheduledSlot})</span>
-              <span className="font-mono font-bold text-emerald-700">{formatInr(bookingDrawer.onlinePaidAmount || bookingDrawer.totalAmount || 199)} ({bookingDrawer.paymentStatus || 'PAID'})</span>
+
+            {/* Service & Schedule */}
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Service &amp; Schedule</div>
+              <div className="font-semibold text-slate-900">{bookingDrawer.subServiceName} <span className="font-normal text-slate-500">({bookingDrawer.serviceName})</span></div>
+              {bookingDrawer.subServiceDesc && <div className="text-slate-600">{bookingDrawer.subServiceDesc}</div>}
+              <div>Scheduled: <strong>{bookingDrawer.scheduledDate || 'Not set'}</strong>{bookingDrawer.scheduledSlot ? ` • ${bookingDrawer.scheduledSlot}` : ''}</div>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
-              <span>Specialist: <strong>{bookingDrawer.technicianName || 'Unassigned'}</strong></span>
-              <button type="button" onClick={() => { const target = bookingDrawer; setBookingDrawer(null); openAssignTechModal(target); }} className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">{bookingDrawer.technicianName ? 'Change Vendor' : 'Assign Vendor'}</button>
+
+            {/* Customer Submitted Form Answers */}
+            {bookingDrawer.customFieldAnswers && typeof bookingDrawer.customFieldAnswers === 'object' && Object.keys(bookingDrawer.customFieldAnswers).length > 0 && (
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Customer Submitted Answers</div>
+                <dl className="divide-y divide-slate-200/70">
+                  {Object.entries(bookingDrawer.customFieldAnswers).map(([k, v]) => (
+                    <div key={k} className="py-1.5 flex flex-wrap justify-between gap-2">
+                      <dt className="text-slate-600 font-medium">{k}</dt>
+                      <dd className="text-slate-900 font-semibold text-right">{Array.isArray(v) ? v.join(', ') : (typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v ?? '—'))}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
+            {/* Notes / Cancellation */}
+            {(bookingDrawer.notes || bookingDrawer.cancelReason) && (
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                {bookingDrawer.notes && (
+                  <div><span className="font-semibold text-slate-800">Customer Notes: </span><span className="text-slate-700">{bookingDrawer.notes}</span></div>
+                )}
+                {bookingDrawer.cancelReason && (
+                  <div className="text-red-700"><span className="font-semibold">Cancel Reason: </span>{bookingDrawer.cancelReason}</div>
+                )}
+              </div>
+            )}
+
+            {/* Payment Details */}
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Payment Summary</span>
+                <span className="font-mono font-bold text-slate-900">{bookingDrawer.paymentStatus || 'PAID'} • {bookingDrawer.paymentMethod || 'ONLINE'}</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                <div><div className="text-xs text-slate-500">Visiting Charge</div><div className="font-mono font-semibold text-slate-900">{formatInr(bookingDrawer.visitingCharge || 0)}</div></div>
+                <div><div className="text-xs text-slate-500">Paid Online</div><div className="font-mono font-semibold text-slate-900">{formatInr(bookingDrawer.onlinePaidAmount || 0)}</div></div>
+                <div><div className="text-xs text-slate-500">Additional Work</div><div className="font-mono font-semibold text-slate-900">{formatInr(bookingDrawer.additionalWorkAmount || 0)}{bookingDrawer.additionalWorkApproved ? ' (Approved)' : ''}</div></div>
+                <div><div className="text-xs text-slate-500">Total Amount</div><div className="font-mono font-bold text-slate-900">{formatInr(bookingDrawer.totalAmount || bookingDrawer.onlinePaidAmount || 199)}</div></div>
+              </div>
+              {(bookingDrawer.razorpayPaymentId || bookingDrawer.razorpayOrderId || bookingDrawer.refundArn) && (
+                <div className="pt-1.5 border-t border-slate-200/70 text-xs font-mono text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+                  {bookingDrawer.razorpayPaymentId && <span>Pay ID: {bookingDrawer.razorpayPaymentId}</span>}
+                  {bookingDrawer.razorpayOrderId && <span>Order ID: {bookingDrawer.razorpayOrderId}</span>}
+                  {bookingDrawer.refundArn && <span className="text-red-700">Refund ARN: {bookingDrawer.refundArn}</span>}
+                </div>
+              )}
             </div>
+
+            {/* Assigned Specialist */}
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Assigned Specialist</div>
+                <div className="font-semibold text-slate-900">{bookingDrawer.technicianName || 'Unassigned'}{bookingDrawer.technicianRole ? <span className="font-normal text-slate-500"> • {bookingDrawer.technicianRole}</span> : ''}</div>
+                <div className="flex flex-wrap gap-x-3 text-xs text-slate-600">
+                  {bookingDrawer.technicianPhone && <a href={`tel:${bookingDrawer.technicianPhone}`} className="font-mono text-blue-600 hover:underline">{bookingDrawer.technicianPhone}</a>}
+                  {bookingDrawer.technicianRating && <span>Rating: {bookingDrawer.technicianRating}★</span>}
+                  {bookingDrawer.assignedAt && <span>Assigned {new Date(bookingDrawer.assignedAt).toLocaleString('en-IN')}</span>}
+                </div>
+              </div>
+              <button type="button" onClick={() => { const target = bookingDrawer; setBookingDrawer(null); openAssignTechModal(target); }} className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">{bookingDrawer.technicianName ? 'Change Vendor' : 'Assign Vendor'}</button>
+            </div>
+
             <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
-              <button type="button" onClick={() => { const t = bookingDrawer; setBookingDrawer(null); handleOpenChat({ name: t.customerName, phoneNumber: t.customerPhone }, t.customerPhone); }} className="px-3 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg border border-blue-200">Live Chat</button>
-              <button type="button" onClick={() => setBookingDrawer(null)} className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Close</button>
+              <button type="button" onClick={() => { const t = bookingDrawer; setBookingDrawer(null); handleOpenChat({ name: t.customerName, phoneNumber: t.customerPhone }, t.customerPhone); }} className="px-4 py-2 text-sm font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg border border-blue-200">Live Chat</button>
+              <button type="button" onClick={() => setBookingDrawer(null)} className="px-4 py-2 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Close</button>
             </div>
           </div>
         </ModalShell>

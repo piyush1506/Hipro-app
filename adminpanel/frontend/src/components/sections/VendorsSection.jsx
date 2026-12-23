@@ -10,7 +10,7 @@ import { AskQuotationModal, HiproWebSyncModal } from './HiproWebSyncModals.jsx';
 const DEFAULT_VENDOR_FORM = {
   name: '', businessName: '', phone: '', email: '', state: 'Rajasthan',
   city: 'Bhilwara', category: 'Services', vendorType: 'LABOR', specialization: 'Waterproofing & Leakage',
-  experience: '3+ Years', status: 'active', rating: 4.5, minCharge: '500', imageUrl: '',
+  experience: '3+ Years', status: 'active', rating: 0, minCharge: '500', imageUrl: '',
 };
 
 const FALLBACK_DOMAINS = [

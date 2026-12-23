@@ -1,3 +1,4 @@
+import { localDay, visitDay, loadPages, syncPanel } from '../../utils/panelData.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   ArrowLeft,
@@ -140,15 +141,14 @@ export default function SiteEngineerPanel({
   const fetchLeads = async () => {
     setLoadingLeads(true);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/leads?limit=100`, {
-        headers: getAuthHeaders(),
-      });
-      const data = await res.json();
+      const data = await loadPages(API_BASE, 'leads', getAuthHeaders());
       if (data.success && Array.isArray(data.leads)) {
         setLeads(data.leads.filter((l) => !isAdventureItem(l)));
       }
     } catch (err) {
       console.error('Engineer fetch leads error:', err);
+      notify('Unable to load leads. Please retry.', 'error');
+      return false;
     } finally {
       setLoadingLeads(false);
     }
@@ -157,30 +157,23 @@ export default function SiteEngineerPanel({
   const fetchProjects = async () => {
     setLoadingProjects(true);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/projects`, {
-        headers: getAuthHeaders(),
-      });
-      const data = await res.json();
+      const data = await loadPages(API_BASE, 'projects', getAuthHeaders());
       if (data.success && Array.isArray(data.projects)) {
         setProjects(data.projects.filter((p) => !isAdventureItem(p.lead)));
       }
     } catch (err) {
       console.error('Engineer fetch projects error:', err);
+      notify('Unable to load projects. Please retry.', 'error');
+      return false;
     } finally {
       setLoadingProjects(false);
     }
   };
 
-  const syncAll = async (showFeedback = false) => {
-    setIsSyncing(true);
-    await Promise.all([
-      fetchLeads(),
-      fetchProjects(),
-      refreshRequests ? refreshRequests() : Promise.resolve(),
-    ]);
-    setIsSyncing(false);
-    if (showFeedback) notify('Field data synced', 'success');
-  };
+  const syncAll = () => syncPanel(
+    [fetchLeads, fetchProjects, () => refreshRequests?.()],
+    setIsSyncing, notify, 'Field data synced'
+  );
 
   useEffect(() => {
     fetchLeads();
@@ -192,7 +185,7 @@ export default function SiteEngineerPanel({
   const pendingVisits = useMemo(
     () =>
       constructionLeads.filter((l) =>
-        ['VERIFIED', 'SITE_VISIT_SCHEDULED', 'SITE_VISITED'].includes((l.status || '').toUpperCase())
+        ['VERIFIED', 'SITE_VISIT_SCHEDULED'].includes((l.status || '').toUpperCase())
       ),
     [constructionLeads]
   );
@@ -200,24 +193,25 @@ export default function SiteEngineerPanel({
     () => constructionLeads.filter((l) => myStaffId && l.assignedToId === myStaffId),
     [constructionLeads, myStaffId]
   );
-  const boqPendingCount = useMemo(
+  const boqPending = useMemo(
     () =>
       constructionLeads.filter(
         (l) =>
           ['VERIFIED', 'SITE_VISIT_SCHEDULED', 'SITE_VISITED'].includes((l.status || '').toUpperCase()) &&
           !l.requirementAnalysis
-      ).length,
+      ),
     [constructionLeads]
   );
+  const boqPendingCount = boqPending.length;
 
   const filteredLeads = useMemo(() => {
     let list = constructionLeads;
     if (visitFilter === 'MINE') {
       list = assignedToMeLeads;
     } else if (visitFilter === 'SCHEDULED') {
-      list = list.filter((l) => ['VERIFIED', 'SITE_VISIT_SCHEDULED'].includes((l.status || '').toUpperCase()));
+      list = pendingVisits;
     } else if (visitFilter === 'BOQ_PENDING') {
-      list = list.filter((l) => !l.requirementAnalysis && !['COMPLETED', 'REJECTED'].includes((l.status || '').toUpperCase()));
+      list = boqPending;
     }
     const q = searchQuery.trim().toLowerCase();
     if (!q) return list;
@@ -225,7 +219,7 @@ export default function SiteEngineerPanel({
       [l.leadNumber, l.customerName, l.customerPhone, l.serviceName, l.subServiceName, l.city, l.location]
         .some((f) => String(f || '').toLowerCase().includes(q))
     );
-  }, [constructionLeads, assignedToMeLeads, visitFilter, searchQuery]);
+  }, [constructionLeads, assignedToMeLeads, pendingVisits, boqPending, visitFilter, searchQuery]);
 
   const openBoqForLead = (lead) => {
     if (isAdventureItem(lead)) {
@@ -256,7 +250,7 @@ export default function SiteEngineerPanel({
         setScheduleLead(null);
         await fetchLeads();
         if (selectedLead?.id === scheduleLead.id) {
-          setSelectedLead((prev) => (prev ? { ...prev, preferredDate: scheduleDate, preferredTime: scheduleTime } : prev));
+          setSelectedLead((prev) => (prev?.id === scheduleLead.id ? { ...prev, ...data.lead, preferredDate: scheduleDate, preferredTime: scheduleTime } : prev));
         }
       } else {
         notify(data.message || 'Could not update schedule', 'error');
@@ -319,7 +313,7 @@ export default function SiteEngineerPanel({
     }
   };
 
-  const priorityVisit = assignedToMeLeads[0] || pendingVisits[0] || null;
+  const priorityVisit = pendingVisits.find(lead => myStaffId && lead.assignedToId === myStaffId) || pendingVisits[0] || null;
   const navItems = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'visits', label: 'Visits', icon: ClipboardList, badge: pendingVisits.length },
@@ -328,10 +322,10 @@ export default function SiteEngineerPanel({
     { id: 'account', label: 'Profile', icon: User },
   ];
 
-  const todayIso = new Date().toISOString().split('T')[0];
+  const todayIso = localDay();
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col pb-20 md:pb-6">
+    <div className="hipro-admin-panel apple-theme min-h-screen bg-slate-50 text-slate-900 flex flex-col pb-20 md:pb-6">
       {/* Toast Notification */}
       {toast && (
         <div
@@ -374,7 +368,7 @@ export default function SiteEngineerPanel({
             <PwaInstallButton pwa={pwa} panelName="Site Engineer" />
             <button
               type="button"
-              onClick={() => syncAll(true)}
+              onClick={() => syncAll()}
               disabled={isSyncing}
               aria-label="Sync data"
               className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
@@ -835,11 +829,7 @@ export default function SiteEngineerPanel({
                     type="button"
                     onClick={() => {
                       setScheduleLead(selectedLead);
-                      setScheduleDate(
-                        /^\d{4}-\d{2}-\d{2}$/.test(String(selectedLead.preferredDate || ''))
-                          ? selectedLead.preferredDate
-                          : todayIso
-                      );
+                      setScheduleDate(visitDay(selectedLead.preferredDate, todayIso));
                       setScheduleTime(selectedLead.preferredTime || 'Morning (10:00 AM - 01:00 PM)');
                     }}
                     className="py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1"

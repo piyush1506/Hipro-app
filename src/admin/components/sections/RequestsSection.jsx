@@ -273,15 +273,61 @@ function RequestDetailView({
       {detailTab === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="bg-white p-4 rounded-lg border border-slate-200 space-y-3">
-            <h3 className="text-sm font-semibold text-slate-900">Customer Issue & Site Details</h3>
-            <p className="p-3 bg-slate-50 border border-slate-200 rounded text-sm text-slate-800">{req.issueDescription || 'No description provided by customer.'}</p>
-            <dl className="divide-y divide-slate-100 text-xs">
-              <div className="py-2 flex justify-between"><dt className="text-slate-500">Property</dt><dd className="font-medium text-slate-900">{req.propertyType || '—'} ({req.propertySize || '—'})</dd></div>
-              <div className="py-2 flex justify-between"><dt className="text-slate-500">Preferred Slot</dt><dd className="font-medium text-slate-900">{req.preferredDate || 'Flexible'} {req.preferredTime || ''}</dd></div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-slate-900">Customer Issue &amp; Site Details</h3>
+              {req.urgency && (
+                <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${['URGENT', 'HIGH', 'CRITICAL'].includes(String(req.urgency).toUpperCase()) ? 'bg-red-50 text-red-700 border-red-200' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
+                  {req.urgency}
+                </span>
+              )}
+            </div>
+            <p className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 whitespace-pre-wrap">{req.issueDescription || 'No description provided by customer.'}</p>
+            <dl className="divide-y divide-slate-100 text-sm">
+              <div className="py-2 flex flex-wrap justify-between gap-2"><dt className="text-slate-500">Customer</dt><dd className="font-semibold text-slate-900 text-right">{req.user?.name || req.customerName || 'Customer'}{(req.user?.phoneNumber || req.customerPhone) && <a href={`tel:${req.user?.phoneNumber || req.customerPhone}`} className="ml-2 font-mono text-blue-600 hover:underline">{req.user?.phoneNumber || req.customerPhone}</a>}</dd></div>
+              {req.user?.email && <div className="py-2 flex flex-wrap justify-between gap-2"><dt className="text-slate-500">Email</dt><dd className="font-medium text-slate-900">{req.user.email}</dd></div>}
+              <div className="py-2 flex flex-wrap justify-between gap-2"><dt className="text-slate-500">Service</dt><dd className="font-medium text-slate-900 text-right">{req.service?.name || req.servicecode || '—'}{(req.subService?.titleEn || req.subServiceCode) ? ` • ${req.subService?.titleEn || req.subServiceCode}` : ''}</dd></div>
+              <div className="py-2 flex flex-wrap justify-between gap-2"><dt className="text-slate-500">Property</dt><dd className="font-medium text-slate-900">{req.propertyType || '—'}{req.propertySize ? ` (${req.propertySize})` : ''}</dd></div>
+              <div className="py-2 flex flex-wrap justify-between gap-2"><dt className="text-slate-500">Preferred Slot</dt><dd className="font-medium text-slate-900">{req.preferredDate || 'Flexible'}{req.preferredTime ? ` • ${req.preferredTime}` : ''}</dd></div>
+              <div className="py-2 flex flex-wrap justify-between gap-2"><dt className="text-slate-500">Submitted</dt><dd className="font-medium text-slate-900">{req.created_at ? new Date(req.created_at).toLocaleString('en-IN') : '—'}</dd></div>
               <div className="py-2 space-y-1">
-                <dt className="text-slate-500">Site Address</dt><dd className="text-slate-800">{req.addressline || req.location || 'Not provided'}</dd>
-                {(req.addressline || req.location) && <a href={`https://maps.google.com/?q=${encodeURIComponent(req.addressline || req.location)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium"><ExternalLink className="w-3 h-3" /> Open in Maps</a>}
+                <dt className="text-slate-500">Site Address</dt>
+                <dd className="text-slate-900 font-medium">{req.addressline || req.location || 'Not provided'}{req.city && !(req.addressline || req.location || '').toLowerCase().includes(String(req.city).toLowerCase()) ? `, ${req.city}` : ''}</dd>
+                {(req.latitude && req.longitude) ? (
+                  <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                    <a href={`https://www.google.com/maps?q=${req.latitude},${req.longitude}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium"><ExternalLink className="w-3.5 h-3.5" /> Open GPS Location</a>
+                    <span className="text-xs font-mono text-slate-500">{Number(req.latitude).toFixed(5)}, {Number(req.longitude).toFixed(5)}</span>
+                  </div>
+                ) : (req.addressline || req.location) && (
+                  <a href={`https://maps.google.com/?q=${encodeURIComponent(req.addressline || req.location)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium"><ExternalLink className="w-3.5 h-3.5" /> Open in Maps</a>
+                )}
               </div>
+              {(req.inspectionFee != null || req.razorpayPaymentId || req.razorpayOrderId || req.paymentVerifiedAt) && (
+                <div className="py-2 space-y-1">
+                  <dt className="text-slate-500">Inspection Payment</dt>
+                  <dd className="text-slate-900 font-medium">
+                    {req.inspectionFee != null ? formatCurrency(req.inspectionFee) : 'Paid'}
+                    {req.paymentVerifiedAt ? <span className="ml-2 text-xs text-slate-500">Verified {new Date(req.paymentVerifiedAt).toLocaleString('en-IN')}</span> : null}
+                  </dd>
+                  {(req.razorpayPaymentId || req.razorpayOrderId) && (
+                    <div className="text-xs font-mono text-slate-500 flex flex-wrap gap-x-4 gap-y-0.5">
+                      {req.razorpayPaymentId && <span>Pay ID: {req.razorpayPaymentId}</span>}
+                      {req.razorpayOrderId && <span>Order ID: {req.razorpayOrderId}</span>}
+                    </div>
+                  )}
+                </div>
+              )}
+              {(req.customerRating != null || req.customerReview) && (
+                <div className="py-2 space-y-1">
+                  <dt className="text-slate-500">Customer Rating &amp; Review</dt>
+                  <dd className="text-slate-900">{req.customerRating != null ? `★ ${req.customerRating} / 5` : ''}{req.customerReview ? ` — "${req.customerReview}"` : ''}</dd>
+                </div>
+              )}
+              {media.length > 0 && (
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <dt className="text-slate-500">Uploaded Photos / Media</dt>
+                  <dd><button type="button" onClick={() => setDetailTab('media')} className="text-blue-600 hover:underline font-semibold">View {media.length} attachment{media.length > 1 ? 's' : ''} →</button></dd>
+                </div>
+              )}
             </dl>
           </div>
           <div className="space-y-4">

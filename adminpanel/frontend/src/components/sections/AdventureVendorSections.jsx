@@ -216,7 +216,7 @@ export function AdventureVendorDashboardOverview({
             <p className="text-[11px] text-slate-500 mt-0.5">{t('Completed sessions', 'पूर्ण किए गए सत्र')}</p>
           </div>
           <div className="text-[10px] font-bold text-slate-600">
-            ★ {vendorProfile.rating || 4.8} {t('Guest Rating', 'यात्री रेटिंग')}
+            {Number(vendorProfile.rating) > 0 ? `★ ${vendorProfile.rating} ${t('Guest Rating', 'यात्री रेटिंग')}` : t('New Operator', 'नया ऑपरेटर')}
           </div>
         </div>
 
@@ -429,7 +429,7 @@ export function AdventureVendorDashboardOverview({
 
             <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500 font-mono">
               <span className="font-bold text-slate-800 truncate">ID: {trackingId}</span>
-              <span>★ {vendorProfile.rating || 4.8} Rating</span>
+              {Number(vendorProfile.rating) > 0 ? <span>★ {vendorProfile.rating} Rating</span> : <span>New Operator</span>}
             </div>
 
             <button

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import {
-  Home, Grid, Calendar, Briefcase, User, MapPin, Bell, ChevronRight,
+  Home, Grid, Calendar, Briefcase, User, MapPin, Bell, ChevronRight, MessageSquare,
   ArrowLeft, Star, Clock, ShieldCheck, Users, CheckCircle2,
   Lock, CreditCard, ChevronDown, Check, Building, Wrench, Compass,
   Layers, Hammer, Droplets, HardHat, FileText, Calculator, PhoneCall,
@@ -17,7 +17,7 @@ const VendorRegisterPage = lazy(() => import('./admin/VendorRegisterPage.jsx'));
 const AdminLoginPage = lazy(() => import('./admin/AdminLoginPage.jsx'));
 
 const PanelFallback = () => (
-  <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748B', fontSize: '13px', fontWeight: 600 }}>
+  <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748B', fontSize: '14.5px', fontWeight: 600 }}>
     Loading…
   </div>
 );
@@ -265,6 +265,7 @@ export default function App() {
     return () => { cancelled = true; };
   }, []);
 
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('upi');
   const [currentScreen, setCurrentScreen] = useState('home');
   const [activeTab, setActiveTab] = useState('home');
 
@@ -615,14 +616,14 @@ export default function App() {
         body: JSON.stringify({
           threadId,
           sender: 'customer',
-          senderName: userProfile.name || 'Client',
+          senderName: activeChat.customerName || 'Client',
           text,
           contextType: activeChat.type || 'GENERAL',
           contextTag: activeChat.tag,
           quoteNumber: activeChat.quoteNumber,
           requestNumber: activeChat.requestNumber,
-          customerName: userProfile.name || 'Client',
-          customerPhone: userProfile.phone || '+91 94628 77757'
+          customerName: activeChat.customerName || 'Client',
+          customerPhone: activeChat.customerPhone
         })
       });
       fetchWebChatMessages(activeChat);
@@ -993,7 +994,7 @@ export default function App() {
             <div style={{ padding: '12px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', borderBottom: '1px solid #F1F5F9' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <MapPin size={15} color="#0B2545" />
-                <span style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>Bhilwara, Rajasthan</span>
+                <span style={{ fontSize: '14.5px', fontWeight: '700', color: '#0B2545' }}>Bhilwara, Rajasthan</span>
                 <ChevronDown size={14} color="#64748B" />
               </div>
               <button
@@ -1012,14 +1013,14 @@ export default function App() {
               <h1 style={{ fontSize: '18px', fontWeight: '800', color: '#0B2545', fontFamily: 'Outfit', letterSpacing: '0.5px' }}>
                 HINDUSTAN PROJECTS
               </h1>
-              <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '500', marginTop: '2px' }}>
+              <div style={{ fontSize: '14.5px', color: '#64748B', fontWeight: '500', marginTop: '2px' }}>
                 Construction &nbsp;|&nbsp; Architecture &nbsp;|&nbsp; Engineering
               </div>
             </div>
 
             {/* How It Works - 3 Simple Steps */}
             <div style={{ padding: '0 16px 12px 16px' }}>
-              <div style={{ fontSize: '13px', fontWeight: '800', color: '#0B2545', marginBottom: '10px', fontFamily: 'Outfit' }}>
+              <div style={{ fontSize: '14.5px', fontWeight: '800', color: '#0B2545', marginBottom: '10px', fontFamily: 'Outfit' }}>
                 How It Works
               </div>
               <div className="steps-container">
@@ -1048,9 +1049,9 @@ export default function App() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#EFF6FF', padding: '4px 8px', borderRadius: '12px' }}>
                       <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#2563EB', display: 'inline-block' }} />
-                      <span style={{ fontSize: '11px', fontWeight: '700', color: '#1D4ED8' }}>NEW QUOTATION RECEIVED</span>
+                      <span style={{ fontSize: '14.5px', fontWeight: '700', color: '#1D4ED8' }}>NEW QUOTATION RECEIVED</span>
                     </div>
-                    <span style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>#{liveQuotation.quoteNumber}</span>
+                    <span style={{ fontSize: '14.5px', color: '#64748B', fontWeight: '600' }}>#{liveQuotation.quoteNumber}</span>
                   </div>
                   <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '12px' }}>
                     <img
@@ -1059,7 +1060,7 @@ export default function App() {
                       style={{ width: '56px', height: '56px', borderRadius: '12px', objectFit: 'cover' }}
                     />
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>Inspection & Waterproofing Scope</div>
+                      <div style={{ fontSize: '14.5px', fontWeight: '700', color: '#0B2545' }}>Inspection & Waterproofing Scope</div>
                       <div style={{ fontSize: '17px', fontWeight: '800', color: '#1D4ED8', marginTop: '2px' }}>
                         ₹{liveQuotation.grandtotal?.toLocaleString('en-IN') || liveQuotation.grandtotal}
                       </div>
@@ -1067,7 +1068,7 @@ export default function App() {
                   </div>
                   <button
                     onClick={() => setCurrentScreen('estimation_review')}
-                    style={{ width: '100%', background: '#1D4ED8', color: '#fff', border: 'none', padding: '10px', borderRadius: '12px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                    style={{ width: '100%', background: '#1D4ED8', color: '#fff', border: 'none', padding: '10px', borderRadius: '12px', fontSize: '13.5px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                   >
                     View Quotation & Scope →
                   </button>
@@ -1122,10 +1123,10 @@ export default function App() {
             </div>
 
             <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ fontSize: '13px', fontWeight: '800', color: '#0B2545', marginBottom: '8px', fontFamily: 'Outfit' }}>
+              <div style={{ fontSize: '14.5px', fontWeight: '800', color: '#0B2545', marginBottom: '8px', fontFamily: 'Outfit' }}>
                 Choose what you need
               </div>
-              <p style={{ fontSize: '12px', color: '#64748B', marginBottom: '16px', lineHeight: '1.4' }}>
+              <p style={{ fontSize: '13.5px', color: '#64748B', marginBottom: '16px', lineHeight: '1.4' }}>
                 Select a service to describe your issue, upload photos of the damaged area, and get a free quotation.
               </p>
 
@@ -1141,7 +1142,7 @@ export default function App() {
                     </div>
                     <div className="card-title">{cat.title}</div>
                     <div className="card-desc">{cat.subtitle}</div>
-                    <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748B', marginTop: '6px' }}>
+                    <div style={{ fontSize: '14.5px', fontWeight: '700', color: '#64748B', marginTop: '6px' }}>
                       {cat.subcategories.length} sub-services
                     </div>
                   </div>
@@ -1149,10 +1150,10 @@ export default function App() {
               </div>
 
               <div style={{ background: '#F1F5F9', borderRadius: '12px', padding: '14px', marginTop: '8px' }}>
-                <div style={{ fontSize: '12px', fontWeight: '800', color: '#0B2545', marginBottom: '6px' }}>
+                <div style={{ fontSize: '13.5px', fontWeight: '800', color: '#0B2545', marginBottom: '6px' }}>
                   What happens next?
                 </div>
-                <div style={{ fontSize: '11.5px', color: '#64748B', lineHeight: '1.5' }}>
+                <div style={{ fontSize: '14.5px', color: '#64748B', lineHeight: '1.5' }}>
                   • We review your photos and issue details<br />
                   • You receive an itemized quotation (materials, labor, GST)<br />
                   • Approve and pay online — work begins after payment
@@ -1181,14 +1182,14 @@ export default function App() {
                 </div>
                 <div>
                   <h2 style={{ fontSize: '16px', fontWeight: '800', color: '#0B2545' }}>{activeCategory.title}</h2>
-                  <div style={{ fontSize: '11px', color: '#64748B' }}>{activeCategory.subtitle}</div>
+                  <div style={{ fontSize: '14.5px', color: '#64748B' }}>{activeCategory.subtitle}</div>
                 </div>
               </div>
 
-              <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545', marginBottom: '6px' }}>
+              <div style={{ fontSize: '14.5px', fontWeight: '700', color: '#0B2545', marginBottom: '6px' }}>
                 Select Sub-Services (Checkboxes):
               </div>
-              <p style={{ fontSize: '11px', color: '#64748B', marginBottom: '14px' }}>
+              <p style={{ fontSize: '14.5px', color: '#64748B', marginBottom: '14px' }}>
                 Check all the services you need. For each checked service, a sub-form will open next to upload patch photos.
               </p>
 
@@ -1227,8 +1228,8 @@ export default function App() {
                       </div>
 
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>{sub.name}</div>
-                        <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>{sub.desc}</div>
+                        <div style={{ fontSize: '14.5px', fontWeight: '700', color: '#0F172A' }}>{sub.name}</div>
+                        <div style={{ fontSize: '14.5px', color: '#64748B', marginTop: '2px' }}>{sub.desc}</div>
                       </div>
                     </div>
                   );
@@ -1264,7 +1265,7 @@ export default function App() {
             <div style={{ padding: '16px' }}>
               {/* Wizard Progress Indicator */}
               <div className="wizard-progress-bar">
-                <div style={{ fontSize: '11px', fontWeight: '700', color: '#0B2545' }}>
+                <div style={{ fontSize: '14.5px', fontWeight: '700', color: '#0B2545' }}>
                   SERVICE {currentSubformIdx + 1} OF {selectedSubcategories.length}
                 </div>
                 <div style={{ display: 'flex', gap: '6px' }}>
@@ -1285,23 +1286,23 @@ export default function App() {
 
               {/* Active Sub-Service Title Badge */}
               <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '12px 14px', borderRadius: '14px', marginBottom: '16px' }}>
-                <span style={{ fontSize: '10px', fontWeight: '800', color: '#1D4ED8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <span style={{ fontSize: '13.5px', fontWeight: '800', color: '#1D4ED8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                   {activeCategory.title}
                 </span>
                 <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0B2545', marginTop: '2px' }}>
                   {currentSubObj.name}
                 </h3>
-                <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
+                <div style={{ fontSize: '14.5px', color: '#64748B', marginTop: '2px' }}>
                   {currentSubObj.desc}
                 </div>
               </div>
 
               {/* 1. UPLOAD IMAGES FOR THIS SUB-SERVICE */}
               <div style={{ marginBottom: '16px' }}>
-                <div style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545', marginBottom: '4px' }}>
+                <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#0B2545', marginBottom: '4px' }}>
                   1. Upload Images of Patch Work Area:
                 </div>
-                <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '8px' }}>
+                <div style={{ fontSize: '14.5px', color: '#64748B', marginBottom: '8px' }}>
                   Upload clear photos of this specific damaged spot or crack.
                 </div>
 
@@ -1314,7 +1315,7 @@ export default function App() {
                     style={{ display: 'none' }}
                   />
                   <UploadCloud size={24} color="#1D4ED8" style={{ margin: '0 auto 4px auto' }} />
-                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#1D4ED8' }}>
+                  <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#1D4ED8' }}>
                     Tap to Take Photo or Upload Image
                   </div>
                 </label>
@@ -1345,7 +1346,7 @@ export default function App() {
 
               {/* 2. ENTER DETAILS OF THIS SUB-SERVICE */}
               <div style={{ marginBottom: '24px' }}>
-                <div style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545', marginBottom: '4px' }}>
+                <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#0B2545', marginBottom: '4px' }}>
                   2. Patch Work Detail / Measurements:
                 </div>
                 <textarea
@@ -1359,7 +1360,7 @@ export default function App() {
                     }));
                   }}
                   placeholder="Enter details like dimensions (e.g. 10x12 ft), depth of crack, wall location..."
-                  style={{ width: '100%', borderRadius: '10px', border: '1px solid #CBD5E1', padding: '10px', fontSize: '12px', outline: 'none' }}
+                  style={{ width: '100%', borderRadius: '10px', border: '1px solid #CBD5E1', padding: '10px', fontSize: '13.5px', outline: 'none' }}
                 />
               </div>
 
@@ -1403,27 +1404,27 @@ export default function App() {
             <div style={{ padding: '16px' }}>
               {/* Summary of configured sub-services */}
               <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '10px 12px', borderRadius: '12px', marginBottom: '16px' }}>
-                <div style={{ fontSize: '10px', color: '#64748B', fontWeight: '700' }}>
+                <div style={{ fontSize: '13.5px', color: '#64748B', fontWeight: '700' }}>
                   CONFIGURED SUB-SERVICES ({selectedSubcategories.length}):
                 </div>
-                <div style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545', marginTop: '2px' }}>
+                <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#0B2545', marginTop: '2px' }}>
                   {selectedSubcategories.map(s => s.name).join(' • ')}
                 </div>
               </div>
 
               {/* 1. SELECT DATE */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>1. Select Date</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>
+                <span style={{ fontSize: '14.5px', fontWeight: '700', color: '#0B2545' }}>1. Select Date</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', fontWeight: '700', color: '#0B2545' }}>
                   <span>&lt;</span> Apr 2025 <span>&gt;</span>
                 </div>
               </div>
 
               <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '12px 8px', marginBottom: '18px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', fontSize: '10px', color: '#94A3B8', fontWeight: '600', marginBottom: '8px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', fontSize: '13.5px', color: '#94A3B8', fontWeight: '600', marginBottom: '8px' }}>
                   <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', fontSize: '12px', fontWeight: '600' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', fontSize: '13.5px', fontWeight: '600' }}>
                   {[13, 14, 15, 16, 17, 18, 19].map(date => (
                     <div
                       key={date}
@@ -1450,7 +1451,7 @@ export default function App() {
 
               {/* 2. SELECT TIME */}
               <div style={{ marginBottom: '16px' }}>
-                <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545', marginBottom: '6px' }}>
+                <div style={{ fontSize: '14.5px', fontWeight: '700', color: '#0B2545', marginBottom: '6px' }}>
                   2. Select Time Window:
                 </div>
 
@@ -1470,7 +1471,7 @@ export default function App() {
                         border: `1.5px solid ${selectedTimeSlot === slot ? '#0B2545' : '#E2E8F0'}`,
                         background: selectedTimeSlot === slot ? '#0B2545' : '#fff',
                         color: selectedTimeSlot === slot ? '#fff' : '#0F172A',
-                        fontSize: '11px',
+                        fontSize: '14.5px',
                         fontWeight: '600',
                         cursor: 'pointer'
                       }}
@@ -1480,7 +1481,7 @@ export default function App() {
                   ))}
                 </div>
 
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '14.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
                   Custom time note (optional):
                 </label>
                 <input
@@ -1488,7 +1489,7 @@ export default function App() {
                   value={customTimeNote}
                   onChange={(e) => setCustomTimeNote(e.target.value)}
                   placeholder="e.g. Please call before arriving"
-                  style={{ width: '100%', borderRadius: '10px', border: '1px solid #CBD5E1', padding: '10px 12px', fontSize: '12px', outline: 'none' }}
+                  style={{ width: '100%', borderRadius: '10px', border: '1px solid #CBD5E1', padding: '10px 12px', fontSize: '13.5px', outline: 'none' }}
                 />
               </div>
 
@@ -1510,7 +1511,7 @@ export default function App() {
               <Clock size={36} />
             </div>
 
-            <span style={{ fontSize: '11px', fontWeight: '800', background: '#FEF3C7', color: '#B45309', padding: '4px 10px', borderRadius: '8px', letterSpacing: '0.5px' }}>
+            <span style={{ fontSize: '14.5px', fontWeight: '800', background: '#FEF3C7', color: '#B45309', padding: '4px 10px', borderRadius: '8px', letterSpacing: '0.5px' }}>
               🟡 UNDER ESTIMATOR REVIEW (₹0 UPFRONT)
             </span>
 
@@ -1518,32 +1519,32 @@ export default function App() {
               Request #{submittedRequest?.requestNumber || 'REQ-2026-0841'} Submitted!
             </h2>
 
-            <p style={{ fontSize: '12px', color: '#64748B', lineHeight: '1.5', maxWidth: '320px', margin: '0 auto 20px auto' }}>
+            <p style={{ fontSize: '13.5px', color: '#64748B', lineHeight: '1.5', maxWidth: '320px', margin: '0 auto 20px auto' }}>
               Our civil engineering team in Bhilwara is reviewing your uploaded damage photos & patch work notes.
             </p>
 
             {/* Request Details Card */}
             <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '14px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
-                <span style={{ fontSize: '11px', color: '#64748B' }}>Category:</span>
-                <span style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>{activeCategory.title}</span>
+                <span style={{ fontSize: '14.5px', color: '#64748B' }}>Category:</span>
+                <span style={{ fontSize: '13.5px', fontWeight: '700', color: '#0B2545' }}>{activeCategory.title}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px' }}>
-                <span style={{ fontSize: '11px', color: '#64748B' }}>Sub-Services:</span>
-                <span style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>{selectedSubcategories.length} Selected</span>
+                <span style={{ fontSize: '14.5px', color: '#64748B' }}>Sub-Services:</span>
+                <span style={{ fontSize: '13.5px', fontWeight: '700', color: '#0B2545' }}>{selectedSubcategories.length} Selected</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: '11px', color: '#64748B' }}>Preferred Slot:</span>
-                <span style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>{selectedDate} Apr 2025 ({selectedTimeSlot})</span>
+                <span style={{ fontSize: '14.5px', color: '#64748B' }}>Preferred Slot:</span>
+                <span style={{ fontSize: '13.5px', fontWeight: '700', color: '#0B2545' }}>{selectedDate} Apr 2025 ({selectedTimeSlot})</span>
               </div>
             </div>
 
             {/* Simulate Admin Sending Quote Action */}
             <div style={{ background: '#EFF6FF', border: '1.5px dashed #93C5FD', borderRadius: '16px', padding: '14px', marginBottom: '14px' }}>
-              <div style={{ fontSize: '12px', fontWeight: '800', color: '#1D4ED8', marginBottom: '4px' }}>
+              <div style={{ fontSize: '13.5px', fontWeight: '800', color: '#1D4ED8', marginBottom: '4px' }}>
                 👨‍💼 Admin / Estimator Simulation:
               </div>
-              <div style={{ fontSize: '11px', color: '#475569', marginBottom: '10px' }}>
+              <div style={{ fontSize: '14.5px', color: '#475569', marginBottom: '10px' }}>
                 As Admin, open the Estimator Desk to prepare custom material & labor pricing for this request.
               </div>
               <button
@@ -1551,7 +1552,7 @@ export default function App() {
                   loadAdminRequests();
                   setShowAdminDesk(true);
                 }}
-                style={{ width: '100%', background: '#1D4ED8', color: '#fff', border: 'none', padding: '10px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                style={{ width: '100%', background: '#1D4ED8', color: '#fff', border: 'none', padding: '10px', borderRadius: '10px', fontSize: '13.5px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
               >
                 <FileText size={14} /> Open Estimator Desk & Send Quote →
               </button>
@@ -1583,11 +1584,11 @@ export default function App() {
                   <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0B2545' }}>
                     Quotation #{liveQuotation?.quoteNumber || 'EST-2026-8942'}
                   </h3>
-                  <div style={{ fontSize: '11px', color: '#64748B' }}>
+                  <div style={{ fontSize: '14.5px', color: '#64748B' }}>
                     Scheduled Date: <strong>{selectedDate} Apr 2025</strong> ({selectedTimeSlot})
                   </div>
                 </div>
-                <span style={{ fontSize: '10px', fontWeight: '700', background: '#ECFDF5', color: '#047857', padding: '4px 8px', borderRadius: '6px' }}>
+                <span style={{ fontSize: '13.5px', fontWeight: '700', background: '#ECFDF5', color: '#047857', padding: '4px 8px', borderRadius: '6px' }}>
                   {liveQuotation?.status === 'ACCEPTED' ? 'APPROVED' : 'QUOTATION READY'}
                 </span>
               </div>
@@ -1598,10 +1599,10 @@ export default function App() {
                   liveQuotation.lineItem.map((item, idx) => (
                     <div key={idx} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '12px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px', marginBottom: '6px' }}>
-                        <span style={{ fontWeight: '800', fontSize: '12px', color: '#0B2545' }}>{item.item}</span>
-                        <span style={{ fontSize: '12px', fontWeight: '800', color: '#1D4ED8' }}>₹{Number(item.amount).toLocaleString()}</span>
+                        <span style={{ fontWeight: '800', fontSize: '13.5px', color: '#0B2545' }}>{item.item}</span>
+                        <span style={{ fontSize: '13.5px', fontWeight: '800', color: '#1D4ED8' }}>₹{Number(item.amount).toLocaleString()}</span>
                       </div>
-                      <div style={{ fontSize: '11px', color: '#475569', background: '#F8FAFC', padding: '6px 8px', borderRadius: '6px' }}>
+                      <div style={{ fontSize: '14.5px', color: '#475569', background: '#F8FAFC', padding: '6px 8px', borderRadius: '6px' }}>
                         Qty: {item.qty} {item.unit} @ ₹{item.rate}/{item.unit}
                       </div>
                     </div>
@@ -1613,10 +1614,10 @@ export default function App() {
                     return (
                       <div key={sub.id} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '12px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #F1F5F9', paddingBottom: '6px', marginBottom: '6px' }}>
-                          <span style={{ fontWeight: '800', fontSize: '12px', color: '#0B2545' }}>{sub.name}</span>
-                          <span style={{ fontSize: '12px', fontWeight: '800', color: '#1D4ED8' }}>₹{cost.toLocaleString()}</span>
+                          <span style={{ fontWeight: '800', fontSize: '13.5px', color: '#0B2545' }}>{sub.name}</span>
+                          <span style={{ fontSize: '13.5px', fontWeight: '800', color: '#1D4ED8' }}>₹{cost.toLocaleString()}</span>
                         </div>
-                        <div style={{ fontSize: '11px', color: '#475569', background: '#F8FAFC', padding: '6px 8px', borderRadius: '6px' }}>
+                        <div style={{ fontSize: '14.5px', color: '#475569', background: '#F8FAFC', padding: '6px 8px', borderRadius: '6px' }}>
                           "{patch.notes || 'Patch repair specified.'}"
                         </div>
                       </div>
@@ -1627,22 +1628,22 @@ export default function App() {
 
               {/* Total Summary (Calculated from Backend Quotation) */}
               <div style={{ background: '#0B2545', color: '#fff', borderRadius: '16px', padding: '14px', marginBottom: '18px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', fontSize: '12px', opacity: 0.8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', fontSize: '13.5px', opacity: 0.8 }}>
                   <span>Material Cost</span>
                   <span>₹{Number(liveQuotation?.materialCost || (selectedSubcategories.length * 2400)).toLocaleString()}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', fontSize: '12px', opacity: 0.8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', fontSize: '13.5px', opacity: 0.8 }}>
                   <span>Labor & Specialist Wages</span>
                   <span>₹{Number(liveQuotation?.laborCost || (selectedSubcategories.length * 1800)).toLocaleString()}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', fontSize: '12px', opacity: 0.8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', fontSize: '13.5px', opacity: 0.8 }}>
                   <span>GST (18%)</span>
                   <span>₹{Number(liveQuotation?.taxGST || 585).toLocaleString()}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: '8px' }}>
                   <div>
-                    <div style={{ fontSize: '11px', opacity: 0.8 }}>TOTAL PAYABLE</div>
-                    <div style={{ fontSize: '10px', color: '#F59E0B' }}>Includes all materials, labor & GST</div>
+                    <div style={{ fontSize: '14.5px', opacity: 0.8 }}>TOTAL PAYABLE</div>
+                    <div style={{ fontSize: '13.5px', color: '#F59E0B' }}>Includes all materials, labor & GST</div>
                   </div>
                   <div style={{ fontSize: '20px', fontWeight: '800', fontFamily: 'Outfit', color: '#F59E0B' }}>
                     ₹{Number(liveQuotation?.grandtotal || liveQuotation?.totalCost || (selectedSubcategories.length * 4200 + 1800)).toLocaleString()}
@@ -1674,13 +1675,13 @@ export default function App() {
 
             <div style={{ padding: '16px' }}>
               <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '14px', marginBottom: '18px' }}>
-                <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>Approved Quotation Amount</div>
+                <div style={{ fontSize: '14.5px', color: '#64748B', fontWeight: '600' }}>Approved Quotation Amount</div>
                 <div style={{ fontSize: '24px', fontWeight: '800', color: '#0B2545', fontFamily: 'Outfit' }}>
                   ₹{Number(liveQuotation?.grandtotal || liveQuotation?.totalCost || (selectedSubcategories.length * 4200 + 1800)).toLocaleString()}
                 </div>
               </div>
 
-              <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545', marginBottom: '10px' }}>
+              <div style={{ fontSize: '14.5px', fontWeight: '700', color: '#0B2545', marginBottom: '10px' }}>
                 Select Payment Method
               </div>
 
@@ -1712,7 +1713,7 @@ export default function App() {
                           <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#1D4ED8' }} />
                         )}
                       </div>
-                      <span style={{ fontSize: '12px', fontWeight: '600', color: '#0F172A' }}>{method.label}</span>
+                      <span style={{ fontSize: '13.5px', fontWeight: '600', color: '#0F172A' }}>{method.label}</span>
                     </div>
                     <ChevronRight size={14} color="#94A3B8" />
                   </div>
@@ -1739,24 +1740,24 @@ export default function App() {
             <h1 style={{ fontSize: '20px', fontWeight: '800', color: '#0B2545', fontFamily: 'Outfit' }}>
               Quotation Approved & Work Started!
             </h1>
-            <p style={{ fontSize: '12px', color: '#64748B', marginTop: '4px', marginBottom: '20px' }}>
+            <p style={{ fontSize: '13.5px', color: '#64748B', marginTop: '4px', marginBottom: '20px' }}>
               Scheduled for <strong>{selectedDate} Apr 2025</strong> ({selectedTimeSlot}). Our team has started working!
             </p>
 
             <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '16px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '24px' }}>
               <div>
-                <div style={{ fontSize: '10px', color: '#94A3B8', fontWeight: '600' }}>SCHEDULED DATE & TIME</div>
-                <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>{selectedDate} Apr 2025 • {selectedTimeSlot}</div>
+                <div style={{ fontSize: '13.5px', color: '#94A3B8', fontWeight: '600' }}>SCHEDULED DATE & TIME</div>
+                <div style={{ fontSize: '14.5px', fontWeight: '700', color: '#0B2545' }}>{selectedDate} Apr 2025 • {selectedTimeSlot}</div>
               </div>
               <div>
-                <div style={{ fontSize: '10px', color: '#94A3B8', fontWeight: '600' }}>SERVICES APPROVED ({selectedSubcategories.length})</div>
-                <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>
+                <div style={{ fontSize: '13.5px', color: '#94A3B8', fontWeight: '600' }}>SERVICES APPROVED ({selectedSubcategories.length})</div>
+                <div style={{ fontSize: '14.5px', fontWeight: '700', color: '#0B2545' }}>
                   {selectedSubcategories.map(s => s.name).join(', ')}
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '10px', color: '#94A3B8', fontWeight: '600' }}>SERVICE EXECUTION</div>
-                <div style={{ fontSize: '13px', fontWeight: '700', color: '#10B981' }}>Standard Engineering Quality</div>
+                <div style={{ fontSize: '13.5px', color: '#94A3B8', fontWeight: '600' }}>SERVICE EXECUTION</div>
+                <div style={{ fontSize: '14.5px', fontWeight: '700', color: '#10B981' }}>Standard Engineering Quality</div>
               </div>
             </div>
 
@@ -1804,7 +1805,7 @@ export default function App() {
                     border: 'none',
                     borderRadius: '10px',
                     padding: '8px 4px',
-                    fontSize: '11px',
+                    fontSize: '14.5px',
                     fontWeight: requestsTab === 'requests' ? '700' : '600',
                     cursor: 'pointer',
                     boxShadow: requestsTab === 'requests' ? '0 1px 4px rgba(0,0,0,0.06)' : 'none',
@@ -1821,7 +1822,7 @@ export default function App() {
                     border: 'none',
                     borderRadius: '10px',
                     padding: '8px 4px',
-                    fontSize: '11px',
+                    fontSize: '14.5px',
                     fontWeight: requestsTab === 'direct_bookings' ? '700' : '600',
                     cursor: 'pointer',
                     boxShadow: requestsTab === 'direct_bookings' ? '0 1px 4px rgba(0,0,0,0.06)' : 'none',
@@ -1838,7 +1839,7 @@ export default function App() {
                     border: 'none',
                     borderRadius: '10px',
                     padding: '8px 4px',
-                    fontSize: '11px',
+                    fontSize: '14.5px',
                     fontWeight: requestsTab === 'quotations' ? '700' : '600',
                     cursor: 'pointer',
                     boxShadow: requestsTab === 'quotations' ? '0 1px 4px rgba(0,0,0,0.06)' : 'none',
@@ -1856,8 +1857,8 @@ export default function App() {
                 <>
                   {allBackendRequests.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '30px 16px', color: '#64748B' }}>
-                      <p style={{ fontSize: '13px', fontWeight: '600' }}>No Inspection Requests Yet</p>
-                      <p style={{ fontSize: '11.5px', marginTop: '4px' }}>Submit an inspection request from Home to book repairs.</p>
+                      <p style={{ fontSize: '14.5px', fontWeight: '600' }}>No Inspection Requests Yet</p>
+                      <p style={{ fontSize: '14.5px', marginTop: '4px' }}>Submit an inspection request from Home to book repairs.</p>
                     </div>
                   ) : (
                     allBackendRequests.map((reqItem) => {
@@ -1869,15 +1870,15 @@ export default function App() {
                         <div key={reqItem.id} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '14px', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
                             <div>
-                              <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>
+                              <div style={{ fontSize: '14.5px', fontWeight: '700', color: '#0B2545' }}>
                                 {reqItem.subServiceCode || reqItem.servicecode || 'Inspection Request'}
                               </div>
-                              <div style={{ fontSize: '11px', color: '#64748B' }}>
+                              <div style={{ fontSize: '14.5px', color: '#64748B' }}>
                                 #{reqItem.requestNumber || reqItem.id?.slice(0, 8)} • {reqItem.preferredDate || 'Scheduled'} {reqItem.preferredTime ? `(${reqItem.preferredTime})` : ''}
                               </div>
                             </div>
                             <span style={{
-                              fontSize: '10px',
+                              fontSize: '13.5px',
                               fontWeight: '700',
                               background: isCompleted ? '#ECFDF5' : '#EFF6FF',
                               color: isCompleted ? '#047857' : '#1D4ED8',
@@ -1890,15 +1891,15 @@ export default function App() {
                           </div>
 
                           {reqItem.addressline && (
-                            <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '6px' }}>
+                            <div style={{ fontSize: '14.5px', color: '#64748B', marginBottom: '6px' }}>
                               📍 {reqItem.addressline} {reqItem.location ? `• ${reqItem.location}` : ''}
                             </div>
                           )}
 
                           {reqItem.assignedVendorName && (
-                            <div style={{ fontSize: '11px', color: '#0F172A', background: '#F8FAFC', padding: '6px 10px', borderRadius: '8px', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <div style={{ fontSize: '14.5px', color: '#0F172A', background: '#F8FAFC', padding: '6px 10px', borderRadius: '8px', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                               <span>👷 Contractor: <strong>{reqItem.assignedVendorName}</strong></span>
-                              {isCompleted && <span style={{ fontSize: '10px', color: '#16A34A', fontWeight: '700' }}>✓ Handover Done</span>}
+                              {isCompleted && <span style={{ fontSize: '13.5px', color: '#16A34A', fontWeight: '700' }}>✓ Handover Done</span>}
                             </div>
                           )}
 
@@ -1908,27 +1909,27 @@ export default function App() {
                               {hasRated ? (
                                 <div>
                                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                                    <span style={{ fontSize: '11px', fontWeight: '700', color: '#92400E' }}>Your Service Rating & Review</span>
-                                    <span style={{ fontSize: '13px', fontWeight: '800', color: '#D97706' }}>
+                                    <span style={{ fontSize: '14.5px', fontWeight: '700', color: '#92400E' }}>Your Service Rating & Review</span>
+                                    <span style={{ fontSize: '14.5px', fontWeight: '800', color: '#D97706' }}>
                                       {'★'.repeat(Math.round(reqItem.customerRating))}
-                                      <span style={{ fontSize: '11px', marginLeft: '4px', color: '#78350F' }}>({reqItem.customerRating.toFixed(1)} / 5.0)</span>
+                                      <span style={{ fontSize: '14.5px', marginLeft: '4px', color: '#78350F' }}>({reqItem.customerRating.toFixed(1)} / 5.0)</span>
                                     </span>
                                   </div>
                                   {reqItem.customerReview && (
-                                    <div style={{ fontSize: '11.5px', color: '#78350F', fontStyle: 'italic', background: '#FEF3C7', padding: '6px 8px', borderRadius: '6px', marginTop: '4px' }}>
+                                    <div style={{ fontSize: '14.5px', color: '#78350F', fontStyle: 'italic', background: '#FEF3C7', padding: '6px 8px', borderRadius: '6px', marginTop: '4px' }}>
                                       "{reqItem.customerReview}"
                                     </div>
                                   )}
-                                  <div style={{ fontSize: '10px', color: '#B45309', marginTop: '6px' }}>
+                                  <div style={{ fontSize: '13.5px', color: '#B45309', marginTop: '6px' }}>
                                     ✓ Rating stored in contractor profile
                                   </div>
                                 </div>
                               ) : (
                                 <div>
-                                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#92400E', marginBottom: '4px' }}>
+                                  <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#92400E', marginBottom: '4px' }}>
                                     ⭐ Service Completed! How was your experience?
                                   </div>
-                                  <div style={{ fontSize: '11px', color: '#B45309', marginBottom: '8px' }}>
+                                  <div style={{ fontSize: '14.5px', color: '#B45309', marginBottom: '8px' }}>
                                     Please rate {reqItem.assignedVendorName || 'the assigned contractor'} to complete your feedback:
                                   </div>
 
@@ -1951,7 +1952,7 @@ export default function App() {
                                         ★
                                       </button>
                                     ))}
-                                    <span style={{ fontSize: '12px', fontWeight: '700', color: '#92400E', marginLeft: '6px' }}>
+                                    <span style={{ fontSize: '13.5px', fontWeight: '700', color: '#92400E', marginLeft: '6px' }}>
                                       ({currentRatingInput.rating || 5} Stars)
                                     </span>
                                   </div>
@@ -1968,7 +1969,7 @@ export default function App() {
                                       borderRadius: '8px',
                                       border: '1px solid #FCD34D',
                                       padding: '8px',
-                                      fontSize: '11.5px',
+                                      fontSize: '14.5px',
                                       outline: 'none',
                                       fontFamily: 'inherit',
                                       background: '#fff',
@@ -1988,7 +1989,7 @@ export default function App() {
                                       border: 'none',
                                       borderRadius: '8px',
                                       padding: '8px',
-                                      fontSize: '12px',
+                                      fontSize: '13.5px',
                                       fontWeight: '700',
                                       cursor: 'pointer'
                                     }}
@@ -2003,14 +2004,14 @@ export default function App() {
                           <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
                             <button
                               onClick={() => openChatModal({ title: 'Inspection Support', type: 'REQUEST', tag: reqItem.servicecode, requestId: reqItem.id })}
-                              style={{ flex: 1, background: '#EFF6FF', color: '#1864E8', border: '1px solid #BFDBFE', padding: '8px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                              style={{ flex: 1, background: '#EFF6FF', color: '#1864E8', border: '1px solid #BFDBFE', padding: '8px', borderRadius: '10px', fontSize: '14.5px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
                             >
                               💬 Chat with Engineer
                             </button>
                             {liveQuotation && (
                               <button
                                 onClick={() => setCurrentScreen('estimation_review')}
-                                style={{ flex: 1, background: '#10B981', color: '#fff', border: 'none', padding: '8px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer' }}
+                                style={{ flex: 1, background: '#10B981', color: '#fff', border: 'none', padding: '8px', borderRadius: '10px', fontSize: '14.5px', fontWeight: '700', cursor: 'pointer' }}
                               >
                                 View Quotation
                               </button>
@@ -2028,8 +2029,8 @@ export default function App() {
                 <>
                   {customerBookings.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '30px 16px', color: '#64748B' }}>
-                      <p style={{ fontSize: '13px', fontWeight: '600' }}>No Direct Maintenance Bookings Yet</p>
-                      <p style={{ fontSize: '11.5px', marginTop: '4px' }}>Book instant home repair or maintenance service anytime.</p>
+                      <p style={{ fontSize: '14.5px', fontWeight: '600' }}>No Direct Maintenance Bookings Yet</p>
+                      <p style={{ fontSize: '14.5px', marginTop: '4px' }}>Book instant home repair or maintenance service anytime.</p>
                     </div>
                   ) : (
                     customerBookings.map((b) => {
@@ -2041,15 +2042,15 @@ export default function App() {
                         <div key={b.id} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '14px', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
                             <div>
-                              <div style={{ fontSize: '13px', fontWeight: '700', color: '#0B2545' }}>
+                              <div style={{ fontSize: '14.5px', fontWeight: '700', color: '#0B2545' }}>
                                 {b.subServiceName || b.serviceName || 'Direct Service Booking'}
                               </div>
-                              <div style={{ fontSize: '11px', color: '#64748B' }}>
+                              <div style={{ fontSize: '14.5px', color: '#64748B' }}>
                                 #{b.bookingNumber} • {b.scheduledDate || 'Date TBD'} ({b.scheduledSlot || 'Slot TBD'})
                               </div>
                             </div>
                             <span style={{
-                              fontSize: '10px',
+                              fontSize: '13.5px',
                               fontWeight: '700',
                               background: isCompleted ? '#ECFDF5' : '#EFF6FF',
                               color: isCompleted ? '#047857' : '#1D4ED8',
@@ -2062,9 +2063,9 @@ export default function App() {
                           </div>
 
                           {b.technicianName && (
-                            <div style={{ fontSize: '11px', color: '#0F172A', background: '#F8FAFC', padding: '6px 10px', borderRadius: '8px', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <div style={{ fontSize: '14.5px', color: '#0F172A', background: '#F8FAFC', padding: '6px 10px', borderRadius: '8px', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                               <span>👷 Assigned Specialist: <strong>{b.technicianName}</strong></span>
-                              {b.technicianPhone && <span style={{ fontSize: '10px', color: '#64748B' }}>{b.technicianPhone}</span>}
+                              {b.technicianPhone && <span style={{ fontSize: '13.5px', color: '#64748B' }}>{b.technicianPhone}</span>}
                             </div>
                           )}
 
@@ -2074,27 +2075,27 @@ export default function App() {
                               {hasRated ? (
                                 <div>
                                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                                    <span style={{ fontSize: '11px', fontWeight: '700', color: '#92400E' }}>Your Service Rating & Review</span>
-                                    <span style={{ fontSize: '13px', fontWeight: '800', color: '#D97706' }}>
+                                    <span style={{ fontSize: '14.5px', fontWeight: '700', color: '#92400E' }}>Your Service Rating & Review</span>
+                                    <span style={{ fontSize: '14.5px', fontWeight: '800', color: '#D97706' }}>
                                       {'★'.repeat(Math.round(b.customerRating))}
-                                      <span style={{ fontSize: '11px', marginLeft: '4px', color: '#78350F' }}>({b.customerRating.toFixed(1)} / 5.0)</span>
+                                      <span style={{ fontSize: '14.5px', marginLeft: '4px', color: '#78350F' }}>({b.customerRating.toFixed(1)} / 5.0)</span>
                                     </span>
                                   </div>
                                   {b.customerReview && (
-                                    <div style={{ fontSize: '11.5px', color: '#78350F', fontStyle: 'italic', background: '#FEF3C7', padding: '6px 8px', borderRadius: '6px', marginTop: '4px' }}>
+                                    <div style={{ fontSize: '14.5px', color: '#78350F', fontStyle: 'italic', background: '#FEF3C7', padding: '6px 8px', borderRadius: '6px', marginTop: '4px' }}>
                                       "{b.customerReview}"
                                     </div>
                                   )}
-                                  <div style={{ fontSize: '10px', color: '#B45309', marginTop: '6px' }}>
+                                  <div style={{ fontSize: '13.5px', color: '#B45309', marginTop: '6px' }}>
                                     ✓ Rating stored in contractor profile
                                   </div>
                                 </div>
                               ) : (
                                 <div>
-                                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#92400E', marginBottom: '4px' }}>
+                                  <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#92400E', marginBottom: '4px' }}>
                                     ⭐ Service Completed! How was your experience?
                                   </div>
-                                  <div style={{ fontSize: '11px', color: '#B45309', marginBottom: '8px' }}>
+                                  <div style={{ fontSize: '14.5px', color: '#B45309', marginBottom: '8px' }}>
                                     Please rate {b.technicianName || 'the assigned contractor'} for this maintenance service:
                                   </div>
 
@@ -2117,7 +2118,7 @@ export default function App() {
                                         ★
                                       </button>
                                     ))}
-                                    <span style={{ fontSize: '12px', fontWeight: '700', color: '#92400E', marginLeft: '6px' }}>
+                                    <span style={{ fontSize: '13.5px', fontWeight: '700', color: '#92400E', marginLeft: '6px' }}>
                                       ({currentRatingInput.rating || 5} Stars)
                                     </span>
                                   </div>
@@ -2134,7 +2135,7 @@ export default function App() {
                                       borderRadius: '8px',
                                       border: '1px solid #FCD34D',
                                       padding: '8px',
-                                      fontSize: '11.5px',
+                                      fontSize: '14.5px',
                                       outline: 'none',
                                       fontFamily: 'inherit',
                                       background: '#fff',
@@ -2154,7 +2155,7 @@ export default function App() {
                                       border: 'none',
                                       borderRadius: '8px',
                                       padding: '8px',
-                                      fontSize: '12px',
+                                      fontSize: '13.5px',
                                       fontWeight: '700',
                                       cursor: 'pointer'
                                     }}
@@ -2169,7 +2170,7 @@ export default function App() {
                           <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
                             <button
                               onClick={() => openChatModal({ title: 'Maintenance Support', type: 'GENERAL', tag: b.subServiceName })}
-                              style={{ flex: 1, background: '#EFF6FF', color: '#1864E8', border: '1px solid #BFDBFE', padding: '8px', borderRadius: '10px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                              style={{ flex: 1, background: '#EFF6FF', color: '#1864E8', border: '1px solid #BFDBFE', padding: '8px', borderRadius: '10px', fontSize: '14.5px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
                             >
                               💬 Support Chat
                             </button>
@@ -2187,10 +2188,10 @@ export default function App() {
                   {liveQuotation ? (
                     <div style={{ background: '#fff', border: '1px solid #3B82F6', borderRadius: '16px', padding: '14px', boxShadow: '0 4px 14px rgba(59,130,246,0.1)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                        <span style={{ fontSize: '12px', fontWeight: '800', color: '#1D4ED8', fontFamily: 'monospace' }}>
+                        <span style={{ fontSize: '13.5px', fontWeight: '800', color: '#1D4ED8', fontFamily: 'monospace' }}>
                           #{liveQuotation.quoteNumber}
                         </span>
-                        <span style={{ fontSize: '10px', fontWeight: '700', background: '#FEF3C7', color: '#D97706', padding: '3px 8px', borderRadius: '6px' }}>
+                        <span style={{ fontSize: '13.5px', fontWeight: '700', background: '#FEF3C7', color: '#D97706', padding: '3px 8px', borderRadius: '6px' }}>
                           Pending Decision
                         </span>
                       </div>
@@ -2203,13 +2204,13 @@ export default function App() {
                       <div style={{ display: 'flex', gap: '8px' }}>
                         <button
                           onClick={() => setCurrentScreen('estimation_review')}
-                          style={{ flex: 1, background: '#1864E8', color: '#fff', border: 'none', padding: '9px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
+                          style={{ flex: 1, background: '#1864E8', color: '#fff', border: 'none', padding: '9px', borderRadius: '10px', fontSize: '13.5px', fontWeight: '700', cursor: 'pointer' }}
                         >
                           Review Scope →
                         </button>
                         <button
                           onClick={() => openChatModal({ title: 'Quotation Discussion', type: 'QUOTATION', quoteNumber: liveQuotation.quoteNumber, amount: liveQuotation.grandtotal })}
-                          style={{ flex: 1, background: '#F8FAFC', color: '#1864E8', border: '1px solid #CBD5E1', padding: '9px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
+                          style={{ flex: 1, background: '#F8FAFC', color: '#1864E8', border: '1px solid #CBD5E1', padding: '9px', borderRadius: '10px', fontSize: '13.5px', fontWeight: '700', cursor: 'pointer' }}
                         >
                           💬 Discuss Quote
                         </button>
@@ -2217,8 +2218,8 @@ export default function App() {
                     </div>
                   ) : (
                     <div style={{ textAlign: 'center', padding: '30px 16px', color: '#64748B' }}>
-                      <p style={{ fontSize: '13px', fontWeight: '600' }}>No Quotations Issued Yet</p>
-                      <p style={{ fontSize: '11.5px', marginTop: '4px' }}>Once admin inspects your site, quotations will be listed here.</p>
+                      <p style={{ fontSize: '14.5px', fontWeight: '600' }}>No Quotations Issued Yet</p>
+                      <p style={{ fontSize: '14.5px', marginTop: '4px' }}>Once admin inspects your site, quotations will be listed here.</p>
                     </div>
                   )}
                 </>
@@ -2247,13 +2248,13 @@ export default function App() {
                     onError={(e) => { e.target.src = '/images/construction_site.svg'; }}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
-                  <span style={{ position: 'absolute', top: '10px', right: '10px', background: '#EFF6FF', color: '#1D4ED8', fontSize: '10px', fontWeight: '700', padding: '3px 8px', borderRadius: '6px' }}>
+                  <span style={{ position: 'absolute', top: '10px', right: '10px', background: '#EFF6FF', color: '#1D4ED8', fontSize: '13.5px', fontWeight: '700', padding: '3px 8px', borderRadius: '6px' }}>
                     Residential
                   </span>
                 </div>
                 <div style={{ padding: '12px' }}>
                   <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0B2545' }}>Modern Residential Villa</h3>
-                  <p style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>Bhilwara • 2024</p>
+                  <p style={{ fontSize: '14.5px', color: '#64748B', marginTop: '2px' }}>Bhilwara • 2024</p>
                 </div>
               </div>
 
@@ -2264,13 +2265,13 @@ export default function App() {
                     alt="Warehouse"
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
-                  <span style={{ position: 'absolute', top: '10px', right: '10px', background: '#F0FDF4', color: '#15803D', fontSize: '10px', fontWeight: '700', padding: '3px 8px', borderRadius: '6px' }}>
+                  <span style={{ position: 'absolute', top: '10px', right: '10px', background: '#F0FDF4', color: '#15803D', fontSize: '13.5px', fontWeight: '700', padding: '3px 8px', borderRadius: '6px' }}>
                     Industrial
                   </span>
                 </div>
                 <div style={{ padding: '12px' }}>
                   <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0B2545' }}>Industrial Warehouse</h3>
-                  <p style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>Bhilwara • 2023</p>
+                  <p style={{ fontSize: '14.5px', color: '#64748B', marginTop: '2px' }}>Bhilwara • 2023</p>
                 </div>
               </div>
             </div>
@@ -2294,7 +2295,7 @@ export default function App() {
               </div>
               <div>
                 <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#0B2545' }}>Piyush Kumar</h3>
-                <div style={{ fontSize: '12px', color: '#64748B' }}>piyush@gmail.com</div>
+                <div style={{ fontSize: '13.5px', color: '#64748B' }}>piyush@gmail.com</div>
               </div>
             </div>
 
@@ -2324,7 +2325,7 @@ export default function App() {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <item.icon size={16} color={item.color || '#0B2545'} />
-                    <span style={{ fontSize: '13px', fontWeight: '600', color: item.color || '#0F172A' }}>
+                    <span style={{ fontSize: '14.5px', fontWeight: '600', color: item.color || '#0F172A' }}>
                       {item.label}
                     </span>
                   </div>
@@ -2395,9 +2396,9 @@ export default function App() {
                 </div>
                 <div>
                   <div style={{ fontSize: '14px', fontWeight: '800', color: '#0B2545', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    Er. Vikram Sharma <span style={{ color: '#1864E8', fontSize: '11px' }}>✓</span>
+                    Er. Vikram Sharma <span style={{ color: '#1864E8', fontSize: '14.5px' }}>✓</span>
                   </div>
-                  <div style={{ fontSize: '11px', color: '#64748B' }}>Senior Technical Lead • Online</div>
+                  <div style={{ fontSize: '14.5px', color: '#64748B' }}>Senior Technical Lead • Online</div>
                 </div>
               </div>
               <button
@@ -2410,7 +2411,7 @@ export default function App() {
 
             {/* Context bar */}
             {activeChat.tag || activeChat.quoteNumber ? (
-              <div style={{ background: '#F8FAFC', padding: '6px 18px', fontSize: '11px', color: '#1864E8', fontWeight: '600', borderBottom: '1px solid #F1F5F9' }}>
+              <div style={{ background: '#F8FAFC', padding: '6px 18px', fontSize: '14.5px', color: '#1864E8', fontWeight: '600', borderBottom: '1px solid #F1F5F9' }}>
                 📌 Regarding: {activeChat.quoteNumber ? `Quotation #${activeChat.quoteNumber}` : activeChat.tag}
               </div>
             ) : null}
@@ -2424,12 +2425,12 @@ export default function App() {
                     color: msg.isUser ? '#fff' : '#0F172A',
                     padding: '10px 14px',
                     borderRadius: msg.isUser ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
-                    fontSize: '13px',
+                    fontSize: '14.5px',
                     lineHeight: '1.4'
                   }}>
                     {msg.text}
                   </div>
-                  <div style={{ fontSize: '9.5px', color: '#94A3B8', marginTop: '3px', textAlign: msg.isUser ? 'right' : 'left' }}>
+                  <div style={{ fontSize: '14.5px', color: '#94A3B8', marginTop: '3px', textAlign: msg.isUser ? 'right' : 'left' }}>
                     {msg.time}
                   </div>
                 </div>
@@ -2442,7 +2443,7 @@ export default function App() {
                 <button
                   key={i}
                   onClick={() => sendChatMessage(c)}
-                  style={{ whiteSpace: 'nowrap', background: '#EFF6FF', border: '1px solid #BFDBFE', color: '#1864E8', borderRadius: '12px', padding: '4px 10px', fontSize: '11px', fontWeight: '600', cursor: 'pointer' }}
+                  style={{ whiteSpace: 'nowrap', background: '#EFF6FF', border: '1px solid #BFDBFE', color: '#1864E8', borderRadius: '12px', padding: '4px 10px', fontSize: '14.5px', fontWeight: '600', cursor: 'pointer' }}
                 >
                   {c}
                 </button>
@@ -2457,11 +2458,11 @@ export default function App() {
                 value={chatInputText}
                 onChange={(e) => setChatInputText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') sendChatMessage(); }}
-                style={{ flex: 1, padding: '10px 14px', borderRadius: '20px', border: '1px solid #CBD5E1', fontSize: '13px', outline: 'none' }}
+                style={{ flex: 1, padding: '10px 14px', borderRadius: '20px', border: '1px solid #CBD5E1', fontSize: '14.5px', outline: 'none' }}
               />
               <button
                 onClick={() => sendChatMessage()}
-                style={{ background: '#1864E8', color: '#fff', border: 'none', borderRadius: '20px', padding: '0 16px', fontWeight: '700', fontSize: '12px', cursor: 'pointer' }}
+                style={{ background: '#1864E8', color: '#fff', border: 'none', borderRadius: '20px', padding: '0 16px', fontWeight: '700', fontSize: '13.5px', cursor: 'pointer' }}
               >
                 Send
               </button>
@@ -2476,7 +2477,7 @@ export default function App() {
           <div style={{ background: '#fff', borderRadius: '24px', maxWidth: '520px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '22px', boxShadow: '0 25px 60px rgba(0,0,0,0.5)', border: '1px solid #E2E8F0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #F1F5F9', paddingBottom: '12px', marginBottom: '16px' }}>
               <div>
-                <span style={{ fontSize: '10px', fontWeight: '800', background: '#FEF3C7', color: '#D97706', padding: '3px 8px', borderRadius: '6px' }}>
+                <span style={{ fontSize: '13.5px', fontWeight: '800', background: '#FEF3C7', color: '#D97706', padding: '3px 8px', borderRadius: '6px' }}>
                   ADMIN PORTAL
                 </span>
                 <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0B2545', marginTop: '4px' }}>
@@ -2495,13 +2496,13 @@ export default function App() {
               {/* Select Customer Request */}
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>
+                  <label style={{ fontSize: '13.5px', fontWeight: '700', color: '#0B2545' }}>
                     Select Customer Request to Quote:
                   </label>
                   <button
                     type="button"
                     onClick={loadAdminRequests}
-                    style={{ fontSize: '10px', color: '#1D4ED8', background: 'none', border: 'none', cursor: 'pointer', fontWeight: '600' }}
+                    style={{ fontSize: '13.5px', color: '#1D4ED8', background: 'none', border: 'none', cursor: 'pointer', fontWeight: '600' }}
                   >
                     🔄 Refresh
                   </button>
@@ -2509,13 +2510,13 @@ export default function App() {
 
                 {allBackendRequests.length === 0 ? (
                   <div style={{ background: '#FFFBEB', border: '1px dashed #F59E0B', borderRadius: '10px', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <span style={{ fontSize: '11px', color: '#B45309' }}>
+                    <span style={{ fontSize: '14.5px', color: '#B45309' }}>
                       No active requests found in database. Submit one from the app or generate a sample request:
                     </span>
                     <button
                       type="button"
                       onClick={handleCreateDemoRequest}
-                      style={{ background: '#F59E0B', color: '#071930', border: 'none', padding: '6px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', width: 'fit-content' }}
+                      style={{ background: '#F59E0B', color: '#071930', border: 'none', padding: '6px 12px', borderRadius: '6px', fontSize: '14.5px', fontWeight: '700', cursor: 'pointer', width: 'fit-content' }}
                     >
                       + Create Sample Customer Request
                     </button>
@@ -2525,7 +2526,7 @@ export default function App() {
                     <select
                       value={adminQuoteForm.requestId}
                       onChange={(e) => setAdminQuoteForm(prev => ({ ...prev, requestId: e.target.value }))}
-                      style={{ width: '100%', borderRadius: '10px', border: '1.5px solid #CBD5E1', padding: '9px 12px', fontSize: '12px', color: '#0F172A', outline: 'none', fontWeight: '600' }}
+                      style={{ width: '100%', borderRadius: '10px', border: '1.5px solid #CBD5E1', padding: '9px 12px', fontSize: '13.5px', color: '#0F172A', outline: 'none', fontWeight: '600' }}
                     >
                       {allBackendRequests.map((r) => (
                         <option key={r.id} value={r.id}>
@@ -2539,10 +2540,10 @@ export default function App() {
                       const sel = allBackendRequests.find(r => r.id === adminQuoteForm.requestId);
                       if (!sel) return null;
                       return (
-                        <div style={{ marginTop: '8px', background: '#F1F5F9', borderRadius: '8px', padding: '8px 10px', fontSize: '11px', color: '#334155', display: 'flex', flexDirection: 'column', gap: '3px', borderLeft: '3px solid #1D4ED8' }}>
+                        <div style={{ marginTop: '8px', background: '#F1F5F9', borderRadius: '8px', padding: '8px 10px', fontSize: '14.5px', color: '#334155', display: 'flex', flexDirection: 'column', gap: '3px', borderLeft: '3px solid #1D4ED8' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <span style={{ fontWeight: '700', color: '#0F172A' }}>Service: {sel.subServiceCode || sel.servicecode}</span>
-                            <span style={{ fontSize: '10px', background: '#E2E8F0', padding: '1px 6px', borderRadius: '4px', fontWeight: '700' }}>{sel.status}</span>
+                            <span style={{ fontSize: '13.5px', background: '#E2E8F0', padding: '1px 6px', borderRadius: '4px', fontWeight: '700' }}>{sel.status}</span>
                           </div>
                           <div><strong>Location & Slot:</strong> {sel.location} • {sel.preferredDate} ({sel.preferredTime})</div>
                           <div><strong>Issue Notes:</strong> {sel.issueDescription}</div>
@@ -2556,7 +2557,7 @@ export default function App() {
               {/* Itemized Materials & Labor Line Items */}
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: '#0B2545' }}>
+                  <label style={{ fontSize: '13.5px', fontWeight: '700', color: '#0B2545' }}>
                     Itemized Cost Breakdown (Line Items):
                   </label>
                   <button
@@ -2565,7 +2566,7 @@ export default function App() {
                       ...prev,
                       items: [...prev.items, { item: 'New Material / Labor Scope', qty: 1, unit: 'Unit', rate: 1000, amount: 1000 }]
                     }))}
-                    style={{ fontSize: '11px', fontWeight: '700', color: '#1D4ED8', background: '#EFF6FF', border: 'none', padding: '4px 8px', borderRadius: '6px', cursor: 'pointer' }}
+                    style={{ fontSize: '14.5px', fontWeight: '700', color: '#1D4ED8', background: '#EFF6FF', border: 'none', padding: '4px 8px', borderRadius: '6px', cursor: 'pointer' }}
                   >
                     + Add Item
                   </button>
@@ -2584,7 +2585,7 @@ export default function App() {
                             setAdminQuoteForm(prev => ({ ...prev, items: newItems }));
                           }}
                           placeholder="Item Description"
-                          style={{ flex: 1, border: '1px solid #CBD5E1', borderRadius: '6px', padding: '4px 8px', fontSize: '11px' }}
+                          style={{ flex: 1, border: '1px solid #CBD5E1', borderRadius: '6px', padding: '4px 8px', fontSize: '14.5px' }}
                         />
                         <button
                           type="button"
@@ -2592,7 +2593,7 @@ export default function App() {
                             const newItems = adminQuoteForm.items.filter((_, i) => i !== idx);
                             setAdminQuoteForm(prev => ({ ...prev, items: newItems }));
                           }}
-                          style={{ color: '#EF4444', background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}
+                          style={{ color: '#EF4444', background: 'none', border: 'none', cursor: 'pointer', fontSize: '13.5px', fontWeight: 'bold' }}
                         >
                           ✕
                         </button>
@@ -2611,7 +2612,7 @@ export default function App() {
                             setAdminQuoteForm(prev => ({ ...prev, items: newItems, subtotal: sub, taxGST: gst, grandtotal: sub + gst }));
                           }}
                           placeholder="Qty"
-                          style={{ border: '1px solid #CBD5E1', borderRadius: '6px', padding: '4px 6px', fontSize: '11px' }}
+                          style={{ border: '1px solid #CBD5E1', borderRadius: '6px', padding: '4px 6px', fontSize: '14.5px' }}
                         />
                         <input
                           type="text"
@@ -2622,7 +2623,7 @@ export default function App() {
                             setAdminQuoteForm(prev => ({ ...prev, items: newItems }));
                           }}
                           placeholder="Unit"
-                          style={{ border: '1px solid #CBD5E1', borderRadius: '6px', padding: '4px 6px', fontSize: '11px' }}
+                          style={{ border: '1px solid #CBD5E1', borderRadius: '6px', padding: '4px 6px', fontSize: '14.5px' }}
                         />
                         <input
                           type="number"
@@ -2637,9 +2638,9 @@ export default function App() {
                             setAdminQuoteForm(prev => ({ ...prev, items: newItems, subtotal: sub, taxGST: gst, grandtotal: sub + gst }));
                           }}
                           placeholder="Rate"
-                          style={{ border: '1px solid #CBD5E1', borderRadius: '6px', padding: '4px 6px', fontSize: '11px' }}
+                          style={{ border: '1px solid #CBD5E1', borderRadius: '6px', padding: '4px 6px', fontSize: '14.5px' }}
                         />
-                        <div style={{ fontSize: '11px', fontWeight: '800', color: '#1D4ED8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <div style={{ fontSize: '14.5px', fontWeight: '800', color: '#1D4ED8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                           ₹{item.amount}
                         </div>
                       </div>
@@ -2649,7 +2650,7 @@ export default function App() {
               </div>
 
               {/* Total Calculation Card */}
-              <div style={{ background: '#0B2545', color: '#fff', borderRadius: '12px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px' }}>
+              <div style={{ background: '#0B2545', color: '#fff', borderRadius: '12px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '14.5px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', opacity: 0.8 }}>
                   <span>Subtotal Cost:</span>
                   <span>₹{adminQuoteForm.subtotal}</span>

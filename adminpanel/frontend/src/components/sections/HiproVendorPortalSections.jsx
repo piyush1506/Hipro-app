@@ -2581,7 +2581,7 @@ export function HiproVendorDashboardOverview({
               <div className="text-lg sm:text-xl font-black text-slate-950 truncate">{vendorProfile.specialization || 'Adventure'}</div>
               <p className="text-[11px] text-slate-500 mt-0.5">{vendorProfile.city || 'Base Camp'}</p>
             </div>
-            <div className="text-[10px] font-bold text-amber-600">★ {vendorProfile.rating || 4.8} Operator Rating</div>
+            {Number(vendorProfile.rating) > 0 && <div className="text-[10px] font-bold text-slate-600">★ {vendorProfile.rating} Operator Rating</div>}
           </div>
 
           <button

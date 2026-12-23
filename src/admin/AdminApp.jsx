@@ -852,7 +852,7 @@ export default function AdminApp({
 
   if (currentUserRole === 'CIVIL_ENGINEER') {
     return (
-      <SiteEngineerPanel
+      <div className="hipro-admin-panel apple-theme">      <SiteEngineerPanel
         API_BASE={API_BASE}
         currentUserStaff={currentUserStaff}
         requests={requests.filter((r) => !isAdventureItem(r))}
@@ -863,12 +863,12 @@ export default function AdminApp({
         toast={toast}
         refreshRequests={fetchRequests}
       />
-    );
+      </div>    );
   }
 
   if (currentUserRole === 'TELECALLER') {
     return (
-      <TelecallerPanel
+      <div className="hipro-admin-panel apple-theme">      <TelecallerPanel
         API_BASE={API_BASE}
         currentUserStaff={currentUserStaff}
         userPermissions={userPermissions}
@@ -891,12 +891,12 @@ export default function AdminApp({
         toast={toast}
         fetchAllData={fetchAllData}
       />
-    );
+      </div>    );
   }
 
   if (currentUserRole === 'PURCHASE_PERSON') {
     return (
-      <PurchaserPanel
+      <div className="hipro-admin-panel apple-theme">      <PurchaserPanel
         API_BASE={API_BASE}
         currentUserStaff={currentUserStaff}
         vendors={vendors.filter((v) => !isAdventureVendor(v))}
@@ -907,11 +907,11 @@ export default function AdminApp({
         fetchVendors={fetchVendors}
         fetchQuotations={fetchQuotations}
       />
-    );
+      </div>    );
   }
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900 text-sm">
+    <div className="hipro-admin-panel apple-theme min-h-screen flex bg-slate-50 text-slate-900 text-sm">
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
@@ -922,14 +922,14 @@ export default function AdminApp({
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-60 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         } md:translate-x-0`}
       >
         <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
           <div>
-            <div className="font-bold text-base tracking-tight text-slate-900 leading-none">HIPRO</div>
-            <div className="text-xs text-slate-500 mt-0.5">
+            <div className="font-bold text-lg tracking-tight text-slate-900 leading-none">HIPRO</div>
+            <div className="text-sm text-slate-500 mt-0.5">
               {ROLE_SUBTITLES[currentUserRole] || 'Admin Panel'}
             </div>
           </div>
@@ -945,7 +945,7 @@ export default function AdminApp({
         {/* Top Category Workspace Switcher */}
         <div className="px-2.5 pt-3 pb-1 border-b border-slate-100">
           {currentUserRole === 'CIVIL_ENGINEER' ? (
-            <div className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5">
+            <div className="px-3 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold flex items-center justify-center gap-1.5">
               <Building2 className="w-3.5 h-3.5 shrink-0" />
               <span>Construction Desk</span>
             </div>
@@ -954,7 +954,7 @@ export default function AdminApp({
             <button
               type="button"
               onClick={() => switchWorkspace('construction')}
-              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+              className={`px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                 adminWorkspace === 'construction'
                   ? 'bg-slate-900 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -966,7 +966,7 @@ export default function AdminApp({
             <button
               type="button"
               onClick={() => switchWorkspace('adventure')}
-              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+              className={`px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                 adminWorkspace === 'adventure'
                   ? 'bg-[#0F766E] text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -1005,7 +1005,7 @@ export default function AdminApp({
                         setActiveTab(item.id);
                         setSidebarOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium transition-colors ${
                         active
                           ? (adminWorkspace === 'adventure' ? 'bg-[#0F766E] text-white shadow-xs' : 'bg-blue-600 text-white shadow-xs')
                           : (adminWorkspace === 'adventure' ? 'text-slate-600 hover:bg-teal-50 hover:text-[#0F766E]' : 'text-slate-600 hover:bg-blue-50 hover:text-blue-700')
@@ -1032,7 +1032,7 @@ export default function AdminApp({
           })}
         </nav>
 
-        <div className="p-3 border-t border-slate-200 space-y-2 text-xs">
+        <div className="p-3 border-t border-slate-200 space-y-2 text-sm">
           <div className="px-2 py-1.5 bg-slate-50 rounded-lg border border-slate-200">
             <div className="font-semibold text-slate-800 truncate">
               {currentUserStaff?.name || 'Admin'}
@@ -1063,7 +1063,7 @@ export default function AdminApp({
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 md:ml-60 flex flex-col min-w-0">
+      <div className="flex-1 md:ml-64 flex flex-col min-w-0">
         <PwaOfflineBanner isOnline={adminPwa.isOnline} />
         <header className="h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
           <div className="flex items-center gap-3">

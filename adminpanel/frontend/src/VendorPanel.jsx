@@ -868,7 +868,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   }
 
   return (
-    <div className="min-h-[100dvh] overflow-x-hidden flex bg-slate-50 text-slate-900 font-sans text-[14px] font-[500] antialiased tracking-[-0.01em] selection:bg-red-100 selection:text-red-900">
+    <div className="hipro-admin-panel apple-theme min-h-[100dvh] overflow-x-hidden flex bg-slate-50 text-slate-900 font-sans text-[14px] font-[500] antialiased tracking-[-0.01em] selection:bg-red-100 selection:text-red-900">
 
       {/* Mobile Drawer Backdrop */}
       {sidebarOpen && (

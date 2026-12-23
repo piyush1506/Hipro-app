@@ -1,3 +1,4 @@
+import { localDay, visitDay, loadPages, syncPanel, loadEngineers } from '../../utils/panelData.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   ArrowLeft,
@@ -148,7 +149,7 @@ export default function TelecallerPanel({
   });
 
   const [submitting, setSubmitting] = useState(false);
-  const todayIso = new Date().toISOString().split('T')[0];
+  const todayIso = localDay();
 
   const notify = (msg, type = 'info') => {
     if (showToastMsg) showToastMsg(msg, type);
@@ -157,56 +158,49 @@ export default function TelecallerPanel({
   const fetchLeads = async () => {
     setLoadingLeads(true);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/leads?limit=100`, {
-        headers: getAuthHeaders(),
-      });
-      const data = await res.json();
+      const data = await loadPages(API_BASE, 'leads', getAuthHeaders());
       if (data.success) {
         setLeads(Array.isArray(data.leads) ? data.leads : []);
         setCountsByStatus(data.countsByStatus || {});
       }
     } catch (err) {
       console.error('Telecaller fetch leads error:', err);
+      notify('Unable to load leads. Please retry.', 'error');
+      return false;
     } finally {
       setLoadingLeads(false);
     }
   };
 
   const canAssignEngineer = userPermissions.includes('*') || userPermissions.includes('leads.assign');
-  const canFetchStaff = userPermissions.includes('*') || userPermissions.includes('rbac.manage');
-
   const fetchEngineers = async () => {
-    if (!canFetchStaff) return;
+    if (!canAssignEngineer) return;
     try {
-      const res = await fetch(`${API_BASE}/api/v1/staff`, { headers: getAuthHeaders() });
-      const data = await res.json();
-      if (data.success && Array.isArray(data.staff)) {
-        const engs = data.staff.filter(
-          (s) => s.isActive !== false && ['CIVIL_ENGINEER', 'SUPER_ADMIN'].includes(s.role?.name)
-        );
-        setEngineers(engs);
-        if (engs.length > 0 && !assignEngineerId) setAssignEngineerId(engs[0].id);
-      }
-    } catch (err) {
-      console.error('Fetch engineers error:', err);
+      const list = await loadEngineers(API_BASE, getAuthHeaders());
+      setEngineers(list);
+      setAssignEngineerId(previous =>
+        list.some(person => person.id === previous) ? previous : ''
+      );
+    } catch (error) {
+      setEngineers([]);
+      setAssignEngineerId('');
+      notify('Unable to load engineers. Please refresh.', 'error');
+      return false;
     }
   };
 
-  const syncAll = async (showFeedback = false) => {
-    setIsSyncing(true);
-    await Promise.all([
-      fetchLeads(),
-      fetchEngineers(),
-      fetchAllData ? fetchAllData(false) : Promise.resolve(),
-    ]);
-    setIsSyncing(false);
-    if (showFeedback) notify('Call desk synced', 'success');
-  };
+  const syncAll = () => syncPanel(
+    [fetchLeads, fetchEngineers, () => fetchAllData?.(false)],
+    setIsSyncing, notify, 'Call desk synced'
+  );
 
   useEffect(() => {
     fetchLeads();
-    fetchEngineers();
   }, []);
+
+  useEffect(() => {
+    fetchEngineers();
+  }, [canAssignEngineer]);
 
   const newLeads = useMemo(() => leads.filter((l) => l.status === 'NEW'), [leads]);
   const contactedLeads = useMemo(() => leads.filter((l) => l.status === 'CONTACTED'), [leads]);
@@ -221,7 +215,9 @@ export default function TelecallerPanel({
 
   const filteredLeads = useMemo(() => {
     let list = leads;
-    if (leadFilter !== 'ALL') {
+    if (leadFilter === 'QUALIFIED') {
+      list = verifiedLeads;
+    } else if (leadFilter !== 'ALL') {
       list = list.filter((l) => l.status === leadFilter);
     }
     const q = searchQuery.trim().toLowerCase();
@@ -230,12 +226,12 @@ export default function TelecallerPanel({
       [l.leadNumber, l.customerName, l.customerPhone, l.serviceName, l.subServiceName, l.city, l.location]
         .some((f) => String(f || '').toLowerCase().includes(q))
     );
-  }, [leads, leadFilter, searchQuery]);
+  }, [leads, verifiedLeads, leadFilter, searchQuery]);
 
   const openVerifyModal = (lead) => {
     setVerifyLeadModal(lead);
     setVerifyNotes(lead.telecallerNotes || '');
-    setVerifyDate(/^\d{4}-\d{2}-\d{2}$/.test(String(lead.preferredDate || '')) ? lead.preferredDate : todayIso);
+    setVerifyDate(visitDay(lead.preferredDate, todayIso));
     setVerifyTime(lead.preferredTime || 'Morning (10:00 AM - 01:00 PM)');
   };
 
@@ -254,7 +250,7 @@ export default function TelecallerPanel({
         notify('Marked as Contacted', 'success');
         setContactModalLead(null);
         await fetchLeads();
-        if (selectedLead?.id === contactModalLead.id && data.lead) setSelectedLead(data.lead);
+        if (data.lead) setSelectedLead(prev => prev?.id === contactModalLead.id ? { ...prev, ...data.lead } : prev);
       } else {
         notify(data.message || 'Could not update lead', 'error');
       }
@@ -284,7 +280,7 @@ export default function TelecallerPanel({
         notify(data.message || 'Lead Verified & Qualified!', 'success');
         setVerifyLeadModal(null);
         await fetchLeads();
-        if (selectedLead?.id === verifyLeadModal.id && data.lead) setSelectedLead(data.lead);
+        if (data.lead) setSelectedLead(prev => prev?.id === verifyLeadModal.id ? { ...prev, ...data.lead } : prev);
       } else {
         notify(data.message || 'Verification failed', 'error');
       }
@@ -326,15 +322,24 @@ export default function TelecallerPanel({
       notify('Site Engineers do not work in the Adventure category.', 'error');
       return;
     }
+    if (!engineers.length) {
+      notify('No engineers available. Refresh or contact your admin.', 'error');
+      return;
+    }
+    setAssignEngineerId(engineers.some(person => person.id === lead.assignedToId) ? lead.assignedToId : '');
     setAssignModalLead(lead);
-    setAssignDate(/^\d{4}-\d{2}-\d{2}$/.test(String(lead.preferredDate || '')) ? lead.preferredDate : todayIso);
+    setAssignDate(visitDay(lead.preferredDate, todayIso));
     setAssignTime(lead.preferredTime || 'Morning (10:00 AM - 01:00 PM)');
     setAssignNotes('');
   };
 
   const handleAssignEngineerSubmit = async (e) => {
     e.preventDefault();
-    if (!assignModalLead || !assignEngineerId) return;
+    if (!assignModalLead || !canAssignEngineer) return;
+    if (!engineers.some(person => person.id === assignEngineerId)) {
+      notify('Select an available engineer', 'error');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch(`${API_BASE}/api/v1/leads/${assignModalLead.id}/assign`, {
@@ -352,7 +357,7 @@ export default function TelecallerPanel({
         notify(data.message || 'Site Engineer assigned', 'success');
         setAssignModalLead(null);
         await fetchLeads();
-        if (selectedLead?.id === assignModalLead.id && data.lead) setSelectedLead(data.lead);
+        if (data.lead) setSelectedLead(prev => prev?.id === assignModalLead.id ? { ...prev, ...data.lead } : prev);
       } else {
         notify(data.message || 'Assignment failed', 'error');
       }
@@ -425,7 +430,7 @@ export default function TelecallerPanel({
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col pb-20 md:pb-6">
+    <div className="hipro-admin-panel apple-theme min-h-screen bg-slate-50 text-slate-900 flex flex-col pb-20 md:pb-6">
       {/* Toast Notification */}
       {toast && (
         <div
@@ -469,7 +474,7 @@ export default function TelecallerPanel({
             <PwaInstallButton pwa={pwa} panelName="Telecaller Desk" />
             <button
               type="button"
-              onClick={() => syncAll(true)}
+              onClick={() => syncAll()}
               disabled={isSyncing}
               aria-label="Sync leads"
               className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
@@ -567,7 +572,7 @@ export default function TelecallerPanel({
               <button
                 type="button"
                 onClick={() => {
-                  setLeadFilter('VERIFIED');
+                  setLeadFilter('QUALIFIED');
                   setScreen('leads');
                 }}
                 className="text-left p-3.5 rounded-2xl bg-white border border-slate-200"
@@ -731,6 +736,7 @@ export default function TelecallerPanel({
                 { id: 'ALL', label: `All (${leads.length})` },
                 { id: 'NEW', label: `New (${countsByStatus.NEW ?? newLeads.length})` },
                 { id: 'CONTACTED', label: `Contacted (${countsByStatus.CONTACTED ?? contactedLeads.length})` },
+                { id: 'QUALIFIED', label: `Qualified (${verifiedLeads.length})` },
                 { id: 'VERIFIED', label: `Verified (${countsByStatus.VERIFIED ?? 0})` },
                 { id: 'REJECTED', label: `Rejected (${countsByStatus.REJECTED ?? 0})` },
               ].map((chip) => (
@@ -1007,7 +1013,7 @@ export default function TelecallerPanel({
                   </>
                 )}
 
-                {selectedLead.status === 'VERIFIED' && canAssignEngineer && engineers.length > 0 && !isAdventureItem(selectedLead) && (
+                {selectedLead.status === 'VERIFIED' && canAssignEngineer && !isAdventureItem(selectedLead) && (
                   <button
                     type="button"
                     onClick={() => openAssignModal(selectedLead)}
@@ -1266,9 +1272,10 @@ export default function TelecallerPanel({
                 onChange={(e) => setAssignEngineerId(e.target.value)}
                 className="w-full p-2.5 text-xs border border-slate-200 rounded-xl bg-slate-50"
               >
+                <option value="">Select an engineer</option>
                 {engineers.map((eng) => (
                   <option key={eng.id} value={eng.id}>
-                    {eng.name} ({eng.phone || eng.email})
+                    {eng.name}{eng.phone || eng.email ? ' (' + (eng.phone || eng.email) + ')' : ''}
                   </option>
                 ))}
               </select>

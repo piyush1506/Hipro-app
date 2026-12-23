@@ -878,7 +878,7 @@ export default function PurchaserPanel({
                       <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-500">
                         <span className="inline-flex items-center gap-0.5 text-amber-600 font-semibold">
                           <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                          {(v.rating || 4.5).toFixed(1)}
+                          {Number(v.rating) > 0 ? Number(v.rating).toFixed(1) : '—'}
                         </span>
                         <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold text-[10px]">
                           {v.empanelmentStatus || v.status || 'Active'}
