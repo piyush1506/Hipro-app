@@ -230,6 +230,8 @@ process.on('unhandledRejection', (reason, promise) => {
 async function ensureMissingColumns() {
   const prisma = require('./prisma');
   const statements = [
+    `CREATE TABLE IF NOT EXISTS "VendorPush" (endpoint TEXT PRIMARY KEY, "vendorId" TEXT NOT NULL REFERENCES "Vendor"(id) ON DELETE CASCADE, p256dh TEXT NOT NULL, auth TEXT NOT NULL)`,
+    `ALTER TABLE "Vendor" ADD COLUMN IF NOT EXISTS "verificationManagedByAdmin" BOOLEAN NOT NULL DEFAULT false`,
     `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "inspectionFee" DOUBLE PRECISION`,
     `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "razorpayPaymentId" TEXT`,
     `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "razorpayOrderId" TEXT`,
@@ -252,11 +254,10 @@ async function ensureMissingColumns() {
   console.log('✅ Schema column check complete');
 }
 
-server.listen(PORT, '0.0.0.0', () => {
+ensureMissingColumns().then(() => server.listen(PORT, '0.0.0.0', () => {
   console.log(`=========================================`);
   console.log(`🚀 Hipro Backend API running on port ${PORT}`);
   console.log(`💬 Socket.io Real-Time Chat Engine: Active`);
   console.log(`📡 API Base: http://localhost:${PORT}/api/v1`);
   console.log(`=========================================`);
-  ensureMissingColumns().catch((err) => console.warn('ensureMissingColumns error:', err.message));
-});
+}));

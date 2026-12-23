@@ -26,6 +26,7 @@ const {
   optionalAuth,
   requireAdmin,
   requireVendor,
+  requireApprovedVendor,
   preventVendorIDOR
 } = require('../middleware/auth');
 
@@ -78,7 +79,14 @@ router.patch('/assign/:requestId', authenticate, requireAdmin, assignVendorToReq
 // Vendor-facing operational endpoints
 router.get('/requests', optionalAuth, getVendorRequests);
 router.get('/my-quotes', authenticate, requireVendor, preventVendorIDOR, getMyVendorQuotes);
-router.get('/my-jobs', authenticate, requireVendor, preventVendorIDOR, getMyVendorJobs);
+const { subscription } = require('../services/vendorPush');
+router.get('/push', authenticate, requireVendor, subscription);
+router.post('/push', authenticate, requireVendor, subscription);
+router.delete('/push', authenticate, requireVendor, subscription);
+router.get('/my-jobs', authenticate, requireVendor, preventVendorIDOR, (req, res, next) => {
+  if (req.query.sessionOnly === '1') return res.json({ success: true });
+  return requireApprovedVendor(req, res, next);
+}, getMyVendorJobs);
 
 // Admin status & KYC toggles (must match specific subpaths before generic /:id)
 router.patch('/:id/status', authenticate, requireAdmin, toggleVendorStatus);

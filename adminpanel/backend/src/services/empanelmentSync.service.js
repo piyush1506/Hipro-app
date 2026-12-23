@@ -424,8 +424,8 @@ function mapEmpanelmentToVendor(app) {
         : `${app.experienceYears} Years`)
     : 'Verified Partner';
 
-  const empStatus = String(app.status || 'SUBMITTED').toUpperCase();
-  const isBlocked = empStatus === 'BLACKLISTED' || empStatus === 'REJECTED';
+  const empStatus = String(app.status || 'SUBMITTED').trim().toUpperCase();
+  const isBlocked = ['REJECTED', 'BLACKLISTED', 'SUSPENDED', 'BLOCKED'].includes(empStatus);
 
   return {
     name: contactName,
@@ -782,9 +782,23 @@ async function upsertSyncedVendor(app, fallbackPhone) {
       delete updatePayload.laborCategories;
       delete updatePayload.materialCategories;
     }
-    const vendor = await prisma.vendor.update({
-      where: { id: existing.id },
-      data: updatePayload,
+    // Import profile fields independently. Test ownership at write time so an
+    // approval or revocation during a remote fetch cannot be overwritten.
+    const { empanelmentStatus, documentsVerified, status, ...profile } = updatePayload;
+    const denied = ['REJECTED', 'BLACKLISTED', 'SUSPENDED', 'BLOCKED'].includes(empanelmentStatus);
+    const vendor = await prisma.$transaction(async (tx) => {
+      const id = existing.id;
+      if (denied) {
+        // A remote restriction takes precedence and requires a fresh review.
+        Object.assign(profile, { status: 'inactive', empanelmentStatus, documentsVerified: false });
+      } else {
+        await tx.vendor.updateMany({
+          where: { id, verificationManagedByAdmin: false },
+          data: { empanelmentStatus, documentsVerified },
+        });
+      }
+      // A routine import must never reactivate a disabled account.
+      return tx.vendor.update({ where: { id }, data: profile });
     });
     return { action: 'updated', vendor };
   }

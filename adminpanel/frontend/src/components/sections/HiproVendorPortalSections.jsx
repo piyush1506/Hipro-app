@@ -1,3 +1,4 @@
+import { verificationCode, canAccessVendorWork } from '../../vendorVerification';
 import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck,
@@ -224,7 +225,7 @@ export function VendorProfileImageControl({
               type="button"
               disabled={uploading}
               onClick={handleRemoveImage}
-              className="px-3.5 py-2.5 rounded-xl border border-slate-200 hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-xs font-bold text-slate-600 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+              className="px-3.5 py-2.5 rounded-xl border border-slate-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-xs font-bold text-slate-600 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>{t('Remove', 'हटाएं')}</span>
@@ -251,7 +252,7 @@ export function VendorProfileImageControl({
         </span>
         <input type="file" accept="image/*" onChange={handleImageChange} disabled={uploading} className="hidden" />
       </label>
-      <label className={`text-[11px] font-bold cursor-pointer hover:underline ${accent === 'adventure' ? 'text-[#0F766E]' : 'text-[#dc2626]'} ${uploading ? 'opacity-60 pointer-events-none' : ''}`}>
+      <label className={`text-[11px] font-bold cursor-pointer hover:underline ${accent === 'adventure' ? 'text-[#0F766E]' : 'text-[#007AFF]'} ${uploading ? 'opacity-60 pointer-events-none' : ''}`}>
         {uploading
           ? t('Uploading...', 'अपलोड...')
           : vendorProfile.imageUrl
@@ -306,7 +307,7 @@ function ContactlessNfc({ className = '', style }) {
 
 function CardPinSvg({ style }) {
   return (
-    <svg viewBox="0 0 24 24" style={style} className="shrink-0" fill="#D9232A" xmlns="http://www.w3.org/2000/svg">
+    <svg viewBox="0 0 24 24" style={style} className="shrink-0" fill="#007AFF" xmlns="http://www.w3.org/2000/svg">
       <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z" />
     </svg>
   );
@@ -466,7 +467,7 @@ function UnifiedCardFront({
     >
       {/* Top Header Banner */}
       <div
-        className="flex items-center justify-between text-white shrink-0 relative z-10 border-b border-[#D9232A]"
+        className="flex items-center justify-between text-white shrink-0 relative z-10 border-b border-[#007AFF]"
         style={{
           background: 'linear-gradient(135deg, #0A234E 0%, #0F2C59 70%, #081C3E 100%)',
           height: '14.8cqw',
@@ -488,7 +489,7 @@ function UnifiedCardFront({
           </div>
           <div className="min-w-0">
             <div className="font-black tracking-wide leading-none whitespace-nowrap" style={{ fontSize: '3.55cqw' }}>
-              HINDUSTAN<span className="text-[#D9232A]">PROJECTS</span>
+              HINDUSTAN<span className="text-[#007AFF]">PROJECTS</span>
             </div>
             <p
               className="tracking-wider text-sky-100 uppercase font-semibold leading-none whitespace-nowrap"
@@ -619,7 +620,7 @@ function UnifiedCardFront({
             <p className="font-black leading-tight truncate flex items-center" style={{ fontSize: '2.35cqw', marginTop: '0.22cqw', gap: '0.5cqw' }}>
               <span className="text-[#0A234E] font-extrabold truncate">{category}</span>
               <span className="text-slate-400 font-normal">•</span>
-              <span className="text-[#D9232A] font-black shrink-0">[{currentTier?.code || 'CLASS-C'}]</span>
+              <span className="text-[#007AFF] font-black shrink-0">[{currentTier?.code || 'CLASS-C'}]</span>
             </p>
           </div>
 
@@ -651,7 +652,7 @@ function UnifiedCardFront({
           >
             <div className="w-full h-full rounded-full bg-white flex flex-col items-center justify-center p-0.5 leading-none text-center shadow-inner">
               <img src="/hipro-logo.jpg" alt="HiPRO Seal" style={{ width: '6.4cqw', height: 'auto', maxHeight: '4.6cqw' }} className="object-contain" />
-              <span className="font-black text-[#D9232A] tracking-wider uppercase font-sans" style={{ fontSize: '1.12cqw', marginTop: '0.25cqw', lineHeight: 1 }}>
+              <span className="font-black text-[#007AFF] tracking-wider uppercase font-sans" style={{ fontSize: '1.12cqw', marginTop: '0.25cqw', lineHeight: 1 }}>
                 VERIFIED
               </span>
             </div>
@@ -679,7 +680,7 @@ function UnifiedCardFront({
 
       {/* Bottom Footer Bar */}
       <div
-        className="bg-[#0A234E] border-t border-[#D9232A] flex items-center justify-between text-white shrink-0 relative z-10 font-mono whitespace-nowrap overflow-hidden"
+        className="bg-[#0A234E] border-t border-[#007AFF] flex items-center justify-between text-white shrink-0 relative z-10 font-mono whitespace-nowrap overflow-hidden"
         style={{ height: '6.4cqw', padding: '0 2.5cqw', borderTopWidth: '0.38cqw', fontSize: '1.42cqw' }}
       >
         <div className="flex items-center text-white font-semibold whitespace-nowrap shrink-0" style={{ gap: '0.85cqw' }}>
@@ -726,7 +727,7 @@ function UnifiedCardBack({
         aspectRatio: '85.6 / 53.98',
       }}
     >
-      <div className="bg-[#0A234E] w-full shrink-0 border-b border-[#D9232A]" style={{ height: '2.3cqw', borderBottomWidth: '0.48cqw' }} />
+      <div className="bg-[#0A234E] w-full shrink-0 border-b border-[#007AFF]" style={{ height: '2.3cqw', borderBottomWidth: '0.48cqw' }} />
 
       <div className="bg-[#1E293B] w-full shrink-0 flex items-center relative" style={{ height: '8.2cqw', padding: '0 2.8cqw' }}>
         <div className="w-full bg-slate-600/60 rounded-sm" style={{ height: '1.9cqw' }} />
@@ -756,7 +757,7 @@ function UnifiedCardBack({
               Authorized Signatory
             </span>
           </div>
-          <div className="rounded-md bg-[#0A234E] text-white border border-[#D9232A] flex flex-col items-center justify-center shrink-0 shadow-xs" style={{ height: '8.4cqw', padding: '0 2.2cqw', borderWidth: '0.28cqw' }}>
+          <div className="rounded-md bg-[#0A234E] text-white border border-[#007AFF] flex flex-col items-center justify-center shrink-0 shadow-xs" style={{ height: '8.4cqw', padding: '0 2.2cqw', borderWidth: '0.28cqw' }}>
             <span className="text-sky-200 font-mono font-bold tracking-wider leading-none" style={{ fontSize: '1.22cqw' }}>
               VERIFIED VENDOR ID
             </span>
@@ -779,8 +780,8 @@ function UnifiedCardBack({
           </div>
           <div className="w-[1px] bg-amber-400" style={{ height: '2.4cqw' }} />
           <div className="flex items-center text-slate-900" style={{ gap: '0.8cqw' }}>
-            <span className="font-black text-[#D9232A]">VALID THRU:</span>
-            <span className="font-black text-[#D9232A]">{validThru}</span>
+            <span className="font-black text-[#007AFF]">VALID THRU:</span>
+            <span className="font-black text-[#007AFF]">{validThru}</span>
           </div>
           <div className="w-[1px] bg-amber-400" style={{ height: '2.4cqw' }} />
           <div className="flex items-center text-emerald-700 font-black" style={{ gap: '0.5cqw' }}>
@@ -813,13 +814,13 @@ function UnifiedCardBack({
 
         <div className="flex-1 text-right text-slate-800 min-w-0" style={{ fontSize: '1.34cqw', display: 'flex', flexDirection: 'column', gap: '0.28cqw' }}>
           <p className="font-black text-[#0A234E] leading-tight" style={{ fontSize: '2.05cqw' }}>
-            HINDUSTAN <span className="text-[#D9232A]">PROJECTS</span>
+            HINDUSTAN <span className="text-[#007AFF]">PROJECTS</span>
           </p>
           <p className="leading-tight line-clamp-2 flex items-start justify-end" style={{ gap: '0.4cqw' }}>
             <CardPinSvg style={{ width: '1.5cqw', height: '1.5cqw', marginTop: '0.1cqw' }} />
             <span>{officialAddress}</span>
           </p>
-          <p className="font-mono font-bold text-[#D9232A] leading-tight flex items-center justify-end" style={{ fontSize: '1.42cqw', gap: '0.4cqw' }}>
+          <p className="font-mono font-bold text-[#007AFF] leading-tight flex items-center justify-end" style={{ fontSize: '1.42cqw', gap: '0.4cqw' }}>
             <CardGlobeSvg style={{ width: '1.5cqw', height: '1.5cqw' }} stroke="#0A234E" />
             <span>{officialWebsite}</span>
           </p>
@@ -829,7 +830,7 @@ function UnifiedCardBack({
 
       <div className="flex w-full shrink-0" style={{ height: '1.7cqw' }}>
         <div className="bg-[#0A234E] flex-1" />
-        <div className="bg-[#D9232A] w-1/3" />
+        <div className="bg-[#007AFF] w-1/3" />
       </div>
     </div>
   );
@@ -890,7 +891,7 @@ function buildStandalonePrintHtml(props, logoUrl, baseHref) {
     .sheet-header-left { display: flex; align-items: center; gap: 2mm; }
     .sheet-header-logo { height: 6mm; width: auto; object-fit: contain; }
     .sheet-header-title { font-size: 3.1mm; font-weight: 900; color: #0F2C59; letter-spacing: 0.25mm; line-height: 1.1; }
-    .sheet-header-title span { color: #D9232A; }
+    .sheet-header-title span { color: #007AFF; }
     .sheet-header-sub { font-size: 1.75mm; color: #475569; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.2; }
     .sheet-header-id { font-size: 2.3mm; font-weight: 800; color: #334155; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     .cards-row { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 1.8mm; width: 100%; page-break-inside: avoid; break-inside: avoid; }
@@ -899,12 +900,12 @@ function buildStandalonePrintHtml(props, logoUrl, baseHref) {
     .fold-line { flex: 1; width: 0; border-left: 0.3mm dashed #94a3b8; }
     .fold-label { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 1.55mm; font-weight: 800; color: #64748b; letter-spacing: 0.25mm; padding: 1.2mm 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
     .card { width: 85.6mm; height: 53.98mm; display: flex; flex-direction: column; justify-content: space-between; background: #ffffff; position: relative; overflow: hidden; }
-    .front-header { height: 12.6mm; background: linear-gradient(135deg, #0A234E 0%, #0F2C59 70%, #081C3E 100%); border-bottom: 0.48mm solid #D9232A; padding: 0 2.15mm; display: flex; align-items: center; justify-content: space-between; color: #ffffff; flex-shrink: 0; }
+    .front-header { height: 12.6mm; background: linear-gradient(135deg, #0A234E 0%, #0F2C59 70%, #081C3E 100%); border-bottom: 0.48mm solid #007AFF; padding: 0 2.15mm; display: flex; align-items: center; justify-content: space-between; color: #ffffff; flex-shrink: 0; }
     .front-brand { display: flex; align-items: center; gap: 1.55mm; min-width: 0; }
     .front-logo-pill { width: 8.7mm; height: 8.7mm; padding: 0.85mm; border-radius: 1.35mm; background: #ffffff; border: 0.15mm solid #e2e8f0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .front-logo-pill img { width: 100%; height: 100%; object-fit: contain; }
     .front-title { font-size: 3.04mm; font-weight: 900; letter-spacing: 0.18mm; line-height: 1; white-space: nowrap; }
-    .front-title span { color: #D9232A; }
+    .front-title span { color: #007AFF; }
     .front-sub { font-size: 1.22mm; color: #e0f2fe; font-weight: 700; letter-spacing: 0.12mm; margin-top: 0.48mm; line-height: 1; white-space: nowrap; text-transform: uppercase; }
     .front-chip-wrap { display: flex; align-items: center; gap: 1.1mm; flex-shrink: 0; }
     .front-body { flex: 1; min-height: 0; padding: 1.3mm 2.05mm; display: flex; align-items: stretch; justify-content: space-between; gap: 1.5mm; background: linear-gradient(122deg, #ffffff 0%, #ffffff 30%, #f1f5f9 42%, #ffffff 52%, #eff6ff 66%, #ffffff 78%, #f8fafc 100%); position: relative; }
@@ -923,19 +924,19 @@ function buildStandalonePrintHtml(props, logoUrl, baseHref) {
     .field-lbl { display: block; font-size: 1.1mm; font-weight: 700; color: #475569; letter-spacing: 0.12mm; text-transform: uppercase; line-height: 1; }
     .field-firm { font-size: 2.52mm; font-weight: 900; color: #0A234E; line-height: 1.15; margin-top: 0.2mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .field-person { font-size: 2.22mm; font-weight: 800; color: #0A234E; line-height: 1.15; margin-top: 0.2mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .field-cat { font-size: 2.18mm; font-weight: 900; color: #D9232A; line-height: 1.15; margin-top: 0.2mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .field-cat { font-size: 2.18mm; font-weight: 900; color: #007AFF; line-height: 1.15; margin-top: 0.2mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .field-loc { font-size: 1.84mm; font-weight: 700; color: #0f172a; line-height: 1.15; margin-top: 0.2mm; display: flex; align-items: center; gap: 0.45mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .right-col { width: 14.4mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; flex-shrink: 0; position: relative; z-index: 2; }
     .seal-ring { width: 11.5mm; height: 11.5mm; border-radius: 50%; padding: 0.98mm; background: conic-gradient(from 40deg, #FACC15, #EF4444, #9333EA, #1D4ED8, #06B6D4, #22C55E, #FACC15); display: flex; align-items: center; justify-content: center; }
     .seal-inner { width: 100%; height: 100%; border-radius: 50%; background: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
     .seal-inner img { width: 5.5mm; height: auto; max-height: 4.0mm; object-fit: contain; }
-    .seal-txt { font-size: 0.96mm; font-weight: 900; color: #D9232A; letter-spacing: 0.12mm; margin-top: 0.2mm; line-height: 1; }
+    .seal-txt { font-size: 0.96mm; font-weight: 900; color: #007AFF; letter-spacing: 0.12mm; margin-top: 0.2mm; line-height: 1; }
     .qr-wrap { display: flex; flex-direction: column; align-items: center; }
     .qr-frame { width: 11.6mm; height: 11.6mm; border-radius: 1.1mm; background: #ffffff; padding: 0.38mm; border: 0.38mm solid #0A234E; display: flex; align-items: center; justify-content: center; }
     .qr-img { width: 100%; height: 100%; object-fit: contain; display: block; }
     .qr-txt { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.0mm; font-weight: 800; color: #0A234E; letter-spacing: 0.08mm; margin-top: 0.3mm; white-space: nowrap; }
-    .front-footer { height: 5.5mm; background: #0A234E; border-top: 0.35mm solid #D9232A; padding: 0 2.15mm; display: flex; align-items: center; justify-content: space-between; color: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.22mm; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
-    .back-top-trim { height: 1.95mm; background: #0A234E; border-bottom: 0.42mm solid #D9232A; flex-shrink: 0; }
+    .front-footer { height: 5.5mm; background: #0A234E; border-top: 0.35mm solid #007AFF; padding: 0 2.15mm; display: flex; align-items: center; justify-content: space-between; color: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.22mm; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+    .back-top-trim { height: 1.95mm; background: #0A234E; border-bottom: 0.42mm solid #007AFF; flex-shrink: 0; }
     .mag-stripe { height: 7.0mm; background: #1E293B; padding: 0 2.4mm; display: flex; align-items: center; flex-shrink: 0; }
     .mag-inner { width: 100%; height: 1.6mm; background: rgba(100, 116, 139, 0.55); }
     .back-notice { padding: 0.72mm 2.4mm; border-bottom: 0.18mm solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; font-size: 1.24mm; font-weight: 600; color: #334155; background: #ffffff; white-space: nowrap; overflow: hidden; }
@@ -945,7 +946,7 @@ function buildStandalonePrintHtml(props, logoUrl, baseHref) {
     .back-sig-box { flex: 1; height: 7.2mm; background: #EEF4FB; border-radius: 0.9mm; border: 0.22mm solid #cbd5e1; padding: 0 1.85mm; display: flex; align-items: center; justify-content: space-between; }
     .back-sig-script { font-family: Georgia, serif; font-style: italic; font-weight: 700; font-size: 2.65mm; color: #0A234E; }
     .back-sig-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.1mm; color: #475569; font-weight: 700; text-transform: uppercase; }
-    .back-ver-box { height: 7.2mm; padding: 0 1.85mm; border-radius: 0.9mm; background: #0A234E; border: 0.25mm solid #D9232A; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; }
+    .back-ver-box { height: 7.2mm; padding: 0 1.85mm; border-radius: 0.9mm; background: #0A234E; border: 0.25mm solid #007AFF; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; }
     .back-ver-lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.05mm; color: #bae6fd; font-weight: 700; line-height: 1; }
     .back-ver-id { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 2.05mm; color: #FACC15; font-weight: 900; line-height: 1; margin-top: 0.32mm; }
     .back-terms { font-size: 1.25mm; font-weight: 500; color: #1e293b; line-height: 1.3; text-align: left; display: flex; flex-direction: column; gap: 0.3mm; }
@@ -957,7 +958,7 @@ function buildStandalonePrintHtml(props, logoUrl, baseHref) {
     .barcode-iso { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92mm; font-weight: 700; color: #475569; line-height: 1; margin-top: 0.15mm; }
     .back-hq { flex: 1; min-width: 0; text-align: right; font-size: 1.15mm; color: #1e293b; display: flex; flex-direction: column; gap: 0.24mm; line-height: 1.2; }
     .back-hq-title { font-size: 1.75mm; font-weight: 900; color: #0A234E; }
-    .back-hq-title span { color: #D9232A; }
+    .back-hq-title span { color: #007AFF; }
     .back-hq-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .back-ribbon { height: 1.45mm; display: flex; width: 100%; flex-shrink: 0; }
     .sheet-footer { margin-top: 2.5mm; text-align: center; }
@@ -1029,7 +1030,7 @@ function buildStandalonePrintHtml(props, logoUrl, baseHref) {
                 <div class="field-cat">
                   <span style="color:#0A234E;font-weight:800;">${escapeHtml(props.category)}</span>
                   <span style="color:#64748b;margin:0 0.8mm;">•</span>
-                  <span style="color:#D9232A;font-weight:900;">[${escapeHtml(props.currentTier?.code || 'CLASS-C')}]</span>
+                  <span style="color:#007AFF;font-weight:900;">[${escapeHtml(props.currentTier?.code || 'CLASS-C')}]</span>
                 </div>
               </div>
               <div>
@@ -1037,7 +1038,7 @@ function buildStandalonePrintHtml(props, logoUrl, baseHref) {
                 <div class="field-loc">
                   <span style="font-family:monospace;font-weight:800;color:#1e293b;margin-right:0.8mm;">VALID: ${escapeHtml(props.issueDate)} - ${escapeHtml(props.validThru)}</span>
                   <span style="color:#94a3b8;margin-right:0.8mm;">•</span>
-                  <svg viewBox="0 0 24 24" style="width:1.8mm;height:1.8mm;flex-shrink:0;" fill="#D9232A" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
+                  <svg viewBox="0 0 24 24" style="width:1.8mm;height:1.8mm;flex-shrink:0;" fill="#007AFF" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
                   <span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(props.locationDisplay)}</span>
                 </div>
               </div>
@@ -1104,7 +1105,7 @@ function buildStandalonePrintHtml(props, logoUrl, baseHref) {
             <div class="back-validity">
               <div><strong style="color:#0A234E;">ISSUED:</strong> <span>${escapeHtml(props.issueDate)}</span></div>
               <div style="width:0.25mm;height:2mm;background:#f59e0b;"></div>
-              <div><strong style="color:#D9232A;">VALID THRU:</strong> <strong style="color:#D9232A;">${escapeHtml(props.validThru)}</strong></div>
+              <div><strong style="color:#007AFF;">VALID THRU:</strong> <strong style="color:#007AFF;">${escapeHtml(props.validThru)}</strong></div>
               <div style="width:0.25mm;height:2mm;background:#f59e0b;"></div>
               <div style="color:#047857;font-weight:900;">✔ ACTIVE</div>
             </div>
@@ -1118,10 +1119,10 @@ function buildStandalonePrintHtml(props, logoUrl, baseHref) {
             <div class="back-hq">
               <div class="back-hq-title">HINDUSTAN <span>PROJECTS</span></div>
               <div style="line-height:1.15;display:flex;align-items:flex-start;justify-content:flex-end;gap:0.35mm;">
-                <svg viewBox="0 0 24 24" style="width:1.3mm;height:1.3mm;flex-shrink:0;margin-top:0.1mm;" fill="#D9232A" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
+                <svg viewBox="0 0 24 24" style="width:1.3mm;height:1.3mm;flex-shrink:0;margin-top:0.1mm;" fill="#007AFF" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/></svg>
                 <span>${escapeHtml(props.officialAddress)}</span>
               </div>
-              <div class="back-hq-line" style="font-family:monospace;font-weight:700;color:#D9232A;display:flex;align-items:center;justify-content:flex-end;gap:0.35mm;">
+              <div class="back-hq-line" style="font-family:monospace;font-weight:700;color:#007AFF;display:flex;align-items:center;justify-content:flex-end;gap:0.35mm;">
                 <svg viewBox="0 0 24 24" style="width:1.3mm;height:1.3mm;flex-shrink:0;" fill="none" stroke="#0A234E" stroke-width="2" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><line x1="2.5" y1="12" x2="21.5" y2="12"/></svg>
                 <span>${escapeHtml(props.officialWebsite)}</span>
               </div>
@@ -1130,7 +1131,7 @@ function buildStandalonePrintHtml(props, logoUrl, baseHref) {
           </div>
           <div class="back-ribbon">
             <div style="flex:1;background:#0A234E;"></div>
-            <div style="width:33.33%;background:#D9232A;"></div>
+            <div style="width:33.33%;background:#007AFF;"></div>
           </div>
         </div>
       </div>
@@ -1171,7 +1172,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.fillStyle = bannerGrad;
     ctx.fillRect(dx, dy, cardWidth, bannerHeight);
 
-    ctx.fillStyle = '#D9232A';
+    ctx.fillStyle = '#007AFF';
     ctx.fillRect(dx, dy + bannerHeight - 6, cardWidth, 6);
 
     const logoX = dx + 44;
@@ -1193,7 +1194,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.font = '900 26px Arial, Helvetica, sans-serif';
     ctx.fillText('HINDUSTAN', textOffsetX, dy + 56);
     const hW = ctx.measureText('HINDUSTAN').width;
-    ctx.fillStyle = '#D9232A';
+    ctx.fillStyle = '#007AFF';
     ctx.fillText('PROJECTS', textOffsetX + hW + 6, dy + 56);
 
     ctx.fillStyle = '#93C5FD';
@@ -1351,7 +1352,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
       const tierW = ctx.measureText(tierStr).width;
       drawTruncatedText(ctx, props.category, cX, r4Y + 30, Math.max(120, cW - tierW - 10));
       const catRenderedW = Math.min(ctx.measureText(props.category).width, Math.max(120, cW - tierW - 10));
-      ctx.fillStyle = '#D9232A';
+      ctx.fillStyle = '#007AFF';
       ctx.fillText(tierStr, cX + catRenderedW, r4Y + 30);
 
       const r5Y = dy + 456;
@@ -1380,7 +1381,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
       const tierW = ctx.measureText(tierStr).width;
       drawTruncatedText(ctx, props.category, cX, r3Y + 32, Math.max(120, cW - tierW - 10));
       const catRenderedW = Math.min(ctx.measureText(props.category).width, Math.max(120, cW - tierW - 10));
-      ctx.fillStyle = '#D9232A';
+      ctx.fillStyle = '#007AFF';
       ctx.fillText(tierStr, cX + catRenderedW, r3Y + 32);
 
       const r4Y = dy + 420;
@@ -1401,7 +1402,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.arc(rMidX, sealY, 62, 0, Math.PI * 2);
     const sealGrad = ctx.createLinearGradient(rMidX - 62, sealY - 62, rMidX + 62, sealY + 62);
     sealGrad.addColorStop(0, '#F59E0B');
-    sealGrad.addColorStop(0.3, '#D9232A');
+    sealGrad.addColorStop(0.3, '#007AFF');
     sealGrad.addColorStop(0.7, '#0F2C59');
     sealGrad.addColorStop(1, '#10B981');
     ctx.fillStyle = sealGrad;
@@ -1417,7 +1418,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     if (logoImg) {
       ctx.drawImage(logoImg, rMidX - 28, sealY - 28, 56, 36);
     }
-    ctx.fillStyle = '#D9232A';
+    ctx.fillStyle = '#007AFF';
     ctx.font = '900 11px Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('VERIFIED', rMidX, sealY + 24);
@@ -1451,7 +1452,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     const footY = dy + cardHeight - 58;
     ctx.fillStyle = '#0F2C59';
     ctx.fillRect(dx, footY, cardWidth, 58);
-    ctx.fillStyle = '#D9232A';
+    ctx.fillStyle = '#007AFF';
     ctx.fillRect(dx, footY, cardWidth, 4);
     ctx.fillStyle = '#E2E8F0';
     ctx.font = '600 13px monospace';
@@ -1475,7 +1476,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
 
     ctx.fillStyle = '#0F2C59';
     ctx.fillRect(dx, dy, cardWidth, 22);
-    ctx.fillStyle = '#D9232A';
+    ctx.fillStyle = '#007AFF';
     ctx.fillRect(dx, dy + 22, cardWidth, 4);
 
     ctx.fillStyle = '#1E293B';
@@ -1531,7 +1532,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.fillStyle = '#0F2C59';
     drawRoundedRect(ctx, verX, sigY, verW, sigH, 10);
     ctx.fill();
-    ctx.strokeStyle = '#D9232A';
+    ctx.strokeStyle = '#007AFF';
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -1567,7 +1568,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.font = 'bold 15px monospace';
     ctx.fillStyle = '#0F2C59';
     ctx.fillText(`ISSUED: ${props.issueDate}`, dx + 58, valStripY + 26);
-    ctx.fillStyle = '#D9232A';
+    ctx.fillStyle = '#007AFF';
     ctx.fillText(`VALID THRU: ${props.validThru}`, dx + 350, valStripY + 26);
     ctx.fillStyle = '#047857';
     ctx.fillText('✔ ACTIVE', dx + cardWidth - 155, valStripY + 26);
@@ -1615,7 +1616,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.fillStyle = '#334155';
     ctx.font = '600 13.5px Arial, sans-serif';
     drawTruncatedText(ctx, props.officialAddress, infoX, infoY + 30, cardWidth - 40 - infoX);
-    ctx.fillStyle = '#D9232A';
+    ctx.fillStyle = '#007AFF';
     ctx.font = '700 14.5px monospace';
     ctx.fillText(props.officialWebsite, infoX, infoY + 56);
     ctx.fillStyle = '#334155';
@@ -1624,7 +1625,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
 
     ctx.fillStyle = '#0F2C59';
     ctx.fillRect(dx, dy + cardHeight - 8, cardWidth * 0.7, 8);
-    ctx.fillStyle = '#D9232A';
+    ctx.fillStyle = '#007AFF';
     ctx.fillRect(dx + cardWidth * 0.7, dy + cardHeight - 8, cardWidth * 0.3, 8);
 
     ctx.restore();
@@ -1659,7 +1660,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.fillStyle = '#0F2C59';
     ctx.font = '900 24px Arial, sans-serif';
     ctx.fillText('HINDUSTAN PROJECTS — PVC SMART PARTNER CARD SPECIFICATION', sheetPadding, 48);
-    ctx.fillStyle = '#D9232A';
+    ctx.fillStyle = '#007AFF';
     ctx.font = '700 13px monospace';
     ctx.fillText(`CR-80 ISO 7810 COMPLIANT (85.60 × 53.98 MM) • ID: ${props.trackingId} • ${props.officialWebsite}`, sheetPadding, 76);
 
@@ -1703,7 +1704,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
   ctx.font = '900 36px Arial, sans-serif';
   ctx.fillText('HINDUSTAN ', headTextX, topY + 34);
   const hw = ctx.measureText('HINDUSTAN ').width;
-  ctx.fillStyle = '#D9232A';
+  ctx.fillStyle = '#007AFF';
   ctx.fillText('PROJECTS', headTextX + hw, topY + 34);
 
   ctx.fillStyle = '#475569';
@@ -2023,7 +2024,7 @@ export function HiproSmartCardModal({ vendor, isOpen, onClose, t }) {
                 <h2 className="text-sm sm:text-base font-black text-[#0F2C59] tracking-tight truncate">
                   Official PVC Smart Partner Card
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-red-50 text-[#D9232A] border border-red-200">
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-blue-50 text-[#007AFF] border border-blue-200">
                   Verified
                 </span>
               </div>
@@ -2082,7 +2083,7 @@ export function HiproSmartCardModal({ vendor, isOpen, onClose, t }) {
               <button
                 type="button"
                 onClick={() => setActiveSide(activeSide === 'front' ? 'back' : 'front')}
-                className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-[#D9232A] font-bold text-xs border border-red-200 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#007AFF] font-bold text-xs border border-blue-200 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
               >
                 <RotateCw className="w-3.5 h-3.5" />
                 <span>Flip ↷</span>
@@ -2125,7 +2126,7 @@ export function HiproSmartCardModal({ vendor, isOpen, onClose, t }) {
               </div>
 
               <p className="text-[11px] text-slate-500 mt-3 text-center flex items-center gap-1.5">
-                <RotateCw className="w-3.5 h-3.5 text-[#D9232A]" />
+                <RotateCw className="w-3.5 h-3.5 text-[#007AFF]" />
                 <span>{t('Tap the card or click Flip to see Front & Back.', 'Front और Back देखने के लिए कार्ड पर क्लिक करें।')}</span>
               </p>
             </div>
@@ -2156,7 +2157,7 @@ export function HiproSmartCardModal({ vendor, isOpen, onClose, t }) {
               type="button"
               onClick={handleSavePdf}
               disabled={downloadingPdf}
-              className="px-3.5 py-2.5 rounded-2xl bg-red-50 hover:bg-red-100 text-[#D9232A] border border-red-200 font-black text-xs flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-2.5 rounded-2xl bg-blue-50 hover:bg-blue-100 text-[#007AFF] border border-blue-200 font-black text-xs flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
             >
               {downloadingPdf ? <RotateCw className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
               <span>{downloadingPdf ? t('Saving PDF...', 'PDF बन रहा है...') : t('Save as PDF', 'PDF सेव करें')}</span>
@@ -2167,7 +2168,7 @@ export function HiproSmartCardModal({ vendor, isOpen, onClose, t }) {
                 type="button"
                 onClick={() => setDownloadMenuOpen(!downloadMenuOpen)}
                 disabled={isDownloading}
-                className="px-3.5 py-2.5 rounded-2xl bg-[#D9232A] hover:bg-[#B91C1C] text-white font-black text-xs shadow-md flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                className="px-3.5 py-2.5 rounded-2xl bg-[#007AFF] hover:bg-[#005DC5] text-white font-black text-xs shadow-md flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{isDownloading ? '...' : 'PNG'}</span>
@@ -2196,10 +2197,10 @@ export function HiproSmartCardModal({ vendor, isOpen, onClose, t }) {
                   <button
                     type="button"
                     onClick={() => handleDownloadPng('both')}
-                    className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-[#D9232A] bg-red-50 hover:bg-red-100 flex items-center justify-between cursor-pointer"
+                    className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-[#007AFF] bg-blue-50 hover:bg-blue-100 flex items-center justify-between cursor-pointer"
                   >
                     <span>Both Sides (PNG)</span>
-                    <span className="text-[10px] text-[#D9232A] font-mono">Sheet</span>
+                    <span className="text-[10px] text-[#007AFF] font-mono">Sheet</span>
                   </button>
                 </div>
               )}
@@ -2224,16 +2225,13 @@ export function HiproSmartCardModal({ vendor, isOpen, onClose, t }) {
  * Compute normalized profile verification state from a vendor record.
  */
 export function getVendorVerificationState(vendorProfile = {}) {
-  const empStatus = String(
-    vendorProfile.empanelmentStatus ||
-      (vendorProfile.documentsVerified ? 'APPROVED' : 'PENDING_VERIFICATION')
-  ).toUpperCase();
+  const empStatus = verificationCode(vendorProfile);
   const accountStatus = String(vendorProfile.status || '').toLowerCase();
   const isBlocked =
     ['inactive', 'blocked', 'suspended'].includes(accountStatus) ||
     ['REJECTED', 'BLACKLISTED'].includes(empStatus);
-  const isApproved = !isBlocked && (empStatus === 'APPROVED' || Boolean(vendorProfile.documentsVerified));
-  const isDocsRequested = empStatus === 'DOCS_REQUESTED' || empStatus === 'REVISION_REQUESTED';
+  const isApproved = canAccessVendorWork(vendorProfile);
+  const isDocsRequested = !isApproved && (empStatus === 'DOCS_REQUESTED' || empStatus === 'REVISION_REQUESTED');
   const isRejected = empStatus === 'REJECTED' || empStatus === 'BLACKLISTED';
   const isPendingReview = !isApproved && !isDocsRequested && !isRejected;
 
@@ -2325,8 +2323,8 @@ export function ProfileVerificationCard({ vendorProfile, onSelectTab, onRefreshP
       }
     : state.isRejected || state.isBlocked
     ? {
-        badgeBg: 'bg-red-100 text-red-800 border-red-200',
-        border: 'border-red-200 bg-red-50/70',
+        badgeBg: 'bg-blue-100 text-blue-800 border-blue-200',
+        border: 'border-blue-200 bg-blue-50/70',
         labelEn: state.empStatus.replace(/_/g, ' ') || 'RESTRICTED',
         labelHi: 'अस्वीकृत / निलंबित',
         titleEn: 'Account Restricted',
@@ -2389,7 +2387,7 @@ export function ProfileVerificationCard({ vendorProfile, onSelectTab, onRefreshP
       <div className="space-y-2.5">
         <div className="h-1.5 w-full rounded-full bg-white/90 border border-slate-200/80 overflow-hidden">
           <div
-            className={`h-full transition-all duration-300 ${state.isApproved ? 'bg-emerald-600' : accent === 'adventure' ? 'bg-[#0F766E]' : 'bg-[#dc2626]'}`}
+            className={`h-full transition-all duration-300 ${state.isApproved ? 'bg-emerald-600' : accent === 'adventure' ? 'bg-[#0F766E]' : 'bg-[#007AFF]'}`}
             style={{ width: `${state.progressPct}%` }}
           />
         </div>
@@ -2419,578 +2417,30 @@ export function ProfileVerificationCard({ vendorProfile, onSelectTab, onRefreshP
  * Hipro-Web Vendor Portal Overview Dashboard (app/empanelment/portal/page.tsx layout & visuals).
  */
 export function HiproVendorDashboardOverview({
-  vendorProfile,
-  isAdventure,
-  empanelmentDispatches = [],
-  vendorRequests = [],
-  vendorQuotes = [],
-  vendorRFQs = [],
-  assignedJobs = [],
-  adventureBookings = [],
-  apiBase = '',
-  onSelectTab,
-  onOpenSmartCard,
-  onOpenDispatchQuote,
-  onRefreshProfile,
-  onProfileUpdated,
-  showToastMsg,
-  t,
+  vendorProfile, empanelmentDispatches = [], vendorRequests = [], vendorQuotes = [],
+  vendorRFQs = [], assignedJobs = [], onSelectTab, t, jobsError, jobsLoading,
 }) {
-  const empStatus = String(
-    vendorProfile.empanelmentStatus ||
-      (vendorProfile.documentsVerified ? 'APPROVED' : 'PENDING_VERIFICATION')
-  ).toUpperCase();
-  const isBlockedStatus =
-    ['inactive', 'blocked', 'suspended'].includes(String(vendorProfile.status || '').toLowerCase()) ||
-    ['REJECTED', 'BLACKLISTED'].includes(empStatus);
-  const isApproved = !isBlockedStatus && (empStatus === 'APPROVED' || Boolean(vendorProfile.documentsVerified));
-  const isDocsRequested = empStatus === 'DOCS_REQUESTED' || empStatus === 'REVISION_REQUESTED';
-
-  const trackingId = vendorProfile.empanelmentTrackingId || '';
-  const tierLabel = (vendorProfile.empanelmentTier || (vendorProfile.capacity === 'LARGE' ? 'CLASS_A' : vendorProfile.capacity === 'MEDIUM' ? 'CLASS_B' : 'CLASS_C')).replace(/_/g, ' ');
-  const totalQuotesValue = vendorQuotes.reduce((sum, q) => sum + (Number(q.quotePrice) || 0), 0);
-  const totalRequestsCount = empanelmentDispatches.length + vendorRequests.length;
-  const activeAssignedCount = assignedJobs.length + empanelmentDispatches.filter((d) => ['ASSIGNED', 'IN_PROGRESS'].includes(d.status)).length;
-  const totalAdventureRevenue = adventureBookings.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
-
-  const recentActivity = [
-    ...empanelmentDispatches.slice(0, 3).map((d) => ({
-      id: `disp_${d.id}`,
-      action: d.status === 'ASSIGNED' ? 'WORK_ASSIGNED' : 'QUOTATION_REQUESTED',
-      details: `${d.title} (${d.dispatchNumber})`,
-      date: d.createdAt,
-    })),
-    ...vendorQuotes.slice(0, 3).map((q) => ({
-      id: `q_${q.id}`,
-      action: 'QUOTATION_SUBMITTED',
-      details: `${q.requestNumber || q.requestId} • ${formatInr(q.quotePrice)}`,
-      date: q.createdAt || q.created_at,
-    })),
-  ].slice(0, 5);
-
+  const open = empanelmentDispatches.filter(d => d.status === 'QUOTE_REQUESTED').length;
+  const items = [
+    ['requests', t('Quotation Requests', 'कोटेशन अनुरोध'), open + vendorRequests.length, FileText, 'bg-blue-50 text-blue-600'],
+    ['quotes', t('My Quotations', 'मेरे कोटेशन'), vendorQuotes.length + empanelmentDispatches.filter(d => d.status === 'QUOTED').length + vendorRFQs.filter(q => q.status === 'QUOTED').length, Calculator, 'bg-blue-50 text-blue-700'],
+    ['assigned', t('Assigned Work', 'सौंपे गए काम'), jobsError || (jobsLoading && !assignedJobs.length) ? '—' : assignedJobs.length, Briefcase, 'bg-emerald-50 text-emerald-700'],
+  ];
   return (
-    <div className="space-y-5">
-      {/* 1. WELCOME HEADER */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            <VendorProfileImageControl
-              vendorProfile={vendorProfile}
-              apiBase={apiBase}
-              onProfileUpdated={onProfileUpdated}
-              showToastMsg={showToastMsg}
-              variant="dashboard"
-              accent="construction"
-              t={t}
-            />
-            <div className="space-y-1.5 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                {trackingId && (
-                  <span className="font-mono text-xs font-bold text-[#dc2626] bg-red-50 border border-red-200 px-2.5 py-0.5 rounded-lg">
-                    {trackingId}
-                  </span>
-                )}
-                <span
-                  className={`px-2.5 py-0.5 rounded-lg text-xs font-black uppercase tracking-wider ${
-                    isApproved
-                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                      : isDocsRequested
-                      ? 'bg-purple-100 text-purple-800 border border-purple-200'
-                      : 'bg-amber-100 text-amber-800 border border-amber-200'
-                  }`}
-                >
-                  {empStatus.replace(/_/g, ' ')}
-                </span>
-                {vendorProfile.empanelmentSource === 'HIPRO_WEB' && isApproved && (
-                  <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase bg-slate-900 text-white">
-                    Hindustan Projects
-                  </span>
-                )}
-              </div>
-
-              <h1 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight truncate">
-                {vendorProfile.businessName || vendorProfile.name || t('Vendor Dashboard', 'वेंडर डैशबोर्ड')}
-              </h1>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-2.5 pt-2 lg:pt-0">
-            <button
-              type="button"
-              onClick={onOpenSmartCard}
-              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center justify-center gap-2 transition-all"
-            >
-              <Printer className="w-4 h-4 text-amber-400" />
-              <span>{t('Partner ID Card', 'पार्टनर ID कार्ड')}</span>
-            </button>
-
-            {vendorProfile.empanelmentTrackingId && (
-              <a
-                href={`${CANONICAL_HOST}/empanelment/verify-partner?id=${encodeURIComponent(vendorProfile.empanelmentTrackingId)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-bold flex items-center justify-center gap-2 transition-all"
-              >
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                <span>{t('Verify ID Online', 'ऑनलाइन सत्यापन')}</span>
-                <ExternalLink className="w-3 h-3 text-slate-400" />
-              </a>
-            )}
-
-            {!isApproved ? (
-              <button
-                type="button"
-                onClick={() => onSelectTab('profile')}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold flex items-center justify-center gap-2 transition-all"
-              >
-                <Lock className="w-4 h-4 text-amber-600" />
-                <span>{t('Approval Pending', 'स्वीकृति लंबित')}</span>
-              </button>
-            ) : !isAdventure ? (
-              <button
-                type="button"
-                onClick={() => onSelectTab('builder')}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white text-xs font-bold flex items-center justify-center gap-2 transition-all"
-              >
-                <Calculator className="w-4 h-4" />
-                <span>{t('Build BOQ Quote', 'BOQ कोटेशन बनाएं')}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onSelectTab('adventure')}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white text-xs font-bold flex items-center justify-center gap-2 transition-all"
-              >
-                <Ticket className="w-4 h-4" />
-                <span>{t('View Adventure Passes', 'एडवेंचर पास देखें')}</span>
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* 2. KPI METRICS GRID (4 clean white cards matching Hipro-Web) */}
-      {isAdventure ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-col justify-between space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t('Activity Category', 'एक्टिविटी श्रेणी')}</span>
-              <Compass className="w-5 h-5 text-[#dc2626]" />
-            </div>
-            <div>
-              <div className="text-lg sm:text-xl font-black text-slate-950 truncate">{vendorProfile.specialization || 'Adventure'}</div>
-              <p className="text-[11px] text-slate-500 mt-0.5">{vendorProfile.city || 'Base Camp'}</p>
-            </div>
-            {Number(vendorProfile.rating) > 0 && <div className="text-[10px] font-bold text-slate-600">★ {vendorProfile.rating} Operator Rating</div>}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onSelectTab('adventure')}
-            className="text-left bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-col justify-between space-y-3 hover:border-red-300 transition-colors group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t('Assigned Passes', 'आवंटित पास')}</span>
-              <Ticket className="w-5 h-5 text-blue-500 group-hover:scale-110 transition-transform" />
-            </div>
-            <div>
-              <div className="text-xl sm:text-2xl font-black text-slate-950">{adventureBookings.length}</div>
-              <p className="text-[11px] text-slate-500 mt-0.5">{t('Confirmed & active bookings', 'पुष्ट और सक्रिय बुकिंग')}</p>
-            </div>
-            <div className="text-[10px] font-bold text-blue-600 flex items-center gap-1">
-              <span>{t('Manage Passes', 'पास मैनेज करें')}</span>
-              <ArrowRight className="w-3 h-3" />
-            </div>
-          </button>
-
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-col justify-between space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t('Total Travelers', 'कुल यात्री')}</span>
-              <Users className="w-5 h-5 text-emerald-500" />
-            </div>
-            <div>
-              <div className="text-xl sm:text-2xl font-black text-slate-950">
-                {adventureBookings.reduce((sum, b) => sum + (Number(b.guests) || 1), 0)}
-              </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">{t('Scheduled guests count', 'निर्धारित मेहमान')}</p>
-            </div>
-            <div className="text-[10px] font-bold text-emerald-600">{t('Ready for check-in', 'चेक-इन के लिए तैयार')}</div>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-col justify-between space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t('Booking Value', 'कुल बुकिंग मूल्य')}</span>
-              <Banknote className="w-5 h-5 text-purple-500" />
-            </div>
-            <div>
-              <div className="text-xl sm:text-2xl font-black text-slate-950">{formatInr(totalAdventureRevenue)}</div>
-              <p className="text-[11px] text-slate-500 mt-0.5">{t('Assigned pass revenue', 'कुल बुकिंग राशि')}</p>
-            </div>
-            <div className="text-[10px] font-bold text-purple-600">{t('Updated live', 'लाइव अपडेट')}</div>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-col justify-between space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t('Partner Tier', 'पार्टनर श्रेणी')}</span>
-              <Award className="w-5 h-5 text-amber-500" />
-            </div>
-            <div>
-              <div className="text-xl sm:text-2xl font-black text-slate-950">{tierLabel}</div>
-              <p className="text-[11px] text-slate-500 mt-0.5 truncate">{vendorProfile.specialization || t('Construction Partner', 'निर्माण पार्टनर')}</p>
-            </div>
-            <div className={`text-[10px] font-bold flex items-center gap-1 ${isApproved ? 'text-emerald-600' : 'text-amber-600'}`}>
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{isApproved ? t('Verified Account', 'सत्यापित अकाउंट') : t('Verification Pending', 'सत्यापन बाकी')}</span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onSelectTab('requests')}
-            className="text-left bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-col justify-between space-y-3 hover:border-red-300 transition-colors group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t('Quotation Requests', 'कोटेशन अनुरोध')}</span>
-              <FileCheck2 className="w-5 h-5 text-blue-500 group-hover:scale-110 transition-transform" />
-            </div>
-            <div>
-              <div className="text-xl sm:text-2xl font-black text-slate-950">{totalRequestsCount}</div>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                {totalRequestsCount === 0
-                  ? t('No open requests', 'कोई अनुरोध नहीं')
-                  : `${empanelmentDispatches.length} ${t('Direct', 'सीधे')} • ${vendorRequests.length} ${t('Customer', 'ग्राहक')}`}
-              </p>
-            </div>
-            <div className="text-[10px] font-bold text-blue-600 flex items-center gap-1">
-              <span>{t('Open Requests', 'अनुरोध देखें')}</span>
-              <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSelectTab('quotes')}
-            className="text-left bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-col justify-between space-y-3 hover:border-red-300 transition-colors group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t('My Quotations', 'मेरे कोटेशन')}</span>
-              <TrendingUp className="w-5 h-5 text-purple-500 group-hover:scale-110 transition-transform" />
-            </div>
-            <div>
-              <div className="text-xl sm:text-2xl font-black text-slate-950">{vendorQuotes.length + vendorRFQs.length}</div>
-              <p className="text-[11px] text-slate-500 mt-0.5">{t('Total Value', 'कुल मूल्य')}: {formatInr(totalQuotesValue)}</p>
-            </div>
-            <div className="text-[10px] font-bold text-purple-600 flex items-center gap-1">
-              <span>{t('View All', 'सभी देखें')}</span>
-              <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSelectTab('assigned')}
-            className="text-left bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-col justify-between space-y-3 hover:border-red-300 transition-colors group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t('Assigned Work', 'सौंपे गए कार्य')}</span>
-              <Briefcase className="w-5 h-5 text-emerald-500 group-hover:scale-110 transition-transform" />
-            </div>
-            <div>
-              <div className="text-xl sm:text-2xl font-black text-slate-950">{activeAssignedCount}</div>
-              <p className="text-[11px] text-slate-500 mt-0.5">{t('Confirmed jobs', 'स्वीकृत कार्य')}</p>
-            </div>
-            <div className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
-              <span>{t('Open Work', 'कार्य देखें')}</span>
-              <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-            </div>
-          </button>
-        </div>
-      )}
-
-      {/* 3. DUAL COLUMN: QUICK ACTIONS & QUOTATION REQUESTS + PVC SMART CARD & ACTIVITY */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          {/* Quick Actions */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 space-y-4">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              {t('Quick Actions', 'त्वरित कार्य')}
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <button
-                type="button"
-                onClick={() => onSelectTab(isAdventure ? 'adventure' : 'requests')}
-                className="text-left p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 hover:bg-slate-100 hover:border-slate-300 transition-all flex flex-col justify-between space-y-3 group"
-              >
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <FileCheck2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-xs text-slate-900 group-hover:text-[#dc2626] transition-colors">
-                    {isAdventure ? t('Adventure Passes', 'एडवेंचर पास') : t('Quotation Requests', 'कोटेशन अनुरोध')}
-                  </h3>
-                </div>
-              </button>
-
-              {!isApproved ? (
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('profile')}
-                  className="text-left p-4 rounded-2xl border border-amber-200 bg-amber-50/50 hover:bg-amber-50 transition-all flex flex-col justify-between space-y-3"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                    <Lock className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-xs text-amber-950">
-                      {t('Build Quotation (Locked)', 'कोटेशन बनाएं (लॉक)')}
-                    </h3>
-                  </div>
-                </button>
-              ) : !isAdventure ? (
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('builder')}
-                  className="text-left p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 hover:bg-slate-100 hover:border-slate-300 transition-all flex flex-col justify-between space-y-3 group"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                    <Calculator className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-xs text-slate-900 group-hover:text-[#dc2626] transition-colors">
-                      {t('Create Quotation', 'कोटेशन बनाएं')}
-                    </h3>
-                  </div>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('profile')}
-                  className="text-left p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 hover:bg-slate-100 hover:border-slate-300 transition-all flex flex-col justify-between space-y-3 group"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                    <Building2 className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-xs text-slate-900 group-hover:text-[#dc2626] transition-colors">
-                      {t('Company Profile', 'कंपनी प्रोफ़ाइल')}
-                    </h3>
-                  </div>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => onSelectTab('documents')}
-                className="text-left p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 hover:bg-slate-100 hover:border-slate-300 transition-all flex flex-col justify-between space-y-3 group"
-              >
-                <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-                  <FolderOpen className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-xs text-slate-900 group-hover:text-[#dc2626] transition-colors">
-                    {t('Documents & KYC', 'दस्तावेज़ और KYC')}
-                  </h3>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Recent Requests & Quotes */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-black text-sm text-slate-950 tracking-tight">
-                {t('Recent Requests & Quotes', 'हाल के अनुरोध और कोटेशन')}
-              </h2>
-              <button
-                type="button"
-                onClick={() => onSelectTab('requests')}
-                className="text-xs font-bold text-[#dc2626] hover:underline flex items-center gap-1"
-              >
-                <span>{t('View All', 'सभी देखें')}</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {empanelmentDispatches.length === 0 && vendorQuotes.length === 0 ? (
-              <div className="p-8 text-center rounded-2xl border border-dashed border-slate-200 text-slate-400 text-xs">
-                {t('No quotation requests or bids recorded yet. Check', 'अभी कोई कोटेशन अनुरोध या बोली दर्ज नहीं है।')}{' '}
-                <button type="button" onClick={() => onSelectTab('requests')} className="text-[#dc2626] font-bold underline">
-                  {t('Quotation Requests', 'कोटेशन अनुरोध')}
-                </button>{' '}
-                {t('to view incoming assignments.', 'देखें।')}
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {empanelmentDispatches.slice(0, 4).map((disp) => (
-                  <div
-                    key={disp.id}
-                    className="p-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-[10px] font-bold text-[#dc2626] bg-red-50 border border-red-200 px-2 py-0.5 rounded">
-                          {disp.dispatchNumber}
-                        </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
-                          {disp.status}
-                        </span>
-                        {disp.priority === 'URGENT' && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-black bg-red-600 text-white">URGENT</span>
-                        )}
-                      </div>
-                      <p className="font-bold text-slate-900 truncate">{disp.title}</p>
-                      <p className="text-[11px] text-slate-500 line-clamp-1">{disp.scopeOfWork}</p>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      {disp.budgetAmount ? (
-                        <span className="font-mono font-bold text-slate-900">{formatInr(disp.budgetAmount)}</span>
-                      ) : null}
-                      {disp.status === 'QUOTE_REQUESTED' && onOpenDispatchQuote && (
-                        <button
-                          type="button"
-                          onClick={() => onOpenDispatchQuote(disp)}
-                          className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-[11px] font-bold"
-                        >
-                          {t('Send Quote', 'कोटेशन भेजें')}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-
-                {vendorQuotes.slice(0, 3).map((bid) => (
-                  <div
-                    key={bid.id}
-                    className="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-900 line-clamp-1">{bid.serviceName || 'Service Quotation'}</p>
-                      <p className="text-[10px] text-slate-500 font-mono mt-0.5">
-                        Ref: {bid.requestNumber || bid.requestId} • {bid.estimatedTimeline || 'Standard Timeline'}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="font-mono font-bold text-slate-900">{formatInr(bid.quotePrice)}</p>
-                      <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800">
-                        {bid.status || 'SUBMITTED'}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right Column: Official PVC Smart Card Widget + Activity Feed */}
-        <div className="space-y-6">
-          <div className="bg-white rounded-3xl p-5 sm:p-6 space-y-4 border border-slate-200 relative overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-1.5 flex">
-              <div className="bg-[#0F2C59] flex-1" />
-              <div className="bg-[#D9232A] w-1/3" />
-            </div>
-
-            <div className="flex items-center justify-between pt-1">
-              <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-[#0F2C59] text-white flex items-center justify-center">
-                  <ShieldCheck className="w-4 h-4" />
-                </span>
-                <span className="font-mono text-xs font-black text-[#0F2C59]">{t('PARTNER ID CARD', 'पार्टनर ID कार्ड')}</span>
-              </div>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase">
-                {empStatus.replace(/_/g, ' ')}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
-                {vendorProfile.imageUrl ? (
-                  <img src={vendorProfile.imageUrl} alt={vendorProfile.businessName || vendorProfile.name} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-base font-black text-[#0F2C59]">
-                    {(vendorProfile.businessName || vendorProfile.name || 'P').charAt(0).toUpperCase()}
-                  </span>
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] text-slate-500 uppercase font-mono font-semibold">
-                  {t('Registered Partner', 'पंजीकृत पार्टनर')}
-                </p>
-                <h3 className="font-black text-sm text-[#0F2C59] mt-0.5 truncate">
-                  {vendorProfile.businessName || vendorProfile.name}
-                </h3>
-                <p className="text-xs text-[#D9232A] font-bold mt-1 truncate">
-                  {tierLabel} • {vendorProfile.specialization || vendorProfile.category}
-                </p>
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500 font-mono">
-              <span className="font-bold text-slate-800 truncate">ID: {trackingId || vendorProfile.id}</span>
-              <span className="truncate">{vendorProfile.city || 'India'}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={onOpenSmartCard}
-              className="w-full py-2.5 rounded-xl bg-[#0F2C59] hover:bg-[#0B2545] text-white text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5 text-amber-400" />
-              <span>{t('View & Print ID Card', 'ID कार्ड देखें और प्रिंट करें')}</span>
-            </button>
-          </div>
-
-          {/* Partner Snapshot & Recent Activity */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-black text-sm text-slate-950 tracking-tight">{t('Recent Activity', 'हाल की गतिविधि')}</h2>
-              <button
-                type="button"
-                onClick={() => onSelectTab('activity')}
-                className="text-xs font-bold text-[#dc2626] hover:underline"
-              >
-                {t('All →', 'सभी →')}
-              </button>
-            </div>
-
-            {recentActivity.length === 0 ? (
-              <p className="text-xs text-slate-400">{t('No recent activity logged yet.', 'अभी कोई गतिविधि दर्ज नहीं है।')}</p>
-            ) : (
-              <div className="space-y-3">
-                {recentActivity.map((log) => (
-                  <div key={log.id} className="flex items-start gap-2.5 text-xs">
-                    <div className="w-2 h-2 rounded-full bg-[#dc2626] mt-1.5 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="font-semibold text-slate-800">
-                        {log.action === 'WORK_ASSIGNED'
-                          ? t('Work Assigned', 'कार्य सौंपा गया')
-                          : log.action === 'QUOTATION_SUBMITTED'
-                          ? t('Quotation Sent', 'कोटेशन भेजा गया')
-                          : t('Quotation Requested', 'कोटेशन अनुरोध')}
-                      </p>
-                      <p className="text-[11px] text-slate-500 line-clamp-1">{log.details}</p>
-                      {log.date && (
-                        <p className="text-[10px] text-slate-400 font-mono">
-                          {new Date(log.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+    <div className="ios-home grid gap-3 lg:grid-cols-3">
+      {items.map(([key, label, count, Icon, color]) => (
+        <button type="button" key={key} onClick={() => onSelectTab(key)}
+          className="flex items-center gap-4 rounded-2xl bg-white border border-slate-200 px-4 py-5 text-left shadow-sm hover:border-blue-300 focus-visible:ring-2 focus-visible:ring-blue-500 lg:flex-wrap">
+          <span className={'grid h-12 w-12 place-items-center rounded-xl shrink-0 ' + color}><Icon size={23} /></span>
+          <span className="flex-1 font-bold text-sm text-slate-900">{label}</span>
+          <span className="font-black text-xl text-slate-900 tabular-nums">{canAccessVendorWork(vendorProfile) ? count : t('Locked','लॉक')}</span>
+          <ChevronRight className="text-slate-400" size={17} />
+        </button>
+      ))}
     </div>
   );
 }
 
-/**
- * Admin Quotation Requests Section inside Requests tab (/api/v1/empanelment/requirements).
- */
 export function AdminQuotationDispatchesBlock({ dispatches = [], onOpenRespondModal, onMarkStatus, t }) {
   return (
     <div className="space-y-4">
@@ -3020,14 +2470,14 @@ export function AdminQuotationDispatchesBlock({ dispatches = [], onOpenRespondMo
               <div key={disp.id} className="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-3.5 flex flex-col justify-between">
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="font-mono text-xs font-bold text-[#dc2626] bg-red-50 border border-red-200 px-2.5 py-0.5 rounded-lg">
+                    <span className="font-mono text-xs font-bold text-[#007AFF] bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-lg">
                       {disp.dispatchNumber}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <span
                         className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
                           disp.priority === 'URGENT'
-                            ? 'bg-red-100 text-red-700'
+                            ? 'bg-blue-100 text-blue-700'
                             : disp.priority === 'HIGH'
                             ? 'bg-amber-100 text-amber-800'
                             : 'bg-slate-100 text-slate-700'
@@ -3083,7 +2533,7 @@ export function AdminQuotationDispatchesBlock({ dispatches = [], onOpenRespondMo
                     <button
                       type="button"
                       onClick={() => onOpenRespondModal(disp)}
-                      className="flex-1 py-2.5 px-4 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-[#007AFF] hover:bg-[#005DC5] text-white text-xs font-bold flex items-center justify-center gap-1.5"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>{t('Submit Quotation Price', 'अपना कोटेशन भेजें')}</span>
@@ -3530,7 +2980,7 @@ export function HiproCompanyProfileTab({ vendorProfile, apiBase = '', onOpenSmar
           className="px-4 py-2.5 rounded-xl bg-[#0F2C59] hover:bg-[#0B2545] text-white text-xs font-bold inline-flex items-center gap-2 shrink-0"
         >
           <Printer className="w-4 h-4 text-amber-400" />
-          <span>{t('View ID Card', 'ID कार्ड देखें')}</span>
+          <span>{t('View & Print ID Card', 'ID कार्ड देखें और प्रिंट करें')}</span>
         </button>
       </div>
 
@@ -3547,7 +2997,7 @@ export function HiproCompanyProfileTab({ vendorProfile, apiBase = '', onOpenSmar
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2 text-slate-900 border-b border-slate-100 pb-3">
-            <Building2 className="w-4 h-4 text-[#dc2626]" />
+            <Building2 className="w-4 h-4 text-[#007AFF]" />
             <h3 className="font-black text-sm">{t('Business Details', 'कंपनी विवरण')}</h3>
           </div>
           <div className="space-y-3">
@@ -3597,7 +3047,7 @@ export function HiproActivityTimelineTab({
       sub: `${formatInr(j.quotePrice)} • ${j.customerName || 'Client'}`,
       date: j.updatedAt || j.createdAt,
     })),
-    ...empanelmentDispatches.map((d) => ({
+    ...empanelmentDispatches.filter(d => !assignedJobs.some(j => j.dispatchId === d.id)).map((d) => ({
       id: `disp_${d.id}`,
       badge: String(d.status || '').replace(/_/g, ' '),
       title: `Direct Request: ${d.title}`,
@@ -3632,7 +3082,7 @@ export function HiproActivityTimelineTab({
       <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 space-y-4">
         {events.map((ev) => (
           <div key={ev.id} className="flex items-start gap-3.5 pb-4 border-b border-slate-100 last:border-0 last:pb-0">
-            <div className="w-8 h-8 rounded-xl bg-red-50 text-[#dc2626] flex items-center justify-center shrink-0 mt-0.5">
+            <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#007AFF] flex items-center justify-center shrink-0 mt-0.5">
               <Clock className="w-4 h-4" />
             </div>
             <div className="flex-1 min-w-0">

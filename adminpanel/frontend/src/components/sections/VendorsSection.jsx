@@ -1,3 +1,4 @@
+import { verificationCode } from '../../vendorVerification';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   ArrowLeft, Award, Banknote, Briefcase, Building2, Check, CheckCircle2, Clock,
@@ -70,9 +71,17 @@ const quoteBadge = (s) =>
 
 const isAdventureVendor = (v) => String(v?.category || '').toLowerCase().includes('adventure');
 
+// The detail request can finish after an admin saves a newer decision.
+function mergeVendor(current, patch) {
+  if (Date.parse(current.updated_at) > Date.parse(patch.updated_at)) {
+    return { ...patch, ...current };
+  }
+  return { ...current, ...patch };
+}
+
 const getVerificationMeta = (v) => {
-  const emp = String(v?.empanelmentStatus || (v?.documentsVerified ? 'APPROVED' : 'PENDING_VERIFICATION')).toUpperCase();
-  if (emp === 'APPROVED' || v?.documentsVerified) {
+  const emp = verificationCode(v);
+  if (emp === 'APPROVED') {
     return { code: 'APPROVED', label: 'Verified', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', verified: true };
   }
   if (emp === 'DOCS_REQUESTED' || emp === 'REVISION_REQUESTED') {
@@ -146,7 +155,17 @@ export default function VendorsSection(props) {
   const [requirementDispatches, setRequirementDispatches] = useState([]);
   const [isRefreshingVendor, setIsRefreshingVendor] = useState(false);
 
-  useEffect(() => { if (Array.isArray(props.vendors)) setVendors(props.vendors); }, [props.vendors]);
+  useEffect(() => {
+    if (!Array.isArray(props.vendors)) return;
+    setVendors(previous => {
+      const byId = new Map(previous.map(v => [v.id, v]));
+      return props.vendors.map(v => byId.has(v.id) ? mergeVendor(byId.get(v.id), v) : v);
+    });
+    setSelectedVendorDetail(previous => {
+      const fresh = previous && props.vendors.find(v => v.id === previous.id);
+      return fresh ? mergeVendor(previous, fresh) : previous;
+    });
+  }, [props.vendors]);
   useEffect(() => { if (Array.isArray(props.vendorQuotesHistory)) setVendorQuotesHistory(props.vendorQuotesHistory); }, [props.vendorQuotesHistory]);
   useEffect(() => { if (props.vendorPerformanceStats) setVendorPerformanceStats(props.vendorPerformanceStats); }, [props.vendorPerformanceStats]);
   useEffect(() => { if (Array.isArray(props.categoryPills)) setCategoryPills(props.categoryPills); }, [props.categoryPills]);
@@ -165,7 +184,8 @@ export default function VendorsSection(props) {
     try {
       const { ok, data } = await requestJson(path, {
         method,
-        ...(body !== undefined ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+        headers: getAuthHeaders(),
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
       if (ok && data.success) await onSuccess(data);
       else showToastMsg(data.message || errorMsg, 'error');
@@ -177,8 +197,8 @@ export default function VendorsSection(props) {
   };
 
   const patchVendorField = (vendorId, patch) => {
-    setSelectedVendorDetail((prev) => (prev?.id === vendorId ? { ...prev, ...patch } : prev));
-    setVendors((prev) => prev.map((v) => (v.id === vendorId ? { ...v, ...patch } : v)));
+    setSelectedVendorDetail((prev) => (prev?.id === vendorId ? mergeVendor(prev, patch) : prev));
+    setVendors((prev) => prev.map((v) => (v.id === vendorId ? mergeVendor(v, patch) : v)));
   };
 
   const fetchCategories = async () => {
@@ -273,7 +293,6 @@ export default function VendorsSection(props) {
         headers: getAuthHeaders(),
       });
       if (ok && data.success && data.vendor) {
-        setSelectedVendorDetail((prev) => (prev ? { ...prev, ...data.vendor } : data.vendor));
         patchVendorField(vendorId, data.vendor);
         showToastMsg(data.message || 'Live data refreshed from Hindustan Projects', 'success');
       } else {
@@ -294,7 +313,9 @@ export default function VendorsSection(props) {
     setVendorDetailLoading(true);
     try {
       const { data } = await requestJson(`/api/v1/vendors/${vendor.id}`, { headers: getAuthHeaders() });
-      if (data.success && data.vendor) setSelectedVendorDetail(data.vendor);
+      if (data.success && data.vendor?.id === vendor.id) {
+        setSelectedVendorDetail(prev => prev?.id === vendor.id ? mergeVendor(prev, data.vendor) : prev);
+      }
     } catch (e) { console.error('Failed to load full vendor detail:', e); }
     finally { setVendorDetailLoading(false); }
   };
@@ -313,7 +334,6 @@ export default function VendorsSection(props) {
       onSuccess: (data) => {
         showToastMsg('Vendor documents & bank details saved!', 'success');
         if (data.vendor) {
-          setSelectedVendorDetail((prev) => (prev ? { ...prev, ...data.vendor } : data.vendor));
           patchVendorField(vendorId, data.vendor);
         }
         props.fetchVendors?.();
@@ -327,9 +347,15 @@ export default function VendorsSection(props) {
       setLoading: setIsVerifyingKYC,
       errorMsg: 'Failed to update verification status',
       networkMsg: 'Network error updating verification status',
-      onSuccess: () => {
-        showToastMsg(`Partner verification updated to ${empanelmentStatus.replace(/_/g, ' ')}!`, 'success');
-        patchVendorField(vendorId, { documentsVerified: nextVerified, empanelmentStatus });
+      onSuccess: ({ vendor }) => {
+        if (vendor?.id !== vendorId) throw new Error('Verification response mismatch');
+        patchVendorField(vendorId, {
+          updated_at: vendor.updated_at,
+          status: vendor.status,
+          documentsVerified: vendor.documentsVerified,
+          empanelmentStatus: vendor.empanelmentStatus,
+        });
+        showToastMsg(`Partner verification updated to ${verificationCode(vendor).replace(/_/g, ' ')}!`, 'success');
         props.fetchVendors?.();
       },
     });
@@ -528,7 +554,7 @@ export default function VendorsSection(props) {
           adminVerifyingGst={adminVerifyingGst} gstVerification={vendorGstVerification[selectedVendorDetail.id]}
           onBack={() => { setViewVendorDetail(false); setSelectedVendorDetail(null); }}
           onEdit={() => openEditModal(selectedVendorDetail)}
-          onToggleKYC={() => handleToggleVendorKYCStatus(selectedVendorDetail.id, selectedVendorDetail.documentsVerified)}
+          onToggleKYC={() => handleToggleVendorKYCStatus(selectedVendorDetail.id, verificationCode(selectedVendorDetail) === 'APPROVED')}
           onUpdateVerification={(status) => handleUpdateVerificationStatus(selectedVendorDetail.id, status)}
           onUpdateStatus={(status) => handleQuickUpdateVendorStatus(selectedVendorDetail.id, status)}
           onVerifyGST={() => handleAdminVerifyVendorGST(selectedVendorDetail.id, selectedVendorDetail.gstinNumber)}
@@ -952,8 +978,8 @@ export default function VendorsSection(props) {
                     <td className="py-3 px-4 text-right font-semibold text-emerald-700">{winRate}%</td>
                     <td className="py-3 px-4 text-right font-mono">₹{avgQuote.toLocaleString('en-IN')}</td>
                     <td className="py-3 px-4">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${v.documentsVerified ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
-                        {v.documentsVerified ? 'KYC Verified' : 'KYC Pending'}
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${verificationCode(v) === 'APPROVED' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                        {verificationCode(v) === 'APPROVED' ? 'KYC Verified' : 'KYC Pending'}
                       </span>
                     </td>
                   </tr>
@@ -1325,12 +1351,12 @@ function VendorDetailView({
                 disabled={isVerifyingKYC}
                 onClick={onToggleKYC}
                 className={`py-2 px-2.5 rounded-lg text-[11px] font-bold border ${
-                  vendor.documentsVerified
+                  verificationCode(vendor) === 'APPROVED'
                     ? 'bg-white hover:bg-red-50 text-red-700 border-red-200'
                     : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
                 }`}
               >
-                {vendor.documentsVerified ? 'Revoke KYC' : 'Approve KYC'}
+                {verificationCode(vendor) === 'APPROVED' ? 'Revoke KYC' : 'Approve KYC'}
               </button>
               <select
                 value={vendor.status || 'active'}
@@ -1354,7 +1380,7 @@ function VendorDetailView({
                 {[
                   ['Total Quotations', totalAllQuotesCount, 'BOQ + Dispatches + RFQs'],
                   ['Won / Assigned Jobs', assignedJobs.length, 'Active & completed'],
-                  ['KYC Docs Ready', `${uploadedDocsCount} / 4`, vendor.documentsVerified ? 'Admin Verified' : 'Review Needed'],
+                  ['KYC Docs Ready', `${uploadedDocsCount} / 4`, verificationCode(vendor) === 'APPROVED' ? 'Admin Verified' : 'Review Needed'],
                   ['Eligibility Score', `${vendor.eligibilityScore || 85} / 100`, vendor.empanelmentSource || 'LOCAL'],
                 ].map(([label, val, sub]) => (
                   <div key={label} className="bg-white p-3.5 rounded-xl border border-slate-200">
@@ -1465,7 +1491,7 @@ function VendorDetailView({
                         {doc.label}
                       </span>
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${doc.present ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
-                        {doc.present ? (vendor.documentsVerified ? 'Verified' : 'On File') : 'Missing'}
+                        {doc.present ? (verificationCode(vendor) === 'APPROVED' ? 'Verified' : 'On File') : 'Missing'}
                       </span>
                     </div>
 
@@ -1687,10 +1713,10 @@ function VendorDetailView({
               rows={assignedJobs.map((job) => (
                 <tr key={job.id}>
                   <td className="py-3 px-4 font-mono font-semibold text-blue-700">#{job.trackingid || job.requestNumber || job.id.slice(0, 8)}</td>
-                  <td className="py-3 px-4 font-medium text-slate-900">{job.customername || 'Customer'}</td>
+                  <td className="py-3 px-4 font-medium text-slate-900">{job.serviceName || job.customerName || job.customername || 'Work order'}</td>
                   <td className="py-3 px-4 text-slate-600">{job.addressline || job.location || vendor.city}</td>
                   <td className="py-3 px-4 uppercase font-semibold text-slate-700">{job.status}</td>
-                  <td className="py-3 px-4 text-right font-mono font-bold text-slate-900">₹{job.assignedPrice || job.estimatedBudget || 0}</td>
+                  <td className="py-3 px-4 text-right font-mono font-bold text-slate-900">{job.quotePrice == null ? '—' : (job.budgetOnly ? 'Budget ₹' : '₹') + job.quotePrice.toLocaleString('en-IN')}</td>
                 </tr>
               ))}
             />

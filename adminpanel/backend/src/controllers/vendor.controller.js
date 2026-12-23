@@ -1,3 +1,4 @@
+const { listVendorJobs } = require('../services/vendorJobs');
 const prisma = require('../prisma');
 const { addNotification } = require('../routes/notifications');
 const { isVendorApproved } = require('../middleware/auth');
@@ -316,10 +317,6 @@ const getVendorById = async (req, res) => {
             orderBy: { createdAt: 'desc' },
             take: 20
           },
-          assignedJobs: {
-            orderBy: { created_at: 'desc' },
-            take: 20
-          },
           sharedRequests: {
             include: { request: true },
             orderBy: { sharedAt: 'desc' },
@@ -345,6 +342,8 @@ const getVendorById = async (req, res) => {
         }
       });
       if (!vendor) return res.status(404).json({ success: false, message: 'Vendor not found' });
+      vendor.assignedJobs = (['ADMIN', 'SUPER_ADMIN'].includes(req.user.role) || isVendorApproved(vendor))
+        ? await listVendorJobs(prisma, vendor.id) : [];
       // Never send passcode/password hashes even to privileged users
       delete vendor.password;
       delete vendor.passcode;
@@ -383,6 +382,7 @@ const getVendorById = async (req, res) => {
         minCharge: true,
         imageUrl: true,
         documentsVerified: true,
+        empanelmentStatus: true,
         created_at: true,
         ratings: {
           select: {
@@ -1024,6 +1024,7 @@ const assignVendorToRequest = async (req, res) => {
       console.error('Failed to dispatch assignment notification:', notifErr);
     }
 
+    void require('../services/vendorPush').notifyVendor(vendorId,'assigned');
     res.json({ success: true, message: 'Vendor assigned successfully', request: updatedRequest });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -1252,27 +1253,8 @@ const getMyVendorQuotes = async (req, res) => {
 // GET /api/v1/vendor/my-jobs - Get jobs assigned to a specific vendor
 const getMyVendorJobs = async (req, res) => {
   try {
-    const vendorId = req.query.vendorId || req.user?.vendorId || req.user?.id;
-    if (!vendorId) {
-      return res.status(400).json({ success: false, message: 'vendorId is required' });
-    }
-
-    const jobs = await prisma.serviceRequest.findMany({
-      where: { vendorId },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            phoneNumber: true,
-            email: true
-          }
-        },
-        vendorQuotes: true
-      },
-      orderBy: { created_at: 'desc' }
-    });
-
+    const jobs = await listVendorJobs(prisma, req.vendorId);
+    res.set('Cache-Control', 'private, no-store');
     res.json({ success: true, jobs, total: jobs.length });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -1298,24 +1280,22 @@ const toggleVendorKYC = async (req, res) => {
       : '';
     const hasExplicitStatus = ALLOWED_VERIFICATION_STATUSES.has(requestedStatus);
 
-    const nextVerified = typeof documentsVerified === 'boolean'
-      ? documentsVerified
-      : hasExplicitStatus
-      ? requestedStatus === 'APPROVED'
-      : true;
-
-    const nextStatus = hasExplicitStatus
-      ? requestedStatus
-      : nextVerified
-      ? 'APPROVED'
-      : 'UNDER_VERIFICATION';
+    if ((empanelmentStatus !== undefined && !hasExplicitStatus) ||
+        (!hasExplicitStatus && typeof documentsVerified !== 'boolean')) {
+      return res.status(400).json({ success: false, message: 'Invalid verification status' });
+    }
+    const nextStatus = hasExplicitStatus ? requestedStatus :
+      (documentsVerified ? 'APPROVED' : 'UNDER_VERIFICATION');
+    const syncedVerified = nextStatus === 'APPROVED';
 
     const vendor = await prisma.vendor.update({
       where: { id: req.params.id },
       data: {
-        documentsVerified: nextVerified,
+        verificationManagedByAdmin: true,
+        documentsVerified: syncedVerified,
         empanelmentStatus: nextStatus
-      }
+      },
+      select: { id: true, updated_at: true, status: true, documentsVerified: true, empanelmentStatus: true }
     });
     res.json({
       success: true,

@@ -441,6 +441,7 @@ async function assignVendorRFQ(req, res) {
       });
     }
 
+    void require('../services/vendorPush').notifyVendor(winningRFQ.vendorId,'assigned');
     // 4. Check if all requirements for the lead are now assigned
     if (parentLead) {
       const analysis = await prisma.requirementAnalysis.findUnique({

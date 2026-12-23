@@ -465,6 +465,7 @@ model Vendor {
     bankPassbookUrl   String?   // Uploaded bank passbook URL
     gstCertificateUrl String?   // Uploaded GST certificate URL
     documentsVerified Boolean   @default(false) // Admin verification status
+    verificationManagedByAdmin Boolean @default(false)
 
     // Hindustan Projects (Hipro-Web) Empanelment Sync Fields
     empanelmentTrackingId String?   @unique // e.g. "HP-EMP-849201"

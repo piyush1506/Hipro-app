@@ -181,11 +181,10 @@ function requireVendor(req, res, next) {
  */
 function isVendorApproved(vendor) {
   if (!vendor) return false;
-  const status = String(vendor.status || '').toLowerCase();
+  const status = String(vendor.status || '').trim().toLowerCase();
   if (['inactive', 'blocked', 'suspended'].includes(status)) return false;
-  const empStatus = String(vendor.empanelmentStatus || '').toUpperCase();
-  if (['REJECTED', 'BLACKLISTED'].includes(empStatus)) return false;
-  return empStatus === 'APPROVED' || vendor.documentsVerified === true;
+  const empStatus = String(vendor.empanelmentStatus || '').trim().toUpperCase();
+  return empStatus ? empStatus === 'APPROVED' : vendor.documentsVerified === true;
 }
 
 /**

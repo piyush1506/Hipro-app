@@ -998,10 +998,7 @@ router.post('/ask-quotation', authenticate, requireAdmin, async (req, res) => {
       });
     }
 
-    const isApprovedVendor =
-      targetVendor.status === 'active' &&
-      (String(targetVendor.empanelmentStatus || '').toUpperCase() === 'APPROVED' ||
-        Boolean(targetVendor.documentsVerified));
+    const isApprovedVendor = targetVendor.status === 'active' && isVendorApproved(targetVendor);
     if (!isApprovedVendor) {
       return res.status(403).json({
         success: false,
@@ -1102,6 +1099,7 @@ router.post('/ask-quotation', authenticate, requireAdmin, async (req, res) => {
       }
     }
 
+    void require('../services/vendorPush').notifyVendor(targetVendor.id,initialStatus === 'ASSIGNED' ? 'assigned' : 'requests');
     // Optionally mirror work order back to Hipro-Web when requested & configured
     let remoteSyncResult = null;
     if (syncWorkOrderToHiproWeb === true) {
@@ -1193,8 +1191,20 @@ router.patch('/requirements/:id/status', authenticate, async (req, res) => {
       }
     }
 
+    const allowedFrom = {
+      QUOTED: ['QUOTE_REQUESTED', 'QUOTED'],
+      IN_PROGRESS: ['ASSIGNED', 'ACCEPTED'],
+      COMPLETED: ['IN_PROGRESS'],
+    };
+    if (!isAdmin && (req.user.role !== 'VENDOR' || !Array.isArray(allowedFrom[nextStatus]) ||
+        (nextStatus !== 'QUOTED' && budgetAmount !== undefined))) {
+      return res.status(403).json({ success: false, error: 'Invalid vendor work update' });
+    }
     const updated = await prisma.vendorRequirementDispatch.update({
-      where: { id: req.params.id },
+      where: {
+        id: req.params.id,
+        ...(!isAdmin ? { vendorId: req.user.vendorId || req.user.id, status: { in: allowedFrom[nextStatus] } } : {}),
+      },
       data: {
         ...(nextStatus ? { status: nextStatus } : {}),
         ...(budgetAmount !== undefined && budgetAmount !== '' ? { budgetAmount: parseFloat(budgetAmount) } : {}),
@@ -1207,6 +1217,7 @@ router.patch('/requirements/:id/status', authenticate, async (req, res) => {
       },
     });
 
+    if (isAdmin && nextStatus === 'ASSIGNED') void require('../services/vendorPush').notifyVendor(updated.vendorId,'assigned');
     return res.json({ success: true, dispatch: updated });
   } catch (err) {
     if (err.code === 'P2025') {

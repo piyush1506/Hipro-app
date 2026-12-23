@@ -122,7 +122,7 @@ function AppRoot() {
         }
 
         // A staff token is rejected by /staff/me. Check whether this is a valid vendor session.
-        const vendorRes = await fetch('/api/v1/vendors/my-jobs', {
+        const vendorRes = await fetch('/api/v1/vendors/my-jobs?sessionOnly=1', {
           headers: authHeaders,
           cache: 'no-store'
         });
@@ -310,6 +310,20 @@ function AppRoot() {
     setTargetPortal(nextView);
   };
 
+  const [offlineStart, setOfflineStart] = React.useState(() => !navigator.onLine);
+  React.useEffect(() => {
+    if (!offlineStart) return;
+    const retry=()=>location.reload();
+    window.addEventListener('online',retry);
+    return ()=>window.removeEventListener('online',retry);
+  },[offlineStart]);
+  if (offlineStart) return <main className="min-h-screen bg-slate-100 grid place-items-center p-6">
+    <section className="rounded-3xl bg-white p-7 text-center max-w-sm">
+      <h1 className="font-bold text-xl">HiPro · Offline</h1>
+      <p className="text-slate-600 my-4">Reconnect to securely load your work. इंटरनेट आने पर ऐप फिर खुलेगा।</p>
+      <button className="text-blue-600 font-semibold p-3" onClick={()=>location.reload()}>Retry · फिर कोशिश करें</button>
+    </section>
+  </main>;
   if (authState.isVerifying) {
     return (
       <div className="min-h-screen bg-[#F8FAFD] flex items-center justify-center font-sans">

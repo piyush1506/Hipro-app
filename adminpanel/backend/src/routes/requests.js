@@ -1221,6 +1221,7 @@ router.post('/:id/share-vendors', authenticate, requireAdmin, async (req, res) =
         include: { vendor: true }
       });
       shareResults.push(record);
+      void require('../services/vendorPush').notifyVendor(vId,'requests');
     }
 
     // Advance status to QUOTE_REQUESTED if currently SUBMITTED or ESTIMATING
@@ -1435,6 +1436,7 @@ router.patch('/:id/assign-vendor', authenticate, requireAdmin, async (req, res) 
       data: { status: 'CLOSED' }
     });
 
+    void require('../services/vendorPush').notifyVendor(vendorId,'assigned');
     // Increment vendor active job count
     await prisma.vendor.update({
       where: { id: vendorId },
@@ -1542,6 +1544,7 @@ router.patch('/:id/share-vendor', authenticate, requireAdmin, async (req, res) =
       }
     });
 
+    void require('../services/vendorPush').notifyVendor(vendorId,'requests');
     // Advance status to QUOTE_REQUESTED if currently SUBMITTED or ESTIMATING
     let nextStatus = request.status;
     if (['SUBMITTED', 'ESTIMATING'].includes((request.status || '').toUpperCase())) {

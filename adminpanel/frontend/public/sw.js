@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hipro-pwa-shell-v1';
+const CACHE_NAME = 'hipro-pwa-shell-v2';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -9,7 +9,11 @@ const PRECACHE_URLS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS).catch(() => {}))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS).then(async () => {
+      const html=await (await cache.match('/')).text();
+      const assets=Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g),m=>m[1]);
+      await cache.addAll(assets);
+    }))
   );
   self.skipWaiting();
 });
@@ -18,7 +22,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        keys.filter((key) => key.startsWith('hipro-pwa-shell-') && key !== CACHE_NAME).map((key) => caches.delete(key))
       )
     )
   );
@@ -82,4 +86,24 @@ self.addEventListener('fetch', (event) => {
       })
     );
   }
+});
+
+self.addEventListener('push',event=>{
+  const tab=event.data?.json()?.tab==='assigned'?'assigned':'requests';
+  event.waitUntil(self.registration.showNotification('HiPro',{
+    body:tab==='assigned'?'New work assigned · नया काम मिला':'New quotation request · नया कोटेशन अनुरोध',
+    icon:'/pwa-192.png',tag:'hipro-'+tab,data:{tab}
+  }));
+});
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  const tab=event.notification.data?.tab==='assigned'?'assigned':'requests';
+  event.waitUntil((async()=>{
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const target=windows.find(client=>['/','/vendor'].includes(new URL(client.url).pathname));
+    if(target){
+      await target.focus();
+      target.postMessage({type:'vendor-open',tab});
+    } else await self.clients.openWindow('/?work='+tab);
+  })());
 });

@@ -1127,7 +1127,7 @@ export default function VendorRegisterPage({
       <div className="max-w-5xl mx-auto px-3 sm:px-6 py-2.5 sm:py-0 sm:h-16 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div className="flex flex-col min-w-0">
           <div className="text-sm sm:text-xl font-black tracking-tight text-slate-950 flex items-center whitespace-nowrap">
-            HINDUSTAN&nbsp;<span className="text-[#dc2626]">PROJECTS</span>
+            HINDUSTAN&nbsp;<span className="text-[#007AFF]">PROJECTS</span>
           </div>
           <span className="text-[8.5px] sm:text-[10px] font-medium tracking-wide text-slate-500 uppercase truncate max-w-[210px] sm:max-w-none">
             Engineering · Construction · Infrastructure
@@ -1155,7 +1155,7 @@ export default function VendorRegisterPage({
             <button
               type="button"
               onClick={onSwitchToLogin}
-              className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-red-50 text-[#dc2626] border border-red-200 hover:bg-red-100 text-[11px] sm:text-xs font-bold whitespace-nowrap"
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-blue-50 text-[#007AFF] border border-blue-200 hover:bg-blue-100 text-[11px] sm:text-xs font-bold whitespace-nowrap"
             >
               Vendor Login
             </button>
@@ -1171,7 +1171,7 @@ export default function VendorRegisterPage({
         {navbar}
         <div className="max-w-2xl mx-auto px-3 sm:px-4 py-6 sm:py-8 space-y-5">
           <div className="text-center space-y-1">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 text-[#dc2626] border border-red-200 text-[10px] font-mono font-bold uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#007AFF] border border-blue-200 text-[10px] font-mono font-bold uppercase tracking-wider">
               <ShieldCheck className="w-3 h-3" /><span>Application Tracking</span>
             </span>
             <h1 className="text-xl sm:text-2xl font-black text-slate-950">Track Empanelment Status</h1>
@@ -1198,8 +1198,8 @@ export default function VendorRegisterPage({
           </div>
 
           {trackError && (
-            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-2 text-xs font-medium">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" /><span>{trackError}</span>
+            <div className="p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-blue-800 flex items-center gap-2 text-xs font-medium">
+              <AlertCircle className="w-4 h-4 text-blue-600 shrink-0" /><span>{trackError}</span>
             </div>
           )}
 
@@ -1268,7 +1268,7 @@ export default function VendorRegisterPage({
               <button
                 type="button"
                 onClick={() => onRegisterSuccess?.('VENDOR', successData.rawPayload)}
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white font-bold text-xs flex items-center justify-center gap-2"
+                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#007AFF] hover:bg-[#005DC5] text-white font-bold text-xs flex items-center justify-center gap-2"
               >
                 <span>{t.goDashboard}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -1297,7 +1297,7 @@ export default function VendorRegisterPage({
       <div className="max-w-2xl mx-auto px-3 sm:px-6 py-4 sm:py-9 space-y-4">
         <div className="flex flex-col items-center text-center space-y-2">
           <div className="w-full flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 text-[#dc2626] border border-red-200 text-[10px] font-mono font-bold uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#007AFF] border border-blue-200 text-[10px] font-mono font-bold uppercase tracking-wider">
               <ShieldCheck className="w-3 h-3" />
               <span>{t.badge}</span>
             </span>
@@ -1335,7 +1335,7 @@ export default function VendorRegisterPage({
               type="button"
               onClick={() => switchRegDomain('Construction')}
               className={`px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-colors ${!isAdventureReg
-                ? 'bg-[#dc2626] text-white border-[#dc2626]'
+                ? 'bg-[#007AFF] text-white border-[#007AFF]'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
             >
@@ -1388,8 +1388,8 @@ export default function VendorRegisterPage({
         </div>
 
         {error && (
-          <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-2.5 text-xs font-medium">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <div className="p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-blue-800 flex items-center gap-2.5 text-xs font-medium">
+            <AlertCircle className="w-4 h-4 text-blue-600 shrink-0" />
             <span>{error}</span>
           </div>
         )}
@@ -1398,14 +1398,14 @@ export default function VendorRegisterPage({
             {step === 1 && (
               <div className="space-y-4">
                 <div className="space-y-0.5">
-                  <div className={`text-[11px] font-mono font-bold uppercase tracking-wider ${isAdventureReg ? 'text-[#0F766E]' : 'text-[#dc2626]'}`}>{t.t1Tag}</div>
+                  <div className={`text-[11px] font-mono font-bold uppercase tracking-wider ${isAdventureReg ? 'text-[#0F766E]' : 'text-[#007AFF]'}`}>{t.t1Tag}</div>
                   <h2 className="text-base sm:text-xl font-black text-slate-950">{t.t1Title}</h2>
                   <p className="text-xs text-slate-500">{t.t1Sub}</p>
                 </div>
 
                 <div className="space-y-3.5">
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-700">{t.mobileLabel} <span className="text-rose-600">*</span></label>
+                    <label className="block text-xs font-bold text-slate-700">{t.mobileLabel} <span className="text-blue-600">*</span></label>
                     <div className="flex flex-col sm:flex-row gap-2.5">
                       <div className="flex items-center flex-1 rounded-xl border border-slate-300 bg-slate-50/60 focus-within:border-slate-900 focus-within:bg-white overflow-hidden">
                         <span className="px-3 py-3 text-xs font-bold text-slate-500 border-r border-slate-200 bg-slate-100/70">+91</span>
@@ -1460,7 +1460,7 @@ export default function VendorRegisterPage({
                   {otpSent && !otpVerified && (
                     <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <label className="text-xs font-bold text-slate-800">{t.enterOtp} <span className="text-rose-600">*</span></label>
+                        <label className="text-xs font-bold text-slate-800">{t.enterOtp} <span className="text-blue-600">*</span></label>
                         {demoOtpHint && (
                           <span className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-mono font-bold">
                             OTP: {demoOtpHint}
@@ -1481,7 +1481,7 @@ export default function VendorRegisterPage({
                           type="button"
                           onClick={handleVerifyOtp}
                           disabled={verifyingOtp || otpInput.length < 4}
-                          className="px-6 py-3 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white text-xs font-bold disabled:opacity-50"
+                          className="px-6 py-3 rounded-xl bg-[#007AFF] hover:bg-[#005DC5] text-white text-xs font-bold disabled:opacity-50"
                         >
                           {verifyingOtp ? t.verifying : t.verifyOtp}
                         </button>
@@ -1523,7 +1523,7 @@ export default function VendorRegisterPage({
             {step === 2 && (
               <div className="space-y-4">
                 <div className="space-y-0.5">
-                  <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#dc2626]">{t.t2Tag}</div>
+                  <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#007AFF]">{t.t2Tag}</div>
                   <h2 className="text-base sm:text-xl font-black text-slate-950">{t.t2Title}</h2>
                   <p className="text-xs text-slate-500">{t.t2Sub}</p>
                 </div>
@@ -1531,9 +1531,9 @@ export default function VendorRegisterPage({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1 sm:col-span-2">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="block text-xs font-bold text-slate-700">{t.vendorType} <span className="text-rose-600">*</span></label>
+                      <label className="block text-xs font-bold text-slate-700">{t.vendorType} <span className="text-blue-600">*</span></label>
                       {formConfigError && (
-                        <button type="button" onClick={loadDynamicFormSetup} className="inline-flex items-center gap-1 text-[11px] font-bold text-[#dc2626] hover:underline">
+                        <button type="button" onClick={loadDynamicFormSetup} className="inline-flex items-center gap-1 text-[11px] font-bold text-[#007AFF] hover:underline">
                           <RefreshCw className="w-3 h-3" /><span>{lang === 'hi' ? 'पुनः लोड करें' : 'Reload'}</span>
                         </button>
                       )}
@@ -1560,18 +1560,18 @@ export default function VendorRegisterPage({
                         <option key={opt.value} value={opt.value}>{lang === 'hi' ? opt.hi : opt.en}</option>
                       ))}
                     </select>
-                    {formConfigError && <p className="text-[11px] text-rose-600 font-medium">{formConfigError}</p>}
+                    {formConfigError && <p className="text-[11px] text-blue-600 font-medium">{formConfigError}</p>}
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700">{t.fullName} <span className="text-rose-600">*</span></label>
+                    <label className="block text-xs font-bold text-slate-700">{t.fullName} <span className="text-blue-600">*</span></label>
                     <input type="text" value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="e.g. Ramesh Kumar Sharma" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
                   </div>
 
                   {showFirmNameField && (
                     <div className="space-y-1">
                       <label className="block text-xs font-bold text-slate-700">
-                        {isSupplier ? t.supplierFirmName : t.firmName} {requireFirmName ? <span className="text-rose-600">*</span> : <span className="text-slate-400 font-normal">{t.optional}</span>}
+                        {isSupplier ? t.supplierFirmName : t.firmName} {requireFirmName ? <span className="text-blue-600">*</span> : <span className="text-slate-400 font-normal">{t.optional}</span>}
                       </label>
                       <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder={isSupplier ? 'e.g. Sharma Building Materials & Hardware' : 'e.g. Sharma Civil Works'} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
                     </div>
@@ -1589,7 +1589,7 @@ export default function VendorRegisterPage({
                           {t.gstinLabel} <span className="text-slate-400 font-normal">{t.optional}</span>
                         </label>
                         {gstin.trim().length > 0 && (
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${GSTIN_REGEX.test(gstin.trim().toUpperCase()) ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}`}>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${GSTIN_REGEX.test(gstin.trim().toUpperCase()) ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-700'}`}>
                             {GSTIN_REGEX.test(gstin.trim().toUpperCase()) ? 'Valid GSTIN ✓' : '15-char GSTIN'}
                           </span>
                         )}
@@ -1608,22 +1608,22 @@ export default function VendorRegisterPage({
                   )}
 
                   <div className="space-y-1 sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700">{t.address} <span className="text-rose-600">*</span></label>
+                    <label className="block text-xs font-bold text-slate-700">{t.address} <span className="text-blue-600">*</span></label>
                     <input type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder={lang === 'hi' ? 'मकान/प्लॉट नं., गली, मोहल्ला / गांव' : 'House / Plot No, Street, Area / Village'} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-700">{t.pin} <span className="text-rose-600">*</span></label>
+                    <label className="block text-xs font-bold text-slate-700">{t.pin} <span className="text-blue-600">*</span></label>
                     <input type="text" inputMode="numeric" maxLength={6} value={pincode} onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="311001" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-base sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-700">{t.district} <span className="text-rose-600">*</span></label>
+                    <label className="block text-xs font-bold text-slate-700">{t.district} <span className="text-blue-600">*</span></label>
                     <input type="text" value={district} onChange={(e) => setDistrict(e.target.value)} placeholder={lang === 'hi' ? 'जैसे: भीलवाड़ा' : 'e.g. Bhilwara'} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700">{t.state} <span className="text-rose-600">*</span></label>
+                    <label className="block text-xs font-bold text-slate-700">{t.state} <span className="text-blue-600">*</span></label>
                     <select value={stateName} disabled={formConfigLoading || formConfig.states.length === 0} onChange={(e) => { setStateName(e.target.value); setStateTouched(true); }} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm text-slate-900 bg-white focus:outline-none focus:border-slate-900 disabled:bg-slate-100">
                       {formConfig.states.length === 0 && <option value="">{formConfigLoading ? 'Loading states...' : 'States unavailable'}</option>}
                       {formConfig.states.map((st) => <option key={st} value={st}>{st}</option>)}
@@ -1641,7 +1641,7 @@ export default function VendorRegisterPage({
             {step === 3 && (
               <div className="space-y-4">
                 <div className="space-y-0.5">
-                  <div className={`text-[11px] font-mono font-bold uppercase tracking-wider ${isAdventureReg ? 'text-[#0F766E]' : 'text-[#dc2626]'}`}>
+                  <div className={`text-[11px] font-mono font-bold uppercase tracking-wider ${isAdventureReg ? 'text-[#0F766E]' : 'text-[#007AFF]'}`}>
                     {isSupplier ? t.t3SupplyTag : t.t3Tag}
                   </div>
                   <h2 className="text-base sm:text-xl font-black text-slate-950">
@@ -1656,7 +1656,7 @@ export default function VendorRegisterPage({
                     <div className="space-y-1 sm:col-span-2">
                       <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
                         <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{t.supplierTypeLabel} <span className="text-rose-600">*</span></span>
+                        <span>{t.supplierTypeLabel} <span className="text-blue-600">*</span></span>
                       </label>
                       <select value={supplierType} disabled={formConfigLoading} onChange={(e) => setSupplierType(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-900 bg-white focus:outline-none focus:border-slate-900 disabled:bg-slate-100">
                         <option value="">{t.supplierTypePh}</option>
@@ -1670,7 +1670,7 @@ export default function VendorRegisterPage({
 
                   {isSupplier && supplierType === '__OTHER_SUPPLIER__' && (
                     <div className="space-y-1 sm:col-span-2">
-                      <label className="block text-xs font-bold text-slate-700">{t.customSupplierLabel} <span className="text-rose-600">*</span></label>
+                      <label className="block text-xs font-bold text-slate-700">{t.customSupplierLabel} <span className="text-blue-600">*</span></label>
                       <input type="text" value={customSupplierType} onChange={(e) => setCustomSupplierType(e.target.value)} placeholder={t.customSupplierPh} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
                     </div>
                   )}
@@ -1681,13 +1681,13 @@ export default function VendorRegisterPage({
                         {isAdventureReg
                           ? (lang === 'hi' ? 'मुख्य एडवेंचर एक्टिविटी चुनें' : 'Select Primary Adventure Activity')
                           : (isSupplier ? t.catSupplyLabel : t.catLabel)}{' '}
-                        <span className="text-rose-600">*</span>
+                        <span className="text-blue-600">*</span>
                       </label>
                       {((!isAdventureReg && categoriesError) || (isAdventureReg && adventureCategoriesError)) && (
                         <button
                           type="button"
                           onClick={loadDynamicFormSetup}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#dc2626] hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#007AFF] hover:underline"
                         >
                           <RefreshCw className="w-3 h-3" />
                           <span>{lang === 'hi' ? 'पुनः प्रयास करें' : 'Retry'}</span>
@@ -1732,10 +1732,10 @@ export default function VendorRegisterPage({
                       )}
                     </select>
                     {!isAdventureReg && categoriesError && (
-                      <p className="text-[11px] text-rose-600 font-medium">{categoriesError}</p>
+                      <p className="text-[11px] text-blue-600 font-medium">{categoriesError}</p>
                     )}
                     {isAdventureReg && adventureCategoriesError && (
-                      <p className="text-[11px] text-rose-600 font-medium">{adventureCategoriesError}</p>
+                      <p className="text-[11px] text-blue-600 font-medium">{adventureCategoriesError}</p>
                     )}
                   </div>
 
@@ -1769,12 +1769,12 @@ export default function VendorRegisterPage({
                                     onClick={() => toggleSubcategoryId(sub.id)}
                                     className={`px-3 py-2 rounded-xl border text-left text-xs font-semibold flex items-center justify-between gap-2 transition-all ${
                                       isPicked
-                                        ? 'bg-red-50/90 border-[#dc2626] text-slate-950 ring-1 ring-[#dc2626]'
+                                        ? 'bg-blue-50/90 border-[#007AFF] text-slate-950 ring-1 ring-[#007AFF]'
                                         : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
                                     }`}
                                   >
                                     <span className="truncate">{lang === 'hi' ? sub.nameHindi || sub.name : sub.name}</span>
-                                    <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${isPicked ? 'bg-[#dc2626] border-[#dc2626] text-white' : 'border-slate-300 bg-white'}`}>
+                                    <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${isPicked ? 'bg-[#007AFF] border-[#007AFF] text-white' : 'border-slate-300 bg-white'}`}>
                                       {isPicked && <Check className="w-3 h-3" />}
                                     </span>
                                   </button>
@@ -1807,7 +1807,7 @@ export default function VendorRegisterPage({
 
                   {category === '__OTHER__' && (
                     <div className="space-y-1 sm:col-span-2">
-                      <label className="block text-xs font-bold text-slate-700">{isSupplier ? t.customSupplyLabel : t.customWorkLabel} <span className="text-rose-600">*</span></label>
+                      <label className="block text-xs font-bold text-slate-700">{isSupplier ? t.customSupplyLabel : t.customWorkLabel} <span className="text-blue-600">*</span></label>
                       <input type="text" value={customWorkType} onChange={(e) => setCustomWorkType(e.target.value)} placeholder={isAdventureReg ? (lang === 'hi' ? 'जैसे: बंजी जंपिंग, स्कीइंग, क्वाड बाइक' : 'e.g. Bungee Jumping, Skiing, ATV Rides') : (isSupplier ? t.customSupplyPh : t.customWorkPh)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
                     </div>
                   )}
@@ -1823,7 +1823,7 @@ export default function VendorRegisterPage({
                   )}
 
                   <div className={`space-y-1 ${!showTeamSizeField ? 'sm:col-span-2' : ''}`}>
-                    <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700"><Clock className="w-3.5 h-3.5 text-slate-400" /><span>{isSupplier ? t.expSupplyLabel : t.expLabel} <span className="text-rose-600">*</span></span></label>
+                    <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700"><Clock className="w-3.5 h-3.5 text-slate-400" /><span>{isSupplier ? t.expSupplyLabel : t.expLabel} <span className="text-blue-600">*</span></span></label>
                     <select value={experienceYears} disabled={formConfigLoading} onChange={(e) => setExperienceYears(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-900 bg-white focus:outline-none focus:border-slate-900 disabled:bg-slate-100">
                       <option value="">{t.expPh}</option>
                       {activeExperienceOptions.map((exp) => <option key={exp.value} value={exp.value}>{lang === 'hi' ? exp.hi : exp.en}</option>)}
@@ -1832,7 +1832,7 @@ export default function VendorRegisterPage({
 
                   {showTeamSizeField && (
                     <div className="space-y-1">
-                      <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700"><Users className="w-3.5 h-3.5 text-slate-400" /><span>{isAdventureReg ? (lang === 'hi' ? 'गाइड व स्टाफ की संख्या' : 'Guides & Crew Size') : t.teamLabel} <span className="text-rose-600">*</span></span></label>
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700"><Users className="w-3.5 h-3.5 text-slate-400" /><span>{isAdventureReg ? (lang === 'hi' ? 'गाइड व स्टाफ की संख्या' : 'Guides & Crew Size') : t.teamLabel} <span className="text-blue-600">*</span></span></label>
                       <select value={teamSize} disabled={formConfigLoading} onChange={(e) => setTeamSize(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-900 bg-white focus:outline-none focus:border-slate-900 disabled:bg-slate-100">
                         <option value="">{t.teamPh}</option>
                         {activeTeamSizeOptions.map((opt) => <option key={opt.value} value={opt.value}>{lang === 'hi' ? opt.hi : opt.en}</option>)}
@@ -1845,16 +1845,16 @@ export default function VendorRegisterPage({
                   <div className="space-y-1.5">
                     <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
                       <Layers className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{isAdventureReg ? (lang === 'hi' ? 'आप किस तरह के ग्रुप संभाल सकते हैं?' : 'What group sizes & packages do you operate?') : (isSupplier ? t.scaleSupplyLabel : t.scaleLabel)} <span className="text-rose-600">*</span></span>
+                      <span>{isAdventureReg ? (lang === 'hi' ? 'आप किस तरह के ग्रुप संभाल सकते हैं?' : 'What group sizes & packages do you operate?') : (isSupplier ? t.scaleSupplyLabel : t.scaleLabel)} <span className="text-blue-600">*</span></span>
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {activeScaleOptions.map((sc) => {
                         const selected = projectScale.includes(sc.value);
                         return (
-                          <button key={sc.value} type="button" onClick={() => toggleProjectScale(sc.value)} className={`p-2.5 sm:p-3 rounded-xl border text-left transition-all ${selected ? (isAdventureReg ? 'bg-teal-50/80 border-[#0F766E] ring-1 ring-[#0F766E]' : 'bg-red-50/80 border-[#dc2626] ring-1 ring-[#dc2626]') : 'bg-slate-50/70 border-slate-200 hover:border-slate-400'}`}>
+                          <button key={sc.value} type="button" onClick={() => toggleProjectScale(sc.value)} className={`p-2.5 sm:p-3 rounded-xl border text-left transition-all ${selected ? (isAdventureReg ? 'bg-teal-50/80 border-[#0F766E] ring-1 ring-[#0F766E]' : 'bg-blue-50/80 border-[#007AFF] ring-1 ring-[#007AFF]') : 'bg-slate-50/70 border-slate-200 hover:border-slate-400'}`}>
                             <div className="flex items-center justify-between gap-1">
                               <span className="text-xs font-black text-slate-900">{lang === 'hi' ? sc.hi : sc.en}</span>
-                              <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${selected ? (isAdventureReg ? 'bg-[#0F766E] border-[#0F766E] text-white' : 'bg-[#dc2626] border-[#dc2626] text-white') : 'border-slate-300 bg-white'}`}>{selected && <Check className="w-3 h-3" />}</span>
+                              <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${selected ? (isAdventureReg ? 'bg-[#0F766E] border-[#0F766E] text-white' : 'bg-[#007AFF] border-[#007AFF] text-white') : 'border-slate-300 bg-white'}`}>{selected && <Check className="w-3 h-3" />}</span>
                             </div>
                           </button>
                         );
@@ -1873,7 +1873,7 @@ export default function VendorRegisterPage({
             {step === 4 && (
               <div className="space-y-4">
                 <div className="space-y-0.5">
-                  <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#dc2626]">{t.t4Tag}</div>
+                  <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#007AFF]">{t.t4Tag}</div>
                   <h2 className="text-base sm:text-xl font-black text-slate-950">{isSupplier ? t.t4SupplyTitle : t.t4Title}</h2>
                   <p className="text-xs text-slate-500">{isSupplier ? t.t4SupplySub : t.t4Sub}</p>
                 </div>
@@ -1881,7 +1881,7 @@ export default function VendorRegisterPage({
                 {formConfig.allowUploadLater !== false && (
                   <div onClick={() => setUploadLater(!uploadLater)} className={`p-3.5 sm:p-4 rounded-2xl border cursor-pointer transition-all ${uploadLater ? 'bg-amber-50/90 border-amber-300 ring-2 ring-amber-400' : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'}`}>
                     <div className="flex items-start gap-3">
-                      <input type="checkbox" checked={uploadLater} onChange={(e) => setUploadLater(e.target.checked)} onClick={(e) => e.stopPropagation()} className="mt-0.5 w-4 h-4 accent-[#dc2626] rounded shrink-0 cursor-pointer" />
+                      <input type="checkbox" checked={uploadLater} onChange={(e) => setUploadLater(e.target.checked)} onClick={(e) => e.stopPropagation()} className="mt-0.5 w-4 h-4 accent-[#007AFF] rounded shrink-0 cursor-pointer" />
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2"><span className="text-xs sm:text-sm font-bold text-slate-900">{t.uploadLaterLabel}</span><span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">{t.uploadLaterBadge}</span></div>
                         <p className="text-[11px] sm:text-xs text-slate-600">{t.uploadLaterSub}</p>
@@ -1901,8 +1901,8 @@ export default function VendorRegisterPage({
                   ].map(([fieldKey, label, uploadTxt, val, setter]) => (
                     <div key={fieldKey} className="p-2.5 sm:p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[11px] sm:text-xs font-bold text-slate-800 truncate">{label} {(!uploadLater || formConfig.allowUploadLater === false) && <span className="text-rose-600">*</span>}</span>
-                        {val && <button type="button" onClick={() => setter('')} className="text-rose-600 hover:text-rose-700 text-[10px] font-bold flex items-center gap-0.5 shrink-0"><Trash2 className="w-3 h-3" /></button>}
+                        <span className="text-[11px] sm:text-xs font-bold text-slate-800 truncate">{label} {(!uploadLater || formConfig.allowUploadLater === false) && <span className="text-blue-600">*</span>}</span>
+                        {val && <button type="button" onClick={() => setter('')} className="text-blue-600 hover:text-blue-700 text-[10px] font-bold flex items-center gap-0.5 shrink-0"><Trash2 className="w-3 h-3" /></button>}
                       </div>
                       {val ? (
                         val.startsWith('data:application/pdf') ? (
@@ -1924,7 +1924,7 @@ export default function VendorRegisterPage({
                 <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3.5">
                   {formConfig.allowNoPan !== false && (
                     <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                      <input type="checkbox" checked={!hasPan} onChange={(e) => setHasPan(!e.target.checked)} className="w-4 h-4 accent-[#dc2626] rounded" />
+                      <input type="checkbox" checked={!hasPan} onChange={(e) => setHasPan(!e.target.checked)} className="w-4 h-4 accent-[#007AFF] rounded" />
                       <span className="text-xs font-bold text-slate-700">{t.noPanLabel}</span>
                     </label>
                   )}
@@ -1933,16 +1933,16 @@ export default function VendorRegisterPage({
                     <>
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700"><CreditCard className="w-3.5 h-3.5 text-slate-400" /><span>{t.panNumber} {(!uploadLater || formConfig.allowUploadLater === false) && <span className="text-rose-600">*</span>}</span></label>
-                          {pan.length > 0 && <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${PAN_REGEX.test(pan.trim().toUpperCase()) ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}`}>{PAN_REGEX.test(pan.trim().toUpperCase()) ? 'Valid ✓' : 'ABCDE1234F'}</span>}
+                          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700"><CreditCard className="w-3.5 h-3.5 text-slate-400" /><span>{t.panNumber} {(!uploadLater || formConfig.allowUploadLater === false) && <span className="text-blue-600">*</span>}</span></label>
+                          {pan.length > 0 && <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${PAN_REGEX.test(pan.trim().toUpperCase()) ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-700'}`}>{PAN_REGEX.test(pan.trim().toUpperCase()) ? 'Valid ✓' : 'ABCDE1234F'}</span>}
                         </div>
                         <input type="text" maxLength={10} value={pan} onChange={(e) => setPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="e.g. ABCDE1234F" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-mono text-xs sm:text-sm font-bold uppercase text-slate-900 focus:outline-none focus:border-slate-900" />
                       </div>
 
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-slate-800">{t.panPhoto} {(!uploadLater || formConfig.allowUploadLater === false) && <span className="text-rose-600">*</span>}</span>
-                          {panCardUrl && <button type="button" onClick={() => setPanCardUrl('')} className="text-rose-600 hover:text-rose-700 text-[11px] font-bold flex items-center gap-1"><Trash2 className="w-3.5 h-3.5" /></button>}
+                          <span className="text-xs font-bold text-slate-800">{t.panPhoto} {(!uploadLater || formConfig.allowUploadLater === false) && <span className="text-blue-600">*</span>}</span>
+                          {panCardUrl && <button type="button" onClick={() => setPanCardUrl('')} className="text-blue-600 hover:text-blue-700 text-[11px] font-bold flex items-center gap-1"><Trash2 className="w-3.5 h-3.5" /></button>}
                         </div>
                         {panCardUrl ? (
                           panCardUrl.startsWith('data:application/pdf') ? (
@@ -1971,7 +1971,7 @@ export default function VendorRegisterPage({
                       <div key={fieldKey} className="p-2.5 sm:p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-[11px] sm:text-xs font-bold text-slate-800 truncate">{label}</span>
-                          {val && <button type="button" onClick={() => setter('')} className="text-rose-600 hover:text-rose-700 text-[10px] font-bold flex items-center gap-0.5 shrink-0"><Trash2 className="w-3 h-3" /></button>}
+                          {val && <button type="button" onClick={() => setter('')} className="text-blue-600 hover:text-blue-700 text-[10px] font-bold flex items-center gap-0.5 shrink-0"><Trash2 className="w-3 h-3" /></button>}
                         </div>
                         {val ? (
                           val.startsWith('data:application/pdf') ? (
@@ -2001,7 +2001,7 @@ export default function VendorRegisterPage({
             {step === 5 && (
               <div className="space-y-4">
                 <div className="space-y-0.5">
-                  <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#dc2626]">{t.t5Tag}</div>
+                  <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#007AFF]">{t.t5Tag}</div>
                   <h2 className="text-base sm:text-xl font-black text-slate-950">{t.t5Title}</h2>
                   <p className="text-xs text-slate-500">{t.t5Sub}</p>
                 </div>
@@ -2103,13 +2103,13 @@ export default function VendorRegisterPage({
                 </div>
 
                 <label className="p-3.5 rounded-2xl border border-slate-200 bg-amber-50/60 flex items-start gap-3 cursor-pointer">
-                  <input type="checkbox" checked={termsAgreed} onChange={(e) => setTermsAgreed(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#dc2626] rounded shrink-0" />
+                  <input type="checkbox" checked={termsAgreed} onChange={(e) => setTermsAgreed(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#007AFF] rounded shrink-0" />
                   <span className="text-xs text-slate-700 leading-relaxed"><strong>{t.consentPrefix}</strong> {t.consentText}</span>
                 </label>
 
                 <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-2.5">
                   <button type="button" onClick={() => setStep(4)} className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-2"><ArrowLeft className="w-4 h-4" /><span>{t.back}</span></button>
-                  <button type="button" onClick={handleSubmit} disabled={submitting || !termsAgreed} className={`px-7 py-3 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50 ${isAdventureReg ? 'bg-[#0F766E] hover:bg-[#0D9488]' : 'bg-[#dc2626] hover:bg-[#b91c1c]'}`}>
+                  <button type="button" onClick={handleSubmit} disabled={submitting || !termsAgreed} className={`px-7 py-3 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50 ${isAdventureReg ? 'bg-[#0F766E] hover:bg-[#0D9488]' : 'bg-[#007AFF] hover:bg-[#005DC5]'}`}>
                     <Lock className="w-3.5 h-3.5" /><span>{submitting ? t.submitting : t.submitBtn}</span>
                   </button>
                 </div>

@@ -270,13 +270,13 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister, onSwitch
   };
 
   return (
-    <div className="min-h-[100dvh] overflow-x-hidden bg-slate-50 text-slate-900 flex flex-col justify-between antialiased selection:bg-red-100 selection:text-red-900">
+    <div className="min-h-[100dvh] overflow-x-hidden bg-slate-50 text-slate-900 flex flex-col justify-between antialiased selection:bg-blue-100 selection:text-blue-900">
       {/* Hipro-Web Empanelment Navbar */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex flex-col min-w-0">
             <div className="text-sm sm:text-xl font-black tracking-tight text-slate-950 flex items-center whitespace-nowrap">
-              HINDUSTAN&nbsp;<span className="text-[#dc2626]">PROJECTS</span>
+              HINDUSTAN&nbsp;<span className="text-[#007AFF]">PROJECTS</span>
             </div>
             <span className="text-[8.5px] sm:text-[10px] font-medium tracking-wide text-slate-500 uppercase truncate">
               {t.brandSub}
@@ -328,7 +328,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister, onSwitch
 
           {/* Header */}
           <div className="text-center space-y-2 mb-6">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-red-50 text-[#dc2626] mb-1">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-blue-50 text-[#007AFF] mb-1">
               <ShieldCheck className="w-6 h-6 stroke-[2]" />
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight">{t.title}</h1>
@@ -338,9 +338,9 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister, onSwitch
           </div>
 
           {error && (
-            <div className="mb-4 p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs">
+            <div className="mb-4 p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-blue-700 text-xs">
               <div className="flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#dc2626]" />
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#007AFF]" />
                 <span className="font-medium leading-relaxed">{error}</span>
               </div>
             </div>
@@ -357,7 +357,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister, onSwitch
             <form onSubmit={otpSent ? handleVerifyOtpLogin : handleSendOtp} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-700 block">{t.mobileLabel}</label>
-                <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50/70 focus-within:bg-white focus-within:border-[#dc2626] transition-all overflow-hidden">
+                <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50/70 focus-within:bg-white focus-within:border-[#007AFF] transition-all overflow-hidden">
                   <span className="px-3 py-3 text-xs font-bold text-slate-500 border-r border-slate-200 bg-slate-100/70">
                     +91
                   </span>
@@ -381,7 +381,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister, onSwitch
                         setDemoOtpHint('');
                         setError('');
                       }}
-                      className="px-3 text-[11px] font-bold text-[#dc2626] shrink-0"
+                      className="px-3 text-[11px] font-bold text-[#007AFF] shrink-0"
                     >
                       {t.change}
                     </button>
@@ -435,7 +435,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister, onSwitch
                 <button
                   type="submit"
                   disabled={verifying || Boolean(successMsg) || otpInput.length < 4}
-                  className="w-full py-3.5 px-4 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-sm disabled:opacity-50"
+                  className="w-full py-3.5 px-4 rounded-xl bg-[#007AFF] hover:bg-[#005DC5] text-white font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-sm disabled:opacity-50"
                 >
                   <span>{verifying ? t.verifying : t.verifyLogin}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -516,7 +516,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister, onSwitch
                 }}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold text-xs transition-colors"
               >
-                <UserPlus className="w-3.5 h-3.5 text-[#dc2626]" />
+                <UserPlus className="w-3.5 h-3.5 text-[#007AFF]" />
                 <span>{t.registerBtn}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
