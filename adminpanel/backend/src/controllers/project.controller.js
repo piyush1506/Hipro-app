@@ -139,7 +139,7 @@ async function listProjects(req, res) {
             }
           }
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take
       })
@@ -155,6 +155,7 @@ async function listProjects(req, res) {
       total: isCivilEngineer ? scopedProjects.length : total,
       page: parseInt(page, 10),
       limit: take,
+      hasMore: take > 0 && skip + take < total,
       projects: scopedProjects
     });
   } catch (error) {

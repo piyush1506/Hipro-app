@@ -129,7 +129,7 @@ async function listLeads(req, res) {
           select: { id: true, projectNumber: true, status: true }
         }
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       skip,
       take
     });
@@ -160,6 +160,7 @@ async function listLeads(req, res) {
       total,
       page: parseInt(page, 10),
       limit: take,
+      hasMore: take > 0 && skip + take < totalRaw,
       countsByStatus: statusMap,
       leads
     });
