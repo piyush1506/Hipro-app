@@ -313,14 +313,21 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   };
 
   const fetchVendors = async () => {
-    const targetId = registeredVendor?.id;
+    const token = typeof window !== 'undefined' ? (localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token')) : null;
+    let jwtVendorId = null;
+    try {
+      if (token && token.split('.').length === 3) {
+        const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        jwtVendorId = payload?.vendorId || (String(payload?.role || '').toUpperCase() === 'VENDOR' ? payload?.id : null);
+      }
+    } catch (_) {}
+    const targetId = jwtVendorId || registeredVendor?.id;
     if (!targetId) {
       setVendorsLoading(false);
       return;
     }
     try {
       setVendorsLoading(true);
-      const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
       const res = await fetch(`${API_BASE}/api/v1/vendors/${encodeURIComponent(targetId)}`, {
         headers,
@@ -333,7 +340,12 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
         try {
           const saved = localStorage.getItem('hipro_vendor');
           const parsed = saved ? JSON.parse(saved) : {};
-          localStorage.setItem('hipro_vendor', JSON.stringify({ ...parsed, ...matched }));
+          // Always let live DB fields (including empanelmentStatus & documentsVerified) win over stale cache
+          const merged = { ...parsed, ...matched };
+          if (matched.documentsVerified === true && !['REJECTED', 'BLACKLISTED'].includes(String(matched.empanelmentStatus || '').toUpperCase())) {
+            merged.empanelmentStatus = matched.empanelmentStatus || 'APPROVED';
+          }
+          localStorage.setItem('hipro_vendor', JSON.stringify(merged));
         } catch (_) {}
       }
     } catch (e) {
@@ -345,6 +357,9 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
   useEffect(() => {
     fetchVendors();
+    const onFocus = () => fetchVendors();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, []);
 
   useEffect(() => {
@@ -2999,7 +3014,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           )}
 
           {/* DOCUMENT VAULT TAB (matching Hipro-Web /empanelment/portal/documents) */}
-          {activeTab === 'documents' && (
+          {(activeTab === 'documents' || activeTab === 'profile') && (
             <HiproDocumentVaultTab
               vendorProfile={vendorProfile}
               apiBase={API_BASE}
@@ -3010,6 +3025,25 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           )}
 
           {/* COMPANY PROFILE & LIVE VERIFICATION STATUS TAB */}
+          {activeTab === 'profile' && (
+            <div className="mb-4 bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">{t('Partner Tier & ID Card', 'पार्टनर श्रेणी और ID कार्ड')}</div>
+                <div className="text-base font-bold text-slate-900">
+                  {String(vendorProfile?.empanelmentTier || (vendorProfile?.capacity === 'LARGE' ? 'CLASS_A' : vendorProfile?.capacity === 'MEDIUM' ? 'CLASS_B' : 'CLASS_C')).replace(/_/g, ' ')}
+                  {vendorProfile?.empanelmentTrackingId ? ` • ${vendorProfile.empanelmentTrackingId}` : ''}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSmartCardOpen(true)}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold inline-flex items-center gap-2 transition-colors"
+              >
+                <Printer className="w-4 h-4" />
+                <span>{t('Print Partner ID Card', 'पार्टनर ID कार्ड प्रिंट करें')}</span>
+              </button>
+            </div>
+          )}
           {activeTab === 'profile' && (
             <div className="space-y-5">
               <ProfileVerificationCard
@@ -3378,13 +3412,12 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
         t={t}
       />
 
-      {/* Mobile Bottom Navigation Bar (separated for Adventure vs Construction) */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-sm border-t border-slate-200 px-1.5 py-1.5 grid grid-cols-5 gap-1 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+      {/* Mobile Bottom Navigation Bar: 4 clean tabs (Docs merged into Profile) */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-sm border-t border-slate-200 px-1.5 py-1.5 grid grid-cols-4 gap-1 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
         {[
           { key: 'dashboard', label: t('Home', 'होम'), icon: LayoutDashboard },
           { key: isAdventure ? 'adventure' : 'requests', label: isAdventure ? t('Passes', 'पास') : t('Requests', 'अनुरोध'), icon: isAdventure ? Ticket : ClipboardList },
           { key: isAdventure ? 'experiences' : 'builder', label: isAdventure ? t('Catalog', 'कैटलॉग') : 'BOQ', icon: isAdventure ? Compass : Calculator },
-          { key: 'documents', label: t('Docs', 'दस्तावेज़'), icon: FolderOpen },
           { key: 'profile', label: t('Profile', 'प्रोफ़ाइल'), icon: Building2 },
         ].map((item) => {
           const Icon = item.icon;

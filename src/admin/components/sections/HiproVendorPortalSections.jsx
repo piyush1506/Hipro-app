@@ -46,17 +46,10 @@ import { API_BASE } from '../../utils/apiConfig.js';
 
 const CANONICAL_HOST = 'https://www.hindustanprojects.in';
 
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => (typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Invalid file')));
-    reader.onerror = () => reject(new Error('Failed to read file'));
-    reader.readAsDataURL(file);
-  });
-}
+import { prepareProfilePhoto } from './prepareProfilePhoto';
 
 async function persistVendorProfileImage({ vendorProfile, imageUrl, apiBase = '', onProfileUpdated, showToastMsg, t, successMsg }) {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
+  const token = localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token');
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
@@ -66,7 +59,11 @@ async function persistVendorProfileImage({ vendorProfile, imageUrl, apiBase = ''
     body: JSON.stringify({ imageUrl }),
   });
   const data = await res.json().catch(() => ({}));
-  if (data.success && data.vendor) {
+  if (res.status === 401 || res.status === 403) {
+    showToastMsg?.(t('Sign in again to update your photo.', 'फोटो बदलने के लिए फिर से लॉग इन करें।'), 'error');
+    return false;
+  }
+  if (res.ok && data.success && data.vendor?.id === vendorProfile.id && data.vendor.imageUrl === imageUrl) {
     onProfileUpdated?.(data.vendor);
     showToastMsg?.(successMsg, 'success');
     return true;
@@ -103,41 +100,11 @@ export function VendorProfileImageControl({
     e.target.value = '';
     if (!file || !vendorProfile?.id) return;
 
-    if (!file.type || !file.type.startsWith('image/')) {
-      showToastMsg?.(t('Please select an image file (JPG, PNG, or WEBP).', 'कृपया केवल फोटो फ़ाइल (JPG, PNG, WEBP) चुनें।'), 'error');
-      return;
-    }
-    if (file.size > 4 * 1024 * 1024) {
-      showToastMsg?.(t('Image size must be under 4 MB.', 'फोटो का आकार 4 MB से कम होना चाहिए।'), 'error');
-      return;
-    }
-
     setUploading(true);
     try {
-      let nextImageUrl = null;
-      const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
-
-      if (token) {
-        try {
-          const formData = new FormData();
-          formData.append('file', file);
-          formData.append('folder', '/vendors');
-          const uploadRes = await fetch(`${apiBase}/api/v1/upload`, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token}` },
-            body: formData,
-          });
-          const uploadData = await uploadRes.json().catch(() => ({}));
-          if (uploadRes.ok && uploadData?.success && uploadData?.data?.url) {
-            nextImageUrl = uploadData.data.url;
-          }
-        } catch (_) {}
-      }
-
-      if (!nextImageUrl) {
-        nextImageUrl = await fileToDataUrl(file);
-      }
-
+      // Use the authenticated profile update directly so temporary upload URLs
+      // and external image storage are not required for this small avatar.
+      const nextImageUrl = await prepareProfilePhoto(file, t);
       await persistVendorProfileImage({
         vendorProfile,
         imageUrl: nextImageUrl,
@@ -147,8 +114,10 @@ export function VendorProfileImageControl({
         t,
         successMsg: t('Profile image updated!', 'प्रोफ़ाइल फोटो अपडेट हो गई!'),
       });
-    } catch (_) {
-      showToastMsg?.(t('Failed to upload profile image.', 'प्रोफ़ाइल फोटो अपलोड करने में त्रुटि।'), 'error');
+    } catch (error) {
+      showToastMsg?.(error instanceof TypeError
+        ? t('Check your connection and retry.', 'इंटरनेट जाँचें और फिर कोशिश करें।')
+        : error.message || t('Could not save photo.', 'फोटो सेव नहीं हुई।'), 'error');
     } finally {
       setUploading(false);
     }
@@ -201,7 +170,7 @@ export function VendorProfileImageControl({
               )}
             </p>
             <p className="text-[11px] text-slate-400">
-              {t('JPG, PNG or WEBP • Max 4 MB', 'JPG, PNG या WEBP • अधिकतम 4 MB')}
+              {t('JPG, PNG or WebP • Up to 25 MB', 'JPG, PNG या WebP • अधिकतम 25 MB')}
             </p>
           </div>
         </div>
@@ -216,7 +185,12 @@ export function VendorProfileImageControl({
                 ? t('Change Photo', 'फोटो बदलें')
                 : t('Upload Photo', 'फोटो अपलोड करें')}
             </span>
-            <input type="file" accept="image/*" onChange={handleImageChange} disabled={uploading} className="hidden" />
+            <input type="file" accept="image/*" onChange={handleImageChange} disabled={uploading} className="sr-only" />
+          </label>
+
+          <label className="inline-flex items-center gap-2 cursor-pointer rounded-xl border border-blue-200 px-4 py-3 text-xs font-bold text-blue-700 md:hidden">
+            <Camera size={16} /> {t('Take photo', 'फोटो लें')}
+            <input type="file" accept="image/*" capture="user" onChange={handleImageChange} disabled={uploading} className="sr-only" />
           </label>
 
           {vendorProfile.imageUrl && (
@@ -249,7 +223,7 @@ export function VendorProfileImageControl({
         <span className="absolute bottom-1 right-1 w-6 h-6 rounded-lg bg-slate-900/85 text-white flex items-center justify-center shadow-xs group-hover:bg-slate-950 transition-colors">
           {uploading ? <RotateCw className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
         </span>
-        <input type="file" accept="image/*" onChange={handleImageChange} disabled={uploading} className="hidden" />
+        <input type="file" accept="image/*" onChange={handleImageChange} disabled={uploading} className="sr-only" />
       </label>
       <label className={`text-[11px] font-bold cursor-pointer hover:underline ${accent === 'adventure' ? 'text-[#0F766E]' : 'text-[#dc2626]'} ${uploading ? 'opacity-60 pointer-events-none' : ''}`}>
         {uploading
@@ -257,7 +231,7 @@ export function VendorProfileImageControl({
           : vendorProfile.imageUrl
           ? t('Change Photo', 'फोटो बदलें')
           : t('Upload Photo', 'फोटो अपलोड')}
-        <input type="file" accept="image/*" onChange={handleImageChange} disabled={uploading} className="hidden" />
+        <input type="file" accept="image/*" onChange={handleImageChange} disabled={uploading} className="sr-only" />
       </label>
     </div>
   );
@@ -2233,7 +2207,7 @@ export function getVendorVerificationState(vendorProfile = {}) {
     ['inactive', 'blocked', 'suspended'].includes(accountStatus) ||
     ['REJECTED', 'BLACKLISTED'].includes(empStatus);
   const isApproved = !isBlocked && (empStatus === 'APPROVED' || Boolean(vendorProfile.documentsVerified));
-  const isDocsRequested = empStatus === 'DOCS_REQUESTED' || empStatus === 'REVISION_REQUESTED';
+  const isDocsRequested = !isApproved && (empStatus === 'DOCS_REQUESTED' || empStatus === 'REVISION_REQUESTED');
   const isRejected = empStatus === 'REJECTED' || empStatus === 'BLACKLISTED';
   const isPendingReview = !isApproved && !isDocsRequested && !isRejected;
 
@@ -2444,7 +2418,7 @@ export function HiproVendorDashboardOverview({
     ['inactive', 'blocked', 'suspended'].includes(String(vendorProfile.status || '').toLowerCase()) ||
     ['REJECTED', 'BLACKLISTED'].includes(empStatus);
   const isApproved = !isBlockedStatus && (empStatus === 'APPROVED' || Boolean(vendorProfile.documentsVerified));
-  const isDocsRequested = empStatus === 'DOCS_REQUESTED' || empStatus === 'REVISION_REQUESTED';
+  const isDocsRequested = !isApproved && (empStatus === 'DOCS_REQUESTED' || empStatus === 'REVISION_REQUESTED');
 
   const trackingId = vendorProfile.empanelmentTrackingId || '';
   const tierLabel = (vendorProfile.empanelmentTier || (vendorProfile.capacity === 'LARGE' ? 'CLASS_A' : vendorProfile.capacity === 'MEDIUM' ? 'CLASS_B' : 'CLASS_C')).replace(/_/g, ' ');
@@ -2515,27 +2489,7 @@ export function HiproVendorDashboardOverview({
           </div>
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-2.5 pt-2 lg:pt-0">
-            <button
-              type="button"
-              onClick={onOpenSmartCard}
-              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold flex items-center justify-center gap-2 transition-all"
-            >
-              <Printer className="w-4 h-4 text-amber-400" />
-              <span>{t('Partner ID Card', 'पार्टनर ID कार्ड')}</span>
-            </button>
-
-            {vendorProfile.empanelmentTrackingId && (
-              <a
-                href={`${CANONICAL_HOST}/empanelment/verify-partner?id=${encodeURIComponent(vendorProfile.empanelmentTrackingId)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-bold flex items-center justify-center gap-2 transition-all"
-              >
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                <span>{t('Verify ID Online', 'ऑनलाइन सत्यापन')}</span>
-                <ExternalLink className="w-3 h-3 text-slate-400" />
-              </a>
-            )}
+            
 
             {!isApproved ? (
               <button
@@ -2630,21 +2584,7 @@ export function HiproVendorDashboardOverview({
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-col justify-between space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t('Partner Tier', 'पार्टनर श्रेणी')}</span>
-              <Award className="w-5 h-5 text-amber-500" />
-            </div>
-            <div>
-              <div className="text-xl sm:text-2xl font-black text-slate-950">{tierLabel}</div>
-              <p className="text-[11px] text-slate-500 mt-0.5 truncate">{vendorProfile.specialization || t('Construction Partner', 'निर्माण पार्टनर')}</p>
-            </div>
-            <div className={`text-[10px] font-bold flex items-center gap-1 ${isApproved ? 'text-emerald-600' : 'text-amber-600'}`}>
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{isApproved ? t('Verified Account', 'सत्यापित अकाउंट') : t('Verification Pending', 'सत्यापन बाकी')}</span>
-            </div>
-          </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
 
           <button
             type="button"
@@ -2710,14 +2650,14 @@ export function HiproVendorDashboardOverview({
       )}
 
       {/* 3. DUAL COLUMN: QUICK ACTIONS & QUOTATION REQUESTS + PVC SMART CARD & ACTIVITY */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
+      <div className="grid grid-cols-1 gap-6">
+        <div className="space-y-6">
           {/* Quick Actions */}
           <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 space-y-4">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
               {t('Quick Actions', 'त्वरित कार्य')}
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => onSelectTab(isAdventure ? 'adventure' : 'requests')}
@@ -2780,20 +2720,7 @@ export function HiproVendorDashboardOverview({
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => onSelectTab('documents')}
-                className="text-left p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 hover:bg-slate-100 hover:border-slate-300 transition-all flex flex-col justify-between space-y-3 group"
-              >
-                <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-                  <FolderOpen className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-xs text-slate-900 group-hover:text-[#dc2626] transition-colors">
-                    {t('Documents & KYC', 'दस्तावेज़ और KYC')}
-                  </h3>
-                </div>
-              </button>
+              
             </div>
           </div>
 
@@ -2876,106 +2803,6 @@ export function HiproVendorDashboardOverview({
                       <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800">
                         {bid.status || 'SUBMITTED'}
                       </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right Column: Official PVC Smart Card Widget + Activity Feed */}
-        <div className="space-y-6">
-          <div className="bg-white rounded-3xl p-5 sm:p-6 space-y-4 border border-slate-200 relative overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-1.5 flex">
-              <div className="bg-[#0F2C59] flex-1" />
-              <div className="bg-[#D9232A] w-1/3" />
-            </div>
-
-            <div className="flex items-center justify-between pt-1">
-              <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-[#0F2C59] text-white flex items-center justify-center">
-                  <ShieldCheck className="w-4 h-4" />
-                </span>
-                <span className="font-mono text-xs font-black text-[#0F2C59]">{t('PARTNER ID CARD', 'पार्टनर ID कार्ड')}</span>
-              </div>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase">
-                {empStatus.replace(/_/g, ' ')}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
-                {vendorProfile.imageUrl ? (
-                  <img src={vendorProfile.imageUrl} alt={vendorProfile.businessName || vendorProfile.name} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-base font-black text-[#0F2C59]">
-                    {(vendorProfile.businessName || vendorProfile.name || 'P').charAt(0).toUpperCase()}
-                  </span>
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] text-slate-500 uppercase font-mono font-semibold">
-                  {t('Registered Partner', 'पंजीकृत पार्टनर')}
-                </p>
-                <h3 className="font-black text-sm text-[#0F2C59] mt-0.5 truncate">
-                  {vendorProfile.businessName || vendorProfile.name}
-                </h3>
-                <p className="text-xs text-[#D9232A] font-bold mt-1 truncate">
-                  {tierLabel} • {vendorProfile.specialization || vendorProfile.category}
-                </p>
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500 font-mono">
-              <span className="font-bold text-slate-800 truncate">ID: {trackingId || vendorProfile.id}</span>
-              <span className="truncate">{vendorProfile.city || 'India'}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={onOpenSmartCard}
-              className="w-full py-2.5 rounded-xl bg-[#0F2C59] hover:bg-[#0B2545] text-white text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5 text-amber-400" />
-              <span>{t('View & Print ID Card', 'ID कार्ड देखें और प्रिंट करें')}</span>
-            </button>
-          </div>
-
-          {/* Partner Snapshot & Recent Activity */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-black text-sm text-slate-950 tracking-tight">{t('Recent Activity', 'हाल की गतिविधि')}</h2>
-              <button
-                type="button"
-                onClick={() => onSelectTab('activity')}
-                className="text-xs font-bold text-[#dc2626] hover:underline"
-              >
-                {t('All →', 'सभी →')}
-              </button>
-            </div>
-
-            {recentActivity.length === 0 ? (
-              <p className="text-xs text-slate-400">{t('No recent activity logged yet.', 'अभी कोई गतिविधि दर्ज नहीं है।')}</p>
-            ) : (
-              <div className="space-y-3">
-                {recentActivity.map((log) => (
-                  <div key={log.id} className="flex items-start gap-2.5 text-xs">
-                    <div className="w-2 h-2 rounded-full bg-[#dc2626] mt-1.5 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="font-semibold text-slate-800">
-                        {log.action === 'WORK_ASSIGNED'
-                          ? t('Work Assigned', 'कार्य सौंपा गया')
-                          : log.action === 'QUOTATION_SUBMITTED'
-                          ? t('Quotation Sent', 'कोटेशन भेजा गया')
-                          : t('Quotation Requested', 'कोटेशन अनुरोध')}
-                      </p>
-                      <p className="text-[11px] text-slate-500 line-clamp-1">{log.details}</p>
-                      {log.date && (
-                        <p className="text-[10px] text-slate-400 font-mono">
-                          {new Date(log.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                        </p>
-                      )}
                     </div>
                   </div>
                 ))}

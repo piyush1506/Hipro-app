@@ -897,6 +897,9 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
   const handleVendorProfileUpdated = (updatedVendor) => {
     if (!updatedVendor) return;
+    // Returning from Android's picker also starts a focus refresh.
+    ++profileRequest.current;
+    setVendorsLoading(false);
     setLiveVendorProfile((prev) => ({ ...(prev || {}), ...updatedVendor }));
     if (vendorProfile) {
       try {

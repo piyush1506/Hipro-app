@@ -47,17 +47,10 @@ import { API_BASE } from '../../utils/apiConfig.js';
 
 const CANONICAL_HOST = 'https://www.hindustanprojects.in';
 
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => (typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Invalid file')));
-    reader.onerror = () => reject(new Error('Failed to read file'));
-    reader.readAsDataURL(file);
-  });
-}
+import { prepareProfilePhoto } from './prepareProfilePhoto';
 
 async function persistVendorProfileImage({ vendorProfile, imageUrl, apiBase = '', onProfileUpdated, showToastMsg, t, successMsg }) {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
+  const token = localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token');
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
@@ -67,7 +60,11 @@ async function persistVendorProfileImage({ vendorProfile, imageUrl, apiBase = ''
     body: JSON.stringify({ imageUrl }),
   });
   const data = await res.json().catch(() => ({}));
-  if (data.success && data.vendor) {
+  if (res.status === 401 || res.status === 403) {
+    showToastMsg?.(t('Sign in again to update your photo.', 'फोटो बदलने के लिए फिर से लॉग इन करें।'), 'error');
+    return false;
+  }
+  if (res.ok && data.success && data.vendor?.id === vendorProfile.id && data.vendor.imageUrl === imageUrl) {
     onProfileUpdated?.(data.vendor);
     showToastMsg?.(successMsg, 'success');
     return true;
@@ -104,41 +101,11 @@ export function VendorProfileImageControl({
     e.target.value = '';
     if (!file || !vendorProfile?.id) return;
 
-    if (!file.type || !file.type.startsWith('image/')) {
-      showToastMsg?.(t('Please select an image file (JPG, PNG, or WEBP).', 'कृपया केवल फोटो फ़ाइल (JPG, PNG, WEBP) चुनें।'), 'error');
-      return;
-    }
-    if (file.size > 4 * 1024 * 1024) {
-      showToastMsg?.(t('Image size must be under 4 MB.', 'फोटो का आकार 4 MB से कम होना चाहिए।'), 'error');
-      return;
-    }
-
     setUploading(true);
     try {
-      let nextImageUrl = null;
-      const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
-
-      if (token) {
-        try {
-          const formData = new FormData();
-          formData.append('file', file);
-          formData.append('folder', '/vendors');
-          const uploadRes = await fetch(`${apiBase}/api/v1/upload`, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token}` },
-            body: formData,
-          });
-          const uploadData = await uploadRes.json().catch(() => ({}));
-          if (uploadRes.ok && uploadData?.success && uploadData?.data?.url) {
-            nextImageUrl = uploadData.data.url;
-          }
-        } catch (_) {}
-      }
-
-      if (!nextImageUrl) {
-        nextImageUrl = await fileToDataUrl(file);
-      }
-
+      // Use the authenticated profile update directly so temporary upload URLs
+      // and external image storage are not required for this small avatar.
+      const nextImageUrl = await prepareProfilePhoto(file, t);
       await persistVendorProfileImage({
         vendorProfile,
         imageUrl: nextImageUrl,
@@ -148,8 +115,10 @@ export function VendorProfileImageControl({
         t,
         successMsg: t('Profile image updated!', 'प्रोफ़ाइल फोटो अपडेट हो गई!'),
       });
-    } catch (_) {
-      showToastMsg?.(t('Failed to upload profile image.', 'प्रोफ़ाइल फोटो अपलोड करने में त्रुटि।'), 'error');
+    } catch (error) {
+      showToastMsg?.(error instanceof TypeError
+        ? t('Check your connection and retry.', 'इंटरनेट जाँचें और फिर कोशिश करें।')
+        : error.message || t('Could not save photo.', 'फोटो सेव नहीं हुई।'), 'error');
     } finally {
       setUploading(false);
     }
@@ -202,7 +171,7 @@ export function VendorProfileImageControl({
               )}
             </p>
             <p className="text-[11px] text-slate-400">
-              {t('JPG, PNG or WEBP • Max 4 MB', 'JPG, PNG या WEBP • अधिकतम 4 MB')}
+              {t('JPG, PNG or WebP • Up to 25 MB', 'JPG, PNG या WebP • अधिकतम 25 MB')}
             </p>
           </div>
         </div>
@@ -217,7 +186,12 @@ export function VendorProfileImageControl({
                 ? t('Change Photo', 'फोटो बदलें')
                 : t('Upload Photo', 'फोटो अपलोड करें')}
             </span>
-            <input type="file" accept="image/*" onChange={handleImageChange} disabled={uploading} className="hidden" />
+            <input type="file" accept="image/*" onChange={handleImageChange} disabled={uploading} className="sr-only" />
+          </label>
+
+          <label className="inline-flex items-center gap-2 cursor-pointer rounded-xl border border-blue-200 px-4 py-3 text-xs font-bold text-blue-700 md:hidden">
+            <Camera size={16} /> {t('Take photo', 'फोटो लें')}
+            <input type="file" accept="image/*" capture="user" onChange={handleImageChange} disabled={uploading} className="sr-only" />
           </label>
 
           {vendorProfile.imageUrl && (
@@ -250,7 +224,7 @@ export function VendorProfileImageControl({
         <span className="absolute bottom-1 right-1 w-6 h-6 rounded-lg bg-slate-900/85 text-white flex items-center justify-center shadow-xs group-hover:bg-slate-950 transition-colors">
           {uploading ? <RotateCw className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
         </span>
-        <input type="file" accept="image/*" onChange={handleImageChange} disabled={uploading} className="hidden" />
+        <input type="file" accept="image/*" onChange={handleImageChange} disabled={uploading} className="sr-only" />
       </label>
       <label className={`text-[11px] font-bold cursor-pointer hover:underline ${accent === 'adventure' ? 'text-[#0F766E]' : 'text-[#007AFF]'} ${uploading ? 'opacity-60 pointer-events-none' : ''}`}>
         {uploading
@@ -258,7 +232,7 @@ export function VendorProfileImageControl({
           : vendorProfile.imageUrl
           ? t('Change Photo', 'फोटो बदलें')
           : t('Upload Photo', 'फोटो अपलोड')}
-        <input type="file" accept="image/*" onChange={handleImageChange} disabled={uploading} className="hidden" />
+        <input type="file" accept="image/*" onChange={handleImageChange} disabled={uploading} className="sr-only" />
       </label>
     </div>
   );
