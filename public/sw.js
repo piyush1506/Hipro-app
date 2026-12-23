@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hipro-pwa-shell-v2';
+const CACHE_NAME = 'hipro-pwa-shell-v3';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',

@@ -1214,3 +1214,88 @@ html, body {
   border-radius: 12px !important;
   box-shadow: 0 2px 8px rgba(0, 122, 255, 0.25);
 }
+/* ============================================================
+   Native Mobile App Feel (.apple-theme)
+   Safe-area insets, zero tap delay, tactile spring press,
+   prevent iOS input zoom, smooth momentum scroll & view fade.
+   ============================================================ */
+html,
+body {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.apple-theme {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+/* Remove 300ms delay & accidental text selection on app chrome */
+.apple-theme button,
+.apple-theme a,
+.apple-theme nav,
+.apple-theme header,
+.apple-theme [role="button"] {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Tactile spring-like press feedback like native iOS controls */
+.apple-theme button:not(:disabled):active,
+.apple-theme [role="button"]:active {
+  transform: scale(0.97);
+  opacity: 0.92;
+  transition: transform 0.08s ease-out, opacity 0.08s ease-out;
+}
+
+/* Safe-area support for notches & gesture home bars */
+.apple-theme header {
+  padding-top: env(safe-area-inset-top);
+}
+
+.apple-theme nav.fixed.bottom-0 {
+  padding-bottom: max(6px, env(safe-area-inset-bottom)) !important;
+  height: auto !important;
+  min-height: 62px;
+  border-top: 0.5px solid rgba(0, 0, 0, 0.12) !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+}
+
+/* Apple HIG minimum comfortable tap targets on mobile */
+@media (max-width: 767px) {
+  .apple-theme input,
+  .apple-theme select,
+  .apple-theme textarea {
+    font-size: 16px !important; /* Prevents iOS auto-zoom on focus */
+  }
+
+  .apple-theme nav.fixed.bottom-0 button {
+    min-height: 46px;
+    border-radius: 12px;
+  }
+
+  .apple-theme main {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* Smooth GPU-accelerated entrance for cards & panels */
+@keyframes nativeFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.apple-theme main > div {
+  animation: nativeFadeUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
