@@ -41,7 +41,7 @@ async function notifyVendor(vendorId,tab) {
     await Promise.all(subscriptions.map(async ({endpoint,p256dh,auth})=>{
       if(!validEndpoint(endpoint)) return;
       try {
-        await webpush.sendNotification({endpoint,keys:{p256dh,auth}},JSON.stringify({tab}),{TTL:3600,timeout:7000});
+        await webpush.sendNotification({endpoint,keys:{p256dh,auth}},JSON.stringify({tab}),{TTL:86400,timeout:7000,urgency:'high'});
       } catch(err) {
         if([404,410].includes(err.statusCode)) await db.$executeRaw`DELETE FROM "VendorPush" WHERE endpoint=${endpoint} AND "vendorId"=${vendorId}`;
         else console.warn('Vendor notification failed',err.statusCode);

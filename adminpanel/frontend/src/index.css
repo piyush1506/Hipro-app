@@ -50,7 +50,7 @@ html, body {
   font-weight: 400; /* Modern clean readable regular weight */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 #root {
@@ -197,7 +197,7 @@ html, body {
 .screen-scroll-viewport {
   flex: 1;
   overflow-y: auto;
-  overflow-x: hidden;
+  overflow-x: clip;
   padding-top: 42px;
   padding-bottom: 64px;
   position: relative;
@@ -953,14 +953,14 @@ html, body {
    ============================================================ */
 html,
 body {
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
   -webkit-tap-highlight-color: transparent;
 }
 
 .apple-theme {
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: auto;
 }
 
 /* Remove 300ms delay & accidental text selection on app chrome */
@@ -969,7 +969,7 @@ body {
 .apple-theme nav,
 .apple-theme header,
 .apple-theme [role="button"] {
-  touch-action: manipulation;
+  touch-action: pan-x pan-y;
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -1030,4 +1030,10 @@ body {
 
 .apple-theme main > div {
   animation: nativeFadeUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Fix vertical scroll lock on mobile/WebView */
+.apple-theme.overflow-x-hidden {
+  overflow-x: clip !important;
+  overflow-y: visible !important;
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hipro-pwa-shell-v5';
+const CACHE_NAME = 'hipro-pwa-shell-v7';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -116,6 +116,8 @@ self.addEventListener('push', (event) => {
       badge: '/pwa-192.png',
       tag: `hipro-vendor-${tab}`,
       renotify: true,
+      requireInteraction: true,
+      vibrate: [200, 100, 200],
       data: { url: `/?tab=${encodeURIComponent(tab)}`, tab },
     })
   );
