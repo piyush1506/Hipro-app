@@ -447,11 +447,11 @@ export default function TelecallerPanel({
       )}
 
       {/* Mobile-First Sticky App Bar (No Admin Sidebar) */}
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
+      <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-black/[0.08]">
         <PwaOfflineBanner isOnline={pwa.isOnline} />
-        <div className="max-w-3xl mx-auto px-2.5 sm:px-4 h-14 flex items-center justify-between gap-2">
+        <div className="max-w-3xl mx-auto px-3 sm:px-4 h-15 py-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-[#1a88ff] to-[#007aff] text-white flex items-center justify-center shrink-0 shadow-sm">
               <PhoneCall className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -464,7 +464,7 @@ export default function TelecallerPanel({
                 </span>
               </div>
               <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                <span className={`w-1.5 h-1.5 rounded-full ${socketConnected ? 'bg-emerald-500' : 'bg-amber-400'}`} />
+                <span className={`w-1.5 h-1.5 rounded-full ${socketConnected ? 'bg-[#007AFF]' : 'bg-slate-400'}`} />
                 <span className="truncate">Telecaller Field Platform</span>
               </div>
             </div>
@@ -477,7 +477,7 @@ export default function TelecallerPanel({
               onClick={() => syncAll()}
               disabled={isSyncing}
               aria-label="Sync leads"
-              className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              className="w-10 h-10 inline-flex items-center justify-center rounded-xl border border-black/[0.08] bg-white text-slate-700 hover:bg-slate-50 active:scale-95 transition-transform"
             >
               <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin text-blue-600' : ''}`} />
             </button>
@@ -486,7 +486,7 @@ export default function TelecallerPanel({
                 type="button"
                 onClick={onLogout}
                 aria-label="Logout"
-                className="p-2 rounded-lg border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+                className="w-10 h-10 inline-flex items-center justify-center rounded-xl border border-red-200/80 bg-red-50/90 text-red-600 hover:bg-red-100 active:scale-95 transition-transform"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -1102,8 +1102,8 @@ export default function TelecallerPanel({
         )}
       </main>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 grid grid-cols-4 h-16 px-1">
+      {/* Mobile Bottom Navigation Bar (Native iOS / Vendor Feel) */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/85 backdrop-blur-xl border-t border-black/[0.08] px-2 py-1.5 grid grid-cols-4 gap-1 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
         {navItems.map(({ id, label, icon: Icon, badge }) => {
           const active = screen === id;
           return (
@@ -1114,20 +1114,21 @@ export default function TelecallerPanel({
                 setSelectedLead(null);
                 setScreen(id);
               }}
-              className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
-                active ? 'text-blue-600' : 'text-slate-500'
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-2 rounded-xl text-[11px] font-semibold transition-all active:scale-95 ${
+                active
+                  ? 'text-[#007AFF] bg-blue-50/90'
+                  : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               <div className="relative">
                 <Icon className="w-5 h-5" />
                 {badge > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center">
-                    {badge}
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#007AFF] text-white text-[10px] font-bold flex items-center justify-center shadow-sm">
+                    {badge > 99 ? '99+' : badge}
                   </span>
                 )}
               </div>
-              <span>{label}</span>
-              {active && <span className="w-6 h-0.5 rounded-full bg-blue-600 mt-0.5" />}
+              <span className="truncate max-w-[72px]">{label}</span>
             </button>
           );
         })}
@@ -1135,7 +1136,7 @@ export default function TelecallerPanel({
 
       {/* Log Call / Contacted Modal */}
       {contactModalLead && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
           <form
             onSubmit={handleContactSubmit}
             className="bg-white w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl p-5 space-y-3 border border-slate-200"
@@ -1180,7 +1181,7 @@ export default function TelecallerPanel({
 
       {/* Verify & Qualify Modal */}
       {verifyLeadModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
           <form
             onSubmit={handleVerifySubmit}
             className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-3 border border-slate-200"
@@ -1251,7 +1252,7 @@ export default function TelecallerPanel({
 
       {/* Assign Site Engineer Modal (Construction only) */}
       {assignModalLead && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
           <form
             onSubmit={handleAssignEngineerSubmit}
             className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-3 border border-slate-200"
@@ -1337,7 +1338,7 @@ export default function TelecallerPanel({
 
       {/* Reject Lead Modal */}
       {rejectModalLead && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
           <form
             onSubmit={handleRejectSubmit}
             className="bg-white w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl p-5 space-y-3 border border-slate-200"
@@ -1384,7 +1385,7 @@ export default function TelecallerPanel({
 
       {/* Create New Lead Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
           <form
             onSubmit={handleCreateLeadSubmit}
             className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-3 border border-slate-200 max-h-[90vh] overflow-y-auto"
