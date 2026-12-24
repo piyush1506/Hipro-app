@@ -1037,3 +1037,36 @@ body {
   overflow-x: clip !important;
   overflow-y: visible !important;
 }
+
+/* Hard Guarantee: Normal vertical document scroll on all browsers & WebViews */
+html,
+body {
+  height: auto !important;
+  min-height: 100% !important;
+  overflow-x: clip !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: auto !important;
+  touch-action: auto !important;
+}
+
+#root,
+.apple-theme,
+.apple-theme.overflow-x-hidden {
+  height: auto !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  overscroll-behavior-y: auto !important;
+}
+
+.apple-theme main > div {
+  animation: none !important;
+  transform: none !important;
+}
+
+.apple-theme button,
+.apple-theme a,
+.apple-theme nav,
+.apple-theme header,
+.apple-theme [role="button"] {
+  touch-action: auto !important;
+}
