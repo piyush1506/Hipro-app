@@ -4,7 +4,7 @@ const axios = require('axios');
 const crypto = require('crypto');
 const prisma = require('../prisma');
 const { addNotification } = require('./notifications');
-const { authenticate, requireAdmin, optionalAuth } = require('../middleware/auth');
+const { authenticate, requireAdmin, requireVendor, optionalAuth } = require('../middleware/auth');
 const {
   syncRequestStatusFromBooking,
   emitStatusSync,
@@ -15,6 +15,52 @@ const { resolveCity, cityMatches } = require('../utils/city');
 // VALID STATUS TRANSITIONS (Bug #9 fix)
 // Prevents invalid jumps like COMPLETED → ASSIGNED or CANCELLED → IN_PROGRESS
 // ==========================================
+
+function generateOtp() {
+  return String(crypto.randomInt(1000, 10000));
+}
+
+function isOtpMatch(provided, expected) {
+  if (!provided || !expected) return false;
+  const a = Buffer.from(String(provided).trim());
+  const b = Buffer.from(String(expected).trim());
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+// Never expose completionOtp to admin/vendor responses or sockets
+function sanitizeBookingForStaff(booking) {
+  if (!booking) return booking;
+  const { completionOtp, ...safe } = booking;
+  return safe;
+}
+
+const otpAttemptMap = new Map();
+
+function checkOtpLimit(key) {
+  const now = Date.now();
+  const entry = otpAttemptMap.get(key);
+  if (!entry || now > entry.resetAt) return { allowed: true };
+  return {
+    allowed: entry.count < 5,
+    retryAfterSec: Math.ceil((entry.resetAt - now) / 1000),
+  };
+}
+
+function recordOtpFailure(key) {
+  const now = Date.now();
+  const entry = otpAttemptMap.get(key);
+  if (!entry || now > entry.resetAt) {
+    otpAttemptMap.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
+  } else {
+    entry.count += 1;
+  }
+}
+
+function clearOtpLimit(key) {
+  otpAttemptMap.delete(key);
+}
+
 const VALID_TRANSITIONS = {
   'CONFIRMED': ['ASSIGNED', 'CANCELLED'],
   'ASSIGNED': ['IN_PROGRESS', 'CANCELLED'],
@@ -1297,6 +1343,190 @@ router.post('/:id/rate', optionalAuth, async (req, res) => {
   } catch (error) {
     console.error('Error rating direct booking:', error);
     res.status(500).json({ success: false, message: error.message || 'Internal server error' });
+  }
+});
+
+// 1. Vendor starts work (no OTP required): ASSIGNED -> IN_PROGRESS + generate Completion OTP
+router.post('/:id/start-work', authenticate, requireVendor, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const vendorId = req.vendorId || req.user?.vendorId || req.user?.id;
+
+    const booking = await prisma.directBooking.findUnique({ where: { id } });
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Booking not found' });
+    }
+    if (booking.technicianId !== vendorId) {
+      return res.status(403).json({ success: false, message: 'Not assigned to you' });
+    }
+    if (booking.status !== 'ASSIGNED') {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot start work from status ${booking.status}`,
+      });
+    }
+
+    const completionOtp = generateOtp();
+    const currentHistory = Array.isArray(booking.statusHistory) ? booking.statusHistory : [];
+    const historyEntry = {
+      status: 'IN_PROGRESS',
+      timestamp: new Date().toISOString(),
+      actor: req.user?.name || booking.technicianName || 'VENDOR',
+      note: 'Work started by vendor. Completion OTP sent to customer.',
+    };
+
+    const updated = await prisma.directBooking.update({
+      where: { id: booking.id },
+      data: {
+        status: 'IN_PROGRESS',
+        completionOtp,
+        completionOtpVerifiedAt: null,
+        statusHistory: [...currentHistory, historyEntry],
+      },
+      include: { service: true, subService: true },
+    });
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admin_room').emit('direct_booking_updated', {
+        action: 'WORK_STARTED',
+        booking: sanitizeBookingForStaff(updated),
+      });
+      if (updated.userId) {
+        io.to(`user_${updated.userId}`).emit('direct_booking_updated', {
+          action: 'WORK_STARTED',
+          booking: updated, // Customer receives completionOtp
+        });
+      }
+    }
+
+    try {
+      addNotification({
+        title: 'Work Started',
+        description: `${updated.technicianName || 'Vendor'} has started work for booking #${updated.bookingNumber}. Share Completion OTP ${completionOtp} ONLY after work is completed.`,
+        type: 'BOOKING',
+        referenceId: updated.id,
+        bookingNumber: updated.bookingNumber,
+        requestId: updated.id,
+        projectName: updated.subServiceName,
+        location: `${updated.customerAddress}, ${updated.city}`,
+        technicianName: updated.technicianName,
+        technicianPhone: updated.technicianPhone,
+        technicianRole: updated.technicianRole,
+        unread: true,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.error('Notification error on start-work:', e.message);
+    }
+
+    return res.json({
+      success: true,
+      message: 'Work started. Completion OTP sent to customer.',
+      booking: sanitizeBookingForStaff(updated),
+    });
+  } catch (err) {
+    console.error('[start-work]', err);
+    return res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// 2. Vendor verifies Completion OTP: IN_PROGRESS -> COMPLETED
+router.post('/:id/verify-completion-otp', authenticate, requireVendor, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { otp } = req.body;
+    const vendorId = req.vendorId || req.user?.vendorId || req.user?.id;
+    const attemptKey = `complete:${id}`;
+
+    const limit = checkOtpLimit(attemptKey);
+    if (!limit.allowed) {
+      return res.status(429).json({
+        success: false,
+        message: `Too many wrong attempts. Try again in ${limit.retryAfterSec}s.`,
+      });
+    }
+
+    const booking = await prisma.directBooking.findUnique({ where: { id } });
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Booking not found' });
+    }
+    if (booking.technicianId !== vendorId) {
+      return res.status(403).json({ success: false, message: 'Not assigned to you' });
+    }
+    if (booking.status !== 'IN_PROGRESS') {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot complete booking from status ${booking.status}`,
+      });
+    }
+    if (!isOtpMatch(otp, booking.completionOtp)) {
+      recordOtpFailure(attemptKey);
+      return res.status(400).json({ success: false, message: 'Invalid Completion OTP' });
+    }
+
+    clearOtpLimit(attemptKey);
+    const currentHistory = Array.isArray(booking.statusHistory) ? booking.statusHistory : [];
+    const historyEntry = {
+      status: 'COMPLETED',
+      timestamp: new Date().toISOString(),
+      actor: req.user?.name || booking.technicianName || 'VENDOR',
+      note: 'Completion OTP verified by vendor',
+    };
+
+    const updated = await prisma.directBooking.update({
+      where: { id: booking.id },
+      data: {
+        status: 'COMPLETED',
+        completionOtp: null,
+        completionOtpVerifiedAt: new Date(),
+        statusHistory: [...currentHistory, historyEntry],
+      },
+      include: { service: true, subService: true },
+    });
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admin_room').emit('direct_booking_updated', {
+        action: 'BOOKING_COMPLETED',
+        booking: sanitizeBookingForStaff(updated),
+      });
+      if (updated.userId) {
+        io.to(`user_${updated.userId}`).emit('direct_booking_updated', {
+          action: 'BOOKING_COMPLETED',
+          booking: sanitizeBookingForStaff(updated),
+        });
+      }
+    }
+
+    try {
+      addNotification({
+        title: 'Work Completed',
+        description: `Your instant booking #${updated.bookingNumber} (${updated.subServiceName}) has been verified and marked completed.`,
+        type: 'BOOKING',
+        referenceId: updated.id,
+        bookingNumber: updated.bookingNumber,
+        requestId: updated.id,
+        projectName: updated.subServiceName,
+        location: `${updated.customerAddress}, ${updated.city}`,
+        technicianName: updated.technicianName,
+        technicianPhone: updated.technicianPhone,
+        technicianRole: updated.technicianRole,
+        unread: true,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.error('Notification error on verify-completion-otp:', e.message);
+    }
+
+    return res.json({
+      success: true,
+      message: 'Completion OTP verified. Job is now COMPLETED.',
+      booking: sanitizeBookingForStaff(updated),
+    });
+  } catch (err) {
+    console.error('[verify-completion-otp]', err);
+    return res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 

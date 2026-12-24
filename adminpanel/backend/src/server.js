@@ -243,6 +243,8 @@ async function ensureMissingColumns() {
     `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "additionalWorkApproved" BOOLEAN NOT NULL DEFAULT false`,
     `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "additionalWorkApprovedAt" TIMESTAMP(3)`,
     `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "additionalWorkApprovedBy" TEXT`,
+    `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "completionOtp" TEXT`,
+    `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "completionOtpVerifiedAt" TIMESTAMP(3)`,
   ];
   for (const sql of statements) {
     try {

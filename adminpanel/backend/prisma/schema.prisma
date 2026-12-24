@@ -134,6 +134,10 @@ model ServiceRequest {
     sharedVendors        VendorSharedRequest[]
     requirementDispatches VendorRequirementDispatch[]
 
+    completionOtp           String?
+    completionOtpVerifiedAt DateTime?
+    
+
     // Customer Service Rating & Review
     customerRating   Float?      // Customer star rating (1 to 5) after service completion
     customerReview   String?     // Customer review feedback
@@ -207,6 +211,10 @@ model DirectBooking {
     onlinePaidAmount     Float       @default(199.0)
     additionalWorkAmount Float       @default(0.0)
     totalAmount          Float       @default(199.0)
+
+    completionOtp           String?
+    completionOtpVerifiedAt DateTime?
+
 
     // On-site extra work is only recorded when the customer agreed to it.
     // Without this the on-site amount could be raised without the customer
