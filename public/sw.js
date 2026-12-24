@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hipro-pwa-shell-v4';
+const CACHE_NAME = 'hipro-pwa-shell-v5';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -82,4 +82,59 @@ self.addEventListener('fetch', (event) => {
       })
     );
   }
+});
+
+// True Background Web Push notifications (works even when app is closed)
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: event.data ? event.data.text() : '' };
+  }
+
+  const tab = payload.tab || 'dashboard';
+  const title = payload.title || (
+    tab === 'assigned'
+      ? 'Hipro Vendor — New Job Assigned'
+      : tab === 'requests'
+      ? 'Hipro Vendor — New Quotation Request'
+      : 'Hipro Vendor Update'
+  );
+  const body = payload.body || (
+    tab === 'assigned'
+      ? 'A new work order has been assigned to you. Tap to view details.'
+      : tab === 'requests'
+      ? 'You have a new quotation request waiting. Tap to review.'
+      : 'You have a new update in your Hipro Vendor portal.'
+  );
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: '/pwa-192.png',
+      badge: '/pwa-192.png',
+      tag: `hipro-vendor-${tab}`,
+      renotify: true,
+      data: { url: `/?tab=${encodeURIComponent(tab)}`, tab },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification?.data?.url || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
 });

@@ -297,6 +297,54 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
     try { localStorage.setItem('hipro_vendor_notif_seen', JSON.stringify(next)); } catch (_) {}
   };
 
+  const urlBase64ToUint8Array = (base64String) => {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; i += 1) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  };
+
+  const subscribeBackgroundWebPush = async () => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      return false;
+    }
+    const token = localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token');
+    if (!token) return false;
+    try {
+      const keyRes = await fetch(`${API_BASE}/api/v1/vendors/push`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!keyRes.ok) return false;
+      const keyData = await keyRes.json().catch(() => ({}));
+      if (!keyData?.publicKey) return false;
+
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(keyData.publicKey),
+        });
+      }
+      const saveRes = await fetch(`${API_BASE}/api/v1/vendors/push`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(sub.toJSON()),
+      });
+      return saveRes.ok;
+    } catch (err) {
+      console.warn('Web push subscription warning:', err?.message || err);
+      return false;
+    }
+  };
+
   const requestNotifPermission = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       showToastMsg(t('Device notifications are not supported on this browser.', 'इस ब्राउज़र में नोटिफिकेशन समर्थित नहीं हैं।'), 'info');
@@ -306,12 +354,24 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
       const perm = await Notification.requestPermission();
       setNotifPerm(perm);
       if (perm === 'granted') {
-        showToastMsg(t('Notifications enabled! You will be alerted for new jobs.', 'नोटिफिकेशन चालू हो गए! नए काम का अलर्ट मिलेगा।'), 'success');
+        const bgOk = await subscribeBackgroundWebPush();
+        showToastMsg(
+          bgOk
+            ? t('Background push alerts enabled! You will get alerts even when app is closed.', 'बैकग्राउंड अलर्ट चालू हो गए! ऐप बंद होने पर भी नोटिफिकेशन आएगा।')
+            : t('In-app alerts enabled! Background push awaits server VAPID keys.', 'अलर्ट चालू हो गए! बैकग्राउंड पुश के लिए सर्वर VAPID कुंजी सेट करें।'),
+          'success'
+        );
       } else {
         showToastMsg(t('Notification permission denied.', 'नोटिफिकेशन की अनुमति नहीं मिली।'), 'error');
       }
     } catch (_) {}
   };
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted' && vendorProfile?.id) {
+      void subscribeBackgroundWebPush();
+    }
+  }, [vendorProfile?.id]);
 
   useEffect(() => {
     if (!vendorNotifications.length) return;

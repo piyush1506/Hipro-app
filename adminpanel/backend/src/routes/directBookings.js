@@ -743,6 +743,7 @@ const handleAssignTechnician = async (req, res) => {
       },
       include: { service: true, subService: true, user: { select: { id: true, name: true, email: true, phoneNumber: true } } }
     });
+    if (updated.technicianId) void require('../services/vendorPush').notifyVendor(updated.technicianId, 'assigned');
 
     const io = req.app.get('io');
     if (io) {
