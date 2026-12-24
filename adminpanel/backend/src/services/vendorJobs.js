@@ -26,7 +26,7 @@ async function listVendorJobs(db, vendorId) {
           select: {
             id: true, bookingNumber: true, status: true, serviceName: true, subServiceName: true,
             subServiceDesc: true, customerName: true, customerPhone: true, customerAddress: true,
-            city: true, landmark: true, pincode: true, scheduledDate: true, scheduledSlot: true,
+            city: true, landmark: true, pincode: true, latitude: true, longitude: true, scheduledDate: true, scheduledSlot: true,
             totalAmount: true, onlinePaidAmount: true, notes: true, assignedAt: true,
             created_at: true, updated_at: true,
           },
@@ -64,6 +64,8 @@ async function listVendorJobs(db, vendorId) {
       customerName: b.customerName,
       customerPhone: b.customerPhone,
       addressline: [b.customerAddress, b.landmark, b.city, b.pincode].filter(Boolean).join(', '),
+      latitude: b.latitude ?? null,
+      longitude: b.longitude ?? null,
       preferredDate: b.scheduledDate,
       preferredTime: b.scheduledSlot,
       quotePrice: b.totalAmount || b.onlinePaidAmount || 199,

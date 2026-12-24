@@ -1,0 +1,76 @@
+{
+  "project_info": {
+    "project_number": "157839274391",
+    "project_id": "hipro-e3170",
+    "storage_bucket": "hipro-e3170.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:157839274391:android:57cd03270e179e258214d2",
+        "android_client_info": {
+          "package_name": "in.hindustanprojects.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "157839274391-940irqusibld8nq0rd9fcslmjn57tefq.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAowEgZD52XFDM-dhMu1_q_UfJsS_J53Dw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "157839274391-940irqusibld8nq0rd9fcslmjn57tefq.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:157839274391:android:2a4ef89d4078d1238214d2",
+        "android_client_info": {
+          "package_name": "in.hipro_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "157839274391-tdf3a3bpn6adrdutf2g6qit2op9u2m66.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "in.hipro_app",
+            "certificate_hash": "97c79a88ed2a3cecdf670b374546a83ba0e6b3ba"
+          }
+        },
+        {
+          "client_id": "157839274391-940irqusibld8nq0rd9fcslmjn57tefq.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAowEgZD52XFDM-dhMu1_q_UfJsS_J53Dw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "157839274391-940irqusibld8nq0rd9fcslmjn57tefq.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

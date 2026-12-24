@@ -129,7 +129,12 @@ async function sendPushNotificationToTokens(notification) {
     let targetTokens = tokens;
     if (notification.userId) {
       targetTokens = tokens.filter(t => t.userId && String(t.userId).trim() === String(notification.userId).trim());
-    } else if (!notification.isBroadcast) {
+    } else if (notification.isBroadcast) {
+      if (notification.targetRole) {
+        const wantedRole = String(notification.targetRole).trim().toUpperCase();
+        targetTokens = tokens.filter(t => String(t.role || 'CUSTOMER').trim().toUpperCase() === wantedRole);
+      }
+    } else {
       return;
     }
 
@@ -196,6 +201,11 @@ function addNotification(notification, io = null) {
     type: notification.type || '',
     userId: notification.userId || notification.targetUserId || null,
     isBroadcast: !!notification.isBroadcast,
+    targetRole: (() => {
+      const r = String(notification.targetRole || notification.audience || '').trim().toUpperCase();
+      if (r === 'VENDOR' || r === 'CUSTOMER') return r;
+      return null;
+    })(),
     referenceId: notification.referenceId || notification.threadId || '',
     threadId: notification.threadId || notification.referenceId || '',
     quoteNumber: notification.quoteNumber || '',
@@ -234,10 +244,25 @@ function addNotification(notification, io = null) {
 router.get('/', authenticate, (req, res) => {
   try {
     const list = readNotifications();
-    const isAdmin = req.user.role === 'ADMIN';
-    const filtered = isAdmin
+    const userRole = String(req.user.role || '').trim().toUpperCase();
+    const isAdmin = userRole === 'ADMIN' || userRole === 'SUPER_ADMIN';
+    const filterRole = String(req.query.targetRole || req.query.role || '').trim().toUpperCase();
+
+    let filtered = isAdmin
       ? list
-      : list.filter(n => n.userId === req.user.id || !n.userId || n.isBroadcast);
+      : list.filter(n => {
+          if (n.userId) return String(n.userId) === String(req.user.id);
+          if (n.targetRole) return String(n.targetRole).toUpperCase() === userRole;
+          return !!n.isBroadcast || !n.userId;
+        });
+
+    if (isAdmin && (filterRole === 'VENDOR' || filterRole === 'CUSTOMER')) {
+      filtered = filtered.filter(n => String(n.targetRole || '').toUpperCase() === filterRole);
+    }
+
+    // Sort newest first
+    filtered = [...filtered].sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+
     const unreadCount = filtered.filter(n => n.unread).length;
     res.json({
       success: true,
@@ -335,13 +360,14 @@ function readFcmTokens() {
   }
 }
 
-function saveFcmToken(token, userId, platform = 'android') {
+function saveFcmToken(token, userId, platform = 'android', role = null) {
   try {
     let tokens = readFcmTokens();
     const existingIndex = tokens.findIndex(t => t.token === token);
     const item = {
       token,
       userId: userId || null,
+      role: role ? String(role).trim().toUpperCase() : null,
       platform,
       updatedAt: new Date().toISOString()
     };
@@ -366,7 +392,7 @@ router.post('/fcm-token', authenticate, (req, res) => {
     if (!token) {
       return res.status(400).json({ success: false, message: 'FCM token is required' });
     }
-    const saved = saveFcmToken(token, req.user.id, platform);
+    const saved = saveFcmToken(token, req.user.id, platform, req.user.role);
     res.json({ success: true, message: 'FCM token registered successfully', data: saved });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to save FCM token' });
@@ -376,7 +402,11 @@ router.post('/fcm-token', authenticate, (req, res) => {
 // GET /api/v1/notifications/fcm-tokens
 router.get('/fcm-tokens', authenticate, requireAdmin, (req, res) => {
   try {
-    const tokens = readFcmTokens();
+    const roleFilter = String(req.query.role || '').trim().toUpperCase();
+    let tokens = readFcmTokens();
+    if (roleFilter === 'VENDOR' || roleFilter === 'CUSTOMER') {
+      tokens = tokens.filter(t => String(t.role || 'CUSTOMER').trim().toUpperCase() === roleFilter);
+    }
     res.json({ success: true, total: tokens.length, data: tokens });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Failed to retrieve FCM tokens' });

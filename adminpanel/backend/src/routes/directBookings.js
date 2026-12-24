@@ -1402,6 +1402,7 @@ router.post('/:id/start-work', authenticate, requireVendor, async (req, res) => 
 
     try {
       addNotification({
+        userId: updated.userId,
         title: 'Work Started',
         description: `${updated.technicianName || 'Vendor'} has started work for booking #${updated.bookingNumber}. Share Completion OTP ${completionOtp} ONLY after work is completed.`,
         type: 'BOOKING',
@@ -1501,6 +1502,7 @@ router.post('/:id/verify-completion-otp', authenticate, requireVendor, async (re
 
     try {
       addNotification({
+        userId: updated.userId,
         title: 'Work Completed',
         description: `Your instant booking #${updated.bookingNumber} (${updated.subServiceName}) has been verified and marked completed.`,
         type: 'BOOKING',
