@@ -1511,7 +1511,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
         <div className="ios-pull" style={{height:mobile.busy ? 44 : mobile.pull}}>
           <RefreshCw size={20} className={mobile.busy ? 'animate-spin' : ''} style={{transform:'rotate('+mobile.pull*4+'deg)'}}/>
         </div>
-        <main key={mobile.page} {...mobile.handlers} className="flex-1 p-3 sm:p-6 lg:p-8 pb-24 md:pb-8 space-y-5 sm:space-y-6 max-w-7xl w-full mx-auto min-w-0">
+        <main key={mobile.page} {...mobile.handlers} className="flex-1 p-3 sm:p-6 lg:p-8 pb-24 md:pb-8 space-y-5 sm:space-y-6 max-w-[1680px] w-full mx-auto min-w-0">
 
           {/* SEPARATE ADVENTURE vs CONSTRUCTION DASHBOARDS */}
           {!mobile.ready && ['dashboard','requests','assigned','quotes','rfqs'].includes(activeTab) ? <LoadingRows/> : <>

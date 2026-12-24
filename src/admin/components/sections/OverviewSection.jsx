@@ -339,7 +339,7 @@ function BookingsTable({ bookings, activeVendors, onOpenAssignModal, onQuickAssi
           <td className="py-3 px-3"><div className="font-semibold text-slate-800">{b.serviceName}</div><div className="text-slate-500">{b.subServiceName} • {b.scheduledDate} ({b.scheduledSlot})</div></td>
           <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
             {b.technicianName ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold"><HardHat className="w-3.5 h-3.5" /> {b.technicianName}</span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200 font-semibold whitespace-nowrap"><HardHat className="w-3.5 h-3.5" /> {b.technicianName}</span>
             ) : (
               <select value="" onChange={(e) => e.target.value === '__modal__' ? onOpenAssignModal(b) : (e.target.value && onQuickAssign(b.id, e.target.value))} className="text-sm px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-700">
                 <option value="">-- Assign Vendor --</option>

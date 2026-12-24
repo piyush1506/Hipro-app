@@ -1493,7 +1493,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-6 lg:p-8 pb-24 md:pb-8 space-y-5 sm:space-y-6 max-w-7xl w-full mx-auto min-w-0">
+        <main className="flex-1 p-3 sm:p-6 lg:p-8 pb-24 md:pb-8 space-y-5 sm:space-y-6 max-w-[1680px] w-full mx-auto min-w-0">
 
           {/* SEPARATE ADVENTURE vs CONSTRUCTION DASHBOARDS */}
           {activeTab === 'dashboard' && (
