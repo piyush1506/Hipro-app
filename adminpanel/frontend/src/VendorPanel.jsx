@@ -2836,7 +2836,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                           <div className="text-xs sm:text-sm text-slate-500 font-mono mt-0.5 truncate">Request #{job.requestNumber || job.requestId}</div>
                         </div>
                         <div className="text-right shrink-0">
-                          <div className="font-mono font-bold text-lg sm:text-xl text-success-700">{job.quotePrice == null ? '—' : '₹' + job.quotePrice.toLocaleString('en-IN')}</div>
+                          <div className="tabular-nums font-bold text-lg sm:text-xl text-[#1C1C1E]">{job.quotePrice == null ? '—' : '₹' + job.quotePrice.toLocaleString('en-IN')}</div>
                           <div className="text-[10px] text-success-600 font-medium">{job.budgetOnly ? 'Budget' : 'Assigned Price'}</div>
                         </div>
                       </div>
@@ -2857,7 +2857,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                         {job.customerPhone ? (
                           <a
                             href={`tel:${job.customerPhone}`}
-                            className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2"
+                            className="w-full py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-2"
                           >
                             <Phone className="w-3.5 h-3.5" />
                             <span>Call Customer</span>

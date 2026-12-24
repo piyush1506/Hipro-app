@@ -2797,13 +2797,13 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                     <div key={job.id} className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-sm">
                       <div className="flex items-start justify-between gap-2 mb-4">
                         <div className="min-w-0">
-                          <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-success-100 text-success-700 border border-success-200 mb-2 inline-block">Assigned</span>
+                          <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-blue-50 text-[#007AFF] border border-blue-200 mb-2 inline-block">Assigned</span>
                           <h3 className="font-heading font-bold text-base text-slate-900 break-words">{job.serviceName || 'Repair Job'}</h3>
                           <div className="text-xs sm:text-sm text-slate-500 font-mono mt-0.5 truncate">Request #{job.requestNumber || job.requestId}</div>
                         </div>
                         <div className="text-right shrink-0">
-                          <div className="font-mono font-bold text-lg sm:text-xl text-success-700">₹{(job.quotePrice || 0).toLocaleString('en-IN')}</div>
-                          <div className="text-[10px] text-success-600 font-medium">Assigned Price</div>
+                          <div className="tabular-nums font-bold text-lg sm:text-xl text-[#1C1C1E]">₹{(job.quotePrice || 0).toLocaleString('en-IN')}</div>
+                          <div className="text-[11px] text-[#6E6E73] font-medium">Assigned Price</div>
                         </div>
                       </div>
                       <div className="space-y-3">
@@ -2816,7 +2816,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                         {job.customerPhone ? (
                           <a
                             href={`tel:${job.customerPhone}`}
-                            className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2"
+                            className="w-full py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-2"
                           >
                             <Phone className="w-3.5 h-3.5" />
                             <span>Call Customer</span>

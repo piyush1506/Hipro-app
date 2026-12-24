@@ -1070,3 +1070,21 @@ body {
 .apple-theme [role="button"] {
   touch-action: auto !important;
 }
+
+/* Unified Apple Font Family across all panels, buttons, inputs & numeric fields */
+.apple-theme,
+.apple-theme button,
+.apple-theme a,
+.apple-theme input,
+.apple-theme select,
+.apple-theme textarea,
+.apple-theme .font-sans,
+.apple-theme .font-heading,
+.apple-theme .font-mono {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Plus Jakarta Sans", "Inter", system-ui, sans-serif !important;
+}
+
+.apple-theme .font-mono {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
