@@ -94,6 +94,9 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   const [quoteModalOpen, setQuoteModalOpen] = useState(false);
   const [quotingRequestId, setQuotingRequestId] = useState(null);
   const [quotePrice, setQuotePrice] = useState('');
+  const [jobActionBusyId, setJobActionBusyId] = useState(null);
+  const [otpJobId, setOtpJobId] = useState(null);
+  const [completionOtpInput, setCompletionOtpInput] = useState('');
   const [quoteNotes, setQuoteNotes] = useState('');
   const [quoteTimeline, setQuoteTimeline] = useState('1-2 Working Days');
 
@@ -306,6 +309,70 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
       outputArray[i] = rawData.charCodeAt(i);
     }
     return outputArray;
+  };
+
+  const handleStartDirectBookingWork = async (bookingId) => {
+    const token = localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token');
+    if (!token || !bookingId) return;
+    setJobActionBusyId(bookingId);
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/direct-bookings/${bookingId}/start-work`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        showToastMsg(data?.message || t('Could not start work', 'काम शुरू नहीं हो सका'), 'error');
+        return;
+      }
+      setAssignedJobs(prev => prev.map(j => j.bookingId === bookingId ? { ...j, status: 'IN_PROGRESS' } : j));
+      showToastMsg(t('Work started! Completion OTP sent to customer.', 'काम शुरू हो गया! कंप्लीशन OTP ग्राहक को भेज दिया गया है।'));
+    } catch {
+      showToastMsg(t('Network error while starting work', 'नेटवर्क समस्या, कृपया दोबारा प्रयास करें'), 'error');
+    } finally {
+      setJobActionBusyId(null);
+    }
+  };
+
+  const handleVerifyCompletionOtp = async (bookingId) => {
+    const token = localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token');
+    const cleanOtp = String(completionOtpInput || '').trim();
+    if (!token || !bookingId) return;
+    if (cleanOtp.length < 4) {
+      showToastMsg(t('Enter the 4-digit OTP from customer', 'ग्राहक से मिला 4 अंकों का OTP दर्ज करें'), 'error');
+      return;
+    }
+    setJobActionBusyId(bookingId);
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/direct-bookings/${bookingId}/verify-completion-otp`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ otp: cleanOtp }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        showToastMsg(data?.message || t('Invalid Completion OTP', 'गलत OTP'), 'error');
+        return;
+      }
+      setAssignedJobs(prev => prev.map(j => j.bookingId === bookingId ? { ...j, status: 'COMPLETED' } : j));
+      setOtpJobId(null);
+      setCompletionOtpInput('');
+      showToastMsg(t('OTP verified! Job marked Completed.', 'OTP सत्यापित! काम पूरा हो गया।'));
+    } catch {
+      showToastMsg(t('Network error while verifying OTP', 'नेटवर्क समस्या, कृपया दोबारा प्रयास करें'), 'error');
+    } finally {
+      setJobActionBusyId(null);
+    }
+  };
+
+  const getGoogleMapsUrl = (job) => {
+    if (job?.latitude != null && job?.longitude != null) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${job.latitude},${job.longitude}`)}`;
+    }
+    if (job?.addressline) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.addressline)}`;
+    }
+    return null;
   };
 
   const subscribeBackgroundWebPush = async () => {
@@ -2831,7 +2898,16 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                     <div key={job.id} className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-sm">
                       <div className="flex items-start justify-between gap-2 mb-4">
                         <div className="min-w-0">
-                          <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-success-100 text-success-700 border border-success-200 mb-2 inline-block">{(job.status || "Assigned").replace(/_/g, " ")}</span>
+                          {(() => {
+                            const st = String(job.status || 'ASSIGNED').toUpperCase();
+                            const cls = st === 'COMPLETED'
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : st === 'IN_PROGRESS'
+                              ? 'bg-amber-50 text-amber-700 border-amber-200'
+                              : 'bg-blue-50 text-[#007AFF] border-blue-200';
+                            const label = st === 'COMPLETED' ? t('Completed', 'पूरा हुआ') : st === 'IN_PROGRESS' ? t('Work Started', 'काम चालू') : t('Assigned', 'असाइन किया गया');
+                            return <span className={`px-2 py-1 rounded-full text-[10px] font-bold border mb-2 inline-block ${cls}`}>{label}</span>;
+                          })()}
                           <h3 className="font-heading font-bold text-base text-slate-900 break-words">{job.serviceName || 'Repair Job'}</h3>
                           <div className="text-xs sm:text-sm text-slate-500 font-mono mt-0.5 truncate">Request #{job.requestNumber || job.requestId}</div>
                         </div>
@@ -2854,23 +2930,104 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                             {job.status === 'IN_PROGRESS' ? 'Mark Work Completed' : 'Mark Work Started'}
                           </button>
                         )}
-                        {job.customerPhone ? (
-                          <a
-                            href={`tel:${job.customerPhone}`}
-                            className="w-full py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-2"
-                          >
-                            <Phone className="w-3.5 h-3.5" />
-                            <span>Call Customer</span>
-                          </a>
-                        ) : (
+                        <div className="grid grid-cols-2 gap-2 mb-2.5">
+                          {job.customerPhone ? (
+                            <a
+                              href={`tel:${job.customerPhone}`}
+                              className="py-2.5 px-3 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5"
+                            >
+                              <Phone className="w-3.5 h-3.5" />
+                              <span>{t('Call', 'कॉल')}</span>
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('support')}
+                              className="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              <span>{t('Support', 'सपोर्ट')}</span>
+                            </button>
+                          )}
+                          {getGoogleMapsUrl(job) ? (
+                            <a
+                              href={getGoogleMapsUrl(job)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="py-2.5 px-3 rounded-xl bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1C1C1E] border border-slate-200/80 text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                            >
+                              <MapPin className="w-3.5 h-3.5 text-[#007AFF]" />
+                              <span>{t('Open Map', 'मैप खोलें')}</span>
+                            </a>
+                          ) : (
+                            <span className="py-2.5 px-3 rounded-xl bg-slate-50 text-slate-400 border border-slate-200/70 text-xs font-semibold flex items-center justify-center gap-1.5">
+                              <MapPin className="w-3.5 h-3.5" />
+                              <span>{t('No Map', 'मैप नहीं')}</span>
+                            </span>
+                          )}
+                        </div>
+
+                        {job.type === 'DIRECT_BOOKING' && job.bookingId && String(job.status || '').toUpperCase() === 'ASSIGNED' && (
                           <button
                             type="button"
-                            onClick={() => setActiveTab('support')}
-                            className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2"
+                            disabled={jobActionBusyId === job.bookingId}
+                            onClick={() => handleStartDirectBookingWork(job.bookingId)}
+                            className="w-full py-2.5 rounded-xl bg-[#1C1C1E] hover:bg-black disabled:opacity-60 text-white text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-2"
                           >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                            <span>Ask Support for Contact</span>
+                            <span>{jobActionBusyId === job.bookingId ? t('Starting...', 'शुरू हो रहा है...') : t('Start Work', 'काम शुरू करें')}</span>
                           </button>
+                        )}
+
+                        {job.type === 'DIRECT_BOOKING' && job.bookingId && String(job.status || '').toUpperCase() === 'IN_PROGRESS' && (
+                          <div className="space-y-2 pt-1">
+                            {otpJobId === job.bookingId ? (
+                              <div className="p-3 rounded-xl bg-[#F2F2F7] border border-slate-200 space-y-2">
+                                <div className="text-[11px] font-bold text-[#1C1C1E]">
+                                  {t('Enter 4-digit Completion OTP from customer', 'ग्राहक से मिला 4 अंकों का OTP दर्ज करें')}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={4}
+                                    value={completionOtpInput}
+                                    onChange={(e) => setCompletionOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                                    placeholder="0000"
+                                    className="flex-1 px-3 py-2 rounded-lg bg-white border border-slate-300 text-center font-mono text-sm font-bold tracking-widest text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#007AFF]"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={jobActionBusyId === job.bookingId}
+                                    onClick={() => handleVerifyCompletionOtp(job.bookingId)}
+                                    className="px-4 py-2 rounded-lg bg-[#007AFF] hover:bg-[#0066D6] disabled:opacity-60 text-white text-xs font-bold"
+                                  >
+                                    {jobActionBusyId === job.bookingId ? '...' : t('Verify', 'सत्यापित')}
+                                  </button>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => { setOtpJobId(null); setCompletionOtpInput(''); }}
+                                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-800"
+                                >
+                                  {t('Cancel', 'रद्द करें')}
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => { setOtpJobId(job.bookingId); setCompletionOtpInput(''); }}
+                                className="w-full py-2.5 rounded-xl bg-[#1C1C1E] hover:bg-black text-white text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-2"
+                              >
+                                <span>{t('Complete Job (Enter OTP)', 'काम पूरा करें (OTP दर्ज करें)')}</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {job.type === 'DIRECT_BOOKING' && String(job.status || '').toUpperCase() === 'COMPLETED' && (
+                          <div className="w-full py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold text-center">
+                            ✓ {t('Work Completed & OTP Verified', 'काम पूरा और OTP सत्यापित')}
+                          </div>
                         )}
                       </div>
                     </div>
