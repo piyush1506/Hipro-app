@@ -327,6 +327,8 @@ export default function StoreSettingsSection(props) {
   const [bookingDrawer, setBookingDrawer] = useState(null);
   const [selectedLead, setSelectedLead] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
+  const [selectedBookingIds, setSelectedBookingIds] = useState([]);
+  const [deletingBookings, setDeletingBookings] = useState(false);
   const [userBookings, setUserBookings] = useState([]);
   const [userLoading, setUserLoading] = useState(false);
 
@@ -470,6 +472,31 @@ export default function StoreSettingsSection(props) {
     const mv = vendors.filter((v) => !isAdventureVendor(v)).find((v) => v.id === b.technicianId || v.phone === b.technicianPhone || v.name === b.technicianName);
     setTechForm({ vendorId: mv?.id || '', name: b.technicianName || mv?.name || '', phone: b.technicianPhone || mv?.phone || '', role: b.technicianRole || (mv ? `${mv.businessName || mv.name} • ${mv.specialization || 'Field Specialist'}` : 'Authorized Service Provider'), rating: Number(mv?.rating) > 0 ? Number(mv.rating) : null });
     setAssignModal(b);
+  };
+  const toggleBookingSelect = (id) => {
+    setSelectedBookingIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+  };
+  const toggleSelectAllBookings = () => {
+    const visibleIds = filteredDirect.map((b) => b.id);
+    const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedBookingIds.includes(id));
+    setSelectedBookingIds(allSelected ? [] : visibleIds);
+  };
+  const deleteSingleBooking = async (b) => {
+    if (!window.confirm(`Delete booking #${b.bookingNumber} permanently?`)) return;
+    setDeletingBookings(true);
+    try {
+      const d = await mutate(`/api/v1/direct-bookings/${b.id}`, 'DELETE', undefined, `Booking #${b.bookingNumber} deleted`, fetchDirectAll);
+      if (d?.success) setSelectedBookingIds((prev) => prev.filter((id) => id !== b.id));
+    } finally { setDeletingBookings(false); }
+  };
+  const deleteSelectedBookings = async () => {
+    if (selectedBookingIds.length === 0) return;
+    if (!window.confirm(`Delete ${selectedBookingIds.length} selected booking(s) permanently?`)) return;
+    setDeletingBookings(true);
+    try {
+      const d = await mutate('/api/v1/direct-bookings/bulk-delete', 'POST', { ids: selectedBookingIds }, `${selectedBookingIds.length} booking(s) deleted`, fetchDirectAll);
+      if (d?.success) setSelectedBookingIds([]);
+    } finally { setDeletingBookings(false); }
   };
   const assignVendor = async (bookingId, payload) => {
     const d = await mutate(`/api/v1/direct-bookings/${bookingId}/technician`, 'PATCH', { ...payload, assignedBy: 'Admin Desk' }, `Vendor ${payload.technicianName} assigned!`, fetchDirectAll, fetchAllData);
@@ -742,12 +769,22 @@ export default function StoreSettingsSection(props) {
             <div className="flex flex-wrap gap-1">{['ALL', 'CONFIRMED', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'REFUNDED'].map((st) => <button key={st} onClick={() => setDirectFilter(st)} className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${directFilter === st ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}>{st}</button>)}</div>
             <div className="flex items-center gap-2">
               <input value={directSearch} onChange={(e) => setDirectSearch(e.target.value)} placeholder="Search #, customer, phone..." className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg w-56" />
+              <button type="button" onClick={toggleSelectAllBookings} className={btnSec}>
+                {filteredDirect.length > 0 && filteredDirect.every((b) => selectedBookingIds.includes(b.id)) ? 'Clear All' : 'Select All'}
+              </button>
+              {selectedBookingIds.length > 0 && (
+                <button type="button" disabled={deletingBookings} onClick={deleteSelectedBookings} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white">
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {deletingBookings ? 'Deleting...' : `Delete (${selectedBookingIds.length})`}
+                </button>
+              )}
               <button onClick={() => { fetchDirectAll(); showToastMsg('Bookings refreshed', 'info'); }} className={btnSec}><RefreshCw className="w-3.5 h-3.5" />Refresh</button>
             </div>
           </div>
-          <Tbl cols={['Booking', 'Service', 'Customer', 'Slot', 'Payment', 'Vendor', 'Status', 'Actions']} empty="No direct bookings match filters." count={filteredDirect.length}>
+          <Tbl cols={['', 'Booking', 'Service', 'Customer', 'Slot', 'Payment', 'Vendor', 'Status', 'Actions']} empty="No direct bookings match filters." count={filteredDirect.length}>
             {filteredDirect.map((b) => (
-              <tr key={b.id} className="hover:bg-slate-50">
+              <tr key={b.id} className={`hover:bg-slate-50 ${selectedBookingIds.includes(b.id) ? 'bg-red-50/40' : ''}`}>
+                <td className="py-2.5 px-3 w-8"><input type="checkbox" checked={selectedBookingIds.includes(b.id)} onChange={() => toggleBookingSelect(b.id)} className="rounded border-slate-300 text-blue-600 focus:ring-blue-500" aria-label={`Select ${b.bookingNumber}`} /></td>
                 <td className="py-2.5 px-3 font-mono font-semibold text-blue-700">{b.bookingNumber}</td>
                 <td className="py-2.5 px-3"><div className="font-medium text-slate-900">{b.subServiceName}</div><div className="text-slate-500">{b.serviceName}</div></td>
                 <td className="py-2.5 px-3"><div className="font-medium text-slate-900">{b.customerName}</div><div className="font-mono text-slate-500">{b.customerPhone}</div></td>
@@ -775,6 +812,7 @@ export default function StoreSettingsSection(props) {
                   <button onClick={() => openAssignModalFor(b)} title="Assign Vendor" className="p-1 text-slate-600 hover:bg-slate-100 rounded"><HardHat className="w-4 h-4 inline" /></button>
                   <button onClick={() => { setStatusModal(b); setStatusForm({ status: '', reason: '' }); }} title="Update Status" className="p-1 text-emerald-600 hover:bg-emerald-50 rounded"><CheckCircle2 className="w-4 h-4 inline" /></button>
                   {b.paymentStatus !== 'REFUNDED' && <button onClick={() => { setRefundModal(b); setRefundForm({ amount: Math.max(0, (b.onlinePaidAmount || b.visitingCharge || 199) - (b.refundAmount || 0)), reason: 'Technician unavailable / Customer cancellation' }); }} title="Refund" className="p-1 text-red-600 hover:bg-red-50 rounded"><RotateCcw className="w-4 h-4 inline" /></button>}
+                  <button type="button" disabled={deletingBookings} onClick={() => deleteSingleBooking(b)} title="Delete Booking" className="p-1 text-red-600 hover:bg-red-50 disabled:opacity-50 rounded"><Trash2 className="w-4 h-4 inline" /></button>
                 </td>
               </tr>
             ))}

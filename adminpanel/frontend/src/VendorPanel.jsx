@@ -375,6 +375,73 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
     return null;
   };
 
+  // Register native FCM push token when running inside the Capacitor Android APK
+  useEffect(() => {
+    const push = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.PushNotifications : null;
+    const token = typeof window !== 'undefined' ? (localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token')) : null;
+    if (!push || !token || !vendorProfile?.id) return;
+    let regSub = null;
+    let recvSub = null;
+    let actionSub = null;
+    let errSub = null;
+    let active = true;
+    (async () => {
+      try {
+        let perm = await push.checkPermissions();
+        if (perm?.receive !== 'granted') {
+          perm = await push.requestPermissions();
+        }
+        if (perm?.receive !== 'granted' || !active) return;
+        regSub = await push.addListener('registration', async (fcm) => {
+          if (!fcm?.value) return;
+          try {
+            await fetch(`${API_BASE}/api/v1/notifications/fcm-token`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ token: fcm.value, platform: 'android' }),
+            });
+          } catch (e) {
+            console.warn('Vendor FCM token sync failed:', e?.message);
+          }
+        });
+        recvSub = await push.addListener('pushNotificationReceived', (notif) => {
+          if (notif?.title || notif?.body) {
+            showToastMsg(`${notif.title ? notif.title + ': ' : ''}${notif.body || ''}`);
+          }
+        });
+        actionSub = await push.addListener('pushNotificationActionPerformed', (action) => {
+          const data = action?.notification?.data || {};
+          const type = String(data.type || '').trim().toUpperCase();
+          if (type === 'BOOKING' || data.bookingNumber) {
+            setActiveTab('assigned');
+            fetchAssignedJobs();
+          } else if (type === 'QUOTATION' || data.quoteNumber) {
+            setActiveTab('quotes');
+          } else if (type === 'RFQ' || type === 'DISPATCH') {
+            setActiveTab('rfqs');
+          } else if (type === 'CHAT' || (data.threadId && !data.referenceId)) {
+            setActiveTab('support');
+          } else {
+            setActiveTab('requests');
+          }
+        });
+        errSub = await push.addListener('registrationError', (err) => {
+          console.warn('Vendor FCM registration error:', err);
+        });
+        await push.register();
+      } catch (e) {
+        console.warn('Vendor native FCM init skipped:', e?.message);
+      }
+    })();
+    return () => {
+      active = false;
+      regSub?.remove?.();
+      recvSub?.remove?.();
+      actionSub?.remove?.();
+      errSub?.remove?.();
+    };
+  }, [vendorProfile?.id]);
+
   const subscribeBackgroundWebPush = async () => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
       return false;

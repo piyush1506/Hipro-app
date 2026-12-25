@@ -749,10 +749,11 @@ const handleAssignTechnician = async (req, res) => {
       });
     }
 
+    let resolvedVendorPhoto = null;
     if (technicianId) {
       const vendorRecord = await prisma.vendor.findUnique({
         where: { id: technicianId },
-        select: { id: true, category: true }
+        select: { id: true, category: true, imageUrl: true }
       }).catch(() => null);
       if (vendorRecord && String(vendorRecord.category || '').toLowerCase().includes('adventure')) {
         return res.status(400).json({
@@ -760,6 +761,7 @@ const handleAssignTechnician = async (req, res) => {
           message: 'Adventure operators cannot be assigned to Construction/Service bookings. Please select a Construction/Services vendor.'
         });
       }
+      resolvedVendorPhoto = vendorRecord?.imageUrl || null;
     }
 
     const currentHistory = Array.isArray(booking.statusHistory) ? booking.statusHistory : [];
@@ -781,7 +783,7 @@ const handleAssignTechnician = async (req, res) => {
         technicianName: technicianName.trim(),
         technicianPhone: technicianPhone.trim(),
         technicianRole: role,
-        technicianPhoto: technicianPhoto || null,
+        technicianPhoto: technicianPhoto || resolvedVendorPhoto || null,
         technicianRating: technicianRating ? parseFloat(technicianRating) : (booking.technicianRating || 4.9),
         assignedAt: new Date(),
         status: 'ASSIGNED',
@@ -790,6 +792,26 @@ const handleAssignTechnician = async (req, res) => {
       include: { service: true, subService: true, user: { select: { id: true, name: true, email: true, phoneNumber: true } } }
     });
     if (updated.technicianId) void require('../services/vendorPush').notifyVendor(updated.technicianId, 'assigned');
+    if (updated.technicianId) {
+      try {
+        addNotification({
+          userId: updated.technicianId,
+          targetRole: 'VENDOR',
+          title: 'New Job Assigned',
+          description: `Booking #${updated.bookingNumber} (${updated.subServiceName || updated.serviceName}) has been assigned to you at ${updated.city || 'site'}.`,
+          type: 'BOOKING',
+          referenceId: updated.id,
+          bookingNumber: updated.bookingNumber,
+          requestId: updated.id,
+          projectName: updated.subServiceName,
+          location: `${updated.customerAddress}, ${updated.city}`,
+          unread: true,
+          timestamp: new Date().toISOString(),
+        });
+      } catch (e) {
+        console.warn('Vendor FCM assign notification error:', e.message);
+      }
+    }
 
     const io = req.app.get('io');
     if (io) {
@@ -1529,6 +1551,52 @@ router.post('/:id/verify-completion-otp', authenticate, requireVendor, async (re
   } catch (err) {
     console.error('[verify-completion-otp]', err);
     return res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// 3. Admin bulk delete direct bookings
+router.post('/bulk-delete', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    const cleanIds = [...new Set(rawIds.map((x) => String(x || '').trim()).filter(Boolean))];
+    if (cleanIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'No booking IDs provided' });
+    }
+    const result = await prisma.directBooking.deleteMany({
+      where: { id: { in: cleanIds } },
+    });
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admin_room').emit('direct_booking_updated', { action: 'BULK_DELETED', ids: cleanIds });
+    }
+    return res.json({
+      success: true,
+      deletedCount: result.count,
+      message: `${result.count} booking(s) deleted successfully`,
+    });
+  } catch (err) {
+    console.error('[bulk-delete directBookings]', err);
+    return res.status(500).json({ success: false, message: 'Failed to delete selected bookings' });
+  }
+});
+
+// 4. Admin single delete direct booking
+router.delete('/:id', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const existing = await prisma.directBooking.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Booking not found' });
+    }
+    await prisma.directBooking.delete({ where: { id } });
+    const io = req.app.get('io');
+    if (io) {
+      io.to('admin_room').emit('direct_booking_updated', { action: 'DELETED', id });
+    }
+    return res.json({ success: true, message: 'Booking deleted successfully', id });
+  } catch (err) {
+    console.error('[delete directBooking]', err);
+    return res.status(500).json({ success: false, message: 'Failed to delete booking' });
   }
 });
 

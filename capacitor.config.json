@@ -3,6 +3,7 @@
   "appName": "Hipro",
   "webDir": "dist",
   "server": {
+    "url": "https://hipro-app-sw2z-8tm1b13za-freshinbasket.vercel.app",
     "androidScheme": "https",
     "cleartext": true
   },
