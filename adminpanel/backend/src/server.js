@@ -240,6 +240,8 @@ async function ensureMissingColumns() {
     `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "customerRating" DOUBLE PRECISION`,
     `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "customerReview" TEXT`,
     `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "ratedAt" TIMESTAMP(3)`,
+    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "completionOtp" TEXT`,
+    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "completionOtpVerifiedAt" TIMESTAMP(3)`,
     `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "additionalWorkApproved" BOOLEAN NOT NULL DEFAULT false`,
     `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "additionalWorkApprovedAt" TIMESTAMP(3)`,
     `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "additionalWorkApprovedBy" TEXT`,
