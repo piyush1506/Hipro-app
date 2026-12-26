@@ -21,19 +21,23 @@ import './index.css';
 if (typeof window !== 'undefined' && !window.__hipro_fetch_intercepted__) {
   window.__hipro_fetch_intercepted__ = true;
   const originalFetch = window.fetch;
+  // Only the Render API named in vercel.json has a same-origin rewrite.
+  // Leave Socket.IO, uploads and deployments with another API base untouched.
+  const useVercelProxy = window.location.hostname.endsWith('.vercel.app')
+    && API_BASE === 'https://hipro-app-8.onrender.com';
   window.fetch = async function (url, options = {}) {
-    const token = localStorage.getItem('hipro_auth_token');
     if (typeof url === 'string') {
-      const resolvedUrl = url.startsWith('/api') && API_BASE ? `${API_BASE}${url}` : url;
-      const isApiCall = resolvedUrl.includes('/api/') || resolvedUrl.startsWith('/api');
-      if (token && isApiCall) {
+      const resolvedUrl = url.startsWith('/api/') ? `${API_BASE}${url}` : url;
+      if (!resolvedUrl.startsWith(`${API_BASE}/api/`)) return originalFetch(url, options);
+      const token = localStorage.getItem('hipro_auth_token');
+      if (token) {
         const headers = new Headers(options.headers || {});
         if (!headers.has('Authorization')) {
           headers.set('Authorization', `Bearer ${token}`);
         }
         options = { ...options, headers };
       }
-      return originalFetch(resolvedUrl, options);
+      return originalFetch(useVercelProxy ? resolvedUrl.slice(API_BASE.length) : resolvedUrl, options);
     }
     return originalFetch(url, options);
   };
