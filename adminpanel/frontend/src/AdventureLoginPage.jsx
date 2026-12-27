@@ -305,7 +305,7 @@ export default function AdventureLoginPage({
               <Compass className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="flex flex-col min-w-0">
-              <div className="text-sm sm:text-lg font-black tracking-tight text-[#0F2C59] flex items-center whitespace-nowrap">
+              <div className="text-sm sm:text-lg font-black tracking-tight text-[#007AFF] flex items-center whitespace-nowrap">
                 HiPRO&nbsp;<span className="text-[#0F766E]">ADVENTURE</span>
               </div>
               <span className="text-[8.5px] sm:text-[10px] font-medium tracking-wide text-slate-500 uppercase truncate">
@@ -395,7 +395,7 @@ export default function AdventureLoginPage({
               <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-teal-50 text-[#0F766E] border border-teal-100 mb-1">
                 <Ticket className="w-6 h-6 stroke-[2]" />
               </div>
-              <h1 className="text-xl sm:text-2xl font-black text-[#0F2C59] tracking-tight">{t.title}</h1>
+              <h1 className="text-xl sm:text-2xl font-black text-[#007AFF] tracking-tight">{t.title}</h1>
               <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
                 {authMode === 'otp' ? t.subtitle : t.pinSubtitle}
               </p>
@@ -500,7 +500,7 @@ export default function AdventureLoginPage({
                   <button
                     type="submit"
                     disabled={sendingOtp}
-                    className="w-full py-3.5 px-4 rounded-xl bg-[#0F2C59] hover:bg-[#0B2545] text-white font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-sm disabled:opacity-50"
+                    className="w-full py-3.5 px-4 rounded-xl bg-[#007AFF] hover:bg-[#007AFF] text-white font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-sm disabled:opacity-50"
                   >
                     <Phone className="w-4 h-4" />
                     <span>{sendingOtp ? t.sending : t.sendOtp}</span>

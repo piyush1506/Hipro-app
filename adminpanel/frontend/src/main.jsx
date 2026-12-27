@@ -328,7 +328,7 @@ function AppRoot() {
     return (
       <div className="min-h-screen bg-[#F8FAFD] flex items-center justify-center font-sans">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-slate-200 border-t-[#0B63F6] rounded-full animate-spin"></div>
+          <div className="w-10 h-10 border-4 border-slate-200 border-t-[#007AFF] rounded-full animate-spin"></div>
           <div className="text-xs font-semibold text-slate-500">Verifying production session…</div>
         </div>
       </div>

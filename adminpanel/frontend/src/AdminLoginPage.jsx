@@ -138,7 +138,7 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendor }) {
       {/* Top Navbar */}
       <header className="relative z-10 w-full px-4 sm:px-12 py-3.5 sm:py-5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-[32px] h-[32px] sm:w-[34px] sm:h-[34px] rounded-[10px] bg-[#0B63F6] flex items-center justify-center font-bold text-white text-[16px] sm:text-[17px] shadow-sm tracking-tight shrink-0">
+          <div className="w-[32px] h-[32px] sm:w-[34px] sm:h-[34px] rounded-[10px] bg-[#007AFF] flex items-center justify-center font-bold text-white text-[16px] sm:text-[17px] shadow-sm tracking-tight shrink-0">
             H
           </div>
           <div className="flex items-center min-w-0">
@@ -190,19 +190,19 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendor }) {
             {/* Clean Flat Vector Handshake */}
             <div className="relative z-10 w-[140px] h-[140px] flex items-center justify-center">
               <svg className="w-[130px] h-[130px] drop-shadow-[0_4px_12px_rgba(37,99,235,0.18)]" viewBox="0 0 100 100" fill="none">
-                <path d="M8 50 L26 34 L36 45 L18 61 Z" fill="#2563EB" />
+                <path d="M8 50 L26 34 L36 45 L18 61 Z" fill="#007AFF" />
                 <path d="M24 32 L29 28 L39 39 L34 43 Z" fill="#93C5FD" />
                 <path d="M92 50 L74 34 L64 45 L82 61 Z" fill="#3B82F6" />
                 <path d="M76 32 L71 28 L61 39 L66 43 Z" fill="#93C5FD" />
                 <path
                   d="M30 42 C32 40 37 40 40 43 L54 53 C57 55 57 59 54 62 C51 65 47 65 44 62 L30 51 C28 49 28 45 30 42 Z"
-                  fill="#1D4ED8"
+                  fill="#007AFF"
                 />
                 <path
                   d="M70 42 C68 40 63 40 60 43 L46 53 C43 55 43 59 46 62 C49 65 53 65 56 62 L70 51 C72 49 72 45 70 42 Z"
                   fill="#60A5FA"
                 />
-                <path d="M38 39 C41 36 46 38 47 42 L44 47 L37 42 Z" fill="#2563EB" />
+                <path d="M38 39 C41 36 46 38 47 42 L44 47 L37 42 Z" fill="#007AFF" />
                 <path d="M62 39 C59 36 54 38 53 42 L56 47 L63 42 Z" fill="#93C5FD" />
                 <path d="M48 57 C50 59 53 60 55 58" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
                 <path d="M51 53 C53 55 56 56 58 54" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
@@ -225,7 +225,7 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendor }) {
 
             {/* Top Icon */}
             <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#EBF3FE] flex items-center justify-center mx-auto mb-3.5">
-              <Briefcase className="w-5 h-5 sm:w-6 sm:h-6 text-[#0B63F6]" strokeWidth={2} />
+              <Briefcase className="w-5 h-5 sm:w-6 sm:h-6 text-[#007AFF]" strokeWidth={2} />
             </div>
 
             {/* Title & Subtitle */}
@@ -270,7 +270,7 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendor }) {
                     value={adminEmail}
                     onChange={(e) => setAdminEmail(e.target.value)}
                     placeholder="Enter 10-digit mobile number or email"
-                    className="w-full h-11 pl-10 pr-4 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
+                    className="w-full h-11 pl-10 pr-4 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#007AFF] focus:ring-1 focus:ring-[#007AFF] transition-all hover:border-slate-300"
                   />
                 </div>
               </div>
@@ -290,7 +290,7 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendor }) {
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="w-full h-11 pl-10 pr-10 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B63F6] focus:ring-1 focus:ring-[#0B63F6] transition-all hover:border-slate-300"
+                    className="w-full h-11 pl-10 pr-10 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#007AFF] focus:ring-1 focus:ring-[#007AFF] transition-all hover:border-slate-300"
                   />
                   <button
                     type="button"
@@ -306,7 +306,7 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendor }) {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 h-11 rounded-xl font-medium text-[13.5px] text-white bg-[#0B63F6] hover:bg-[#0954D8] active:bg-[#0747B8] flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer shadow-xs"
+                className="w-full mt-2 h-11 rounded-xl font-medium text-[13.5px] text-white bg-[#007AFF] hover:bg-[#0954D8] active:bg-[#0747B8] flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer shadow-xs"
               >
                 {loading ? (
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>

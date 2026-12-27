@@ -309,7 +309,7 @@ export default function PurchaserPanel({
     name: 'Hipro Purchaser Desk',
     shortName: 'Purchaser',
     description: 'Procurement console for material RFQs, vendor quotes, and supplier sourcing.',
-    themeColor: '#2563EB',
+    themeColor: '#007AFF',
   });
 
   const navItems = [

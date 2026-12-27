@@ -624,7 +624,7 @@ export default function VendorsSection(props) {
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F2C59]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#007AFF]">
                   <Building2 className="w-4 h-4 text-[#dc2626]" />
                   Construction
                 </span>
@@ -648,7 +648,7 @@ export default function VendorsSection(props) {
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F2C59]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#007AFF]">
                   <Compass className="w-4 h-4 text-[#0F766E]" />
                   Adventure
                 </span>
@@ -686,7 +686,7 @@ export default function VendorsSection(props) {
                 </span>
               </div>
               <div className="flex items-center justify-end text-[11px]">
-                <span className="font-bold text-[#0F2C59]">{verificationFilter === 'PENDING' ? 'Showing Pending' : 'Filter Pending →'}</span>
+                <span className="font-bold text-[#007AFF]">{verificationFilter === 'PENDING' ? 'Showing Pending' : 'Filter Pending →'}</span>
               </div>
             </button>
           </div>
@@ -875,7 +875,7 @@ export default function VendorsSection(props) {
                     <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="inline-flex items-center gap-1">
                         {!isAdv && verMeta.verified && vendor.status === 'active' && (
-                          <button type="button" onClick={() => setAskQuotationTarget({ vendor })} className="px-2 py-1 rounded-lg bg-[#0F2C59] hover:bg-[#0B2545] text-white text-[11px] font-semibold inline-flex items-center gap-1" title="Send Quotation Request">
+                          <button type="button" onClick={() => setAskQuotationTarget({ vendor })} className="px-2 py-1 rounded-lg bg-[#007AFF] hover:bg-[#007AFF] text-white text-[11px] font-semibold inline-flex items-center gap-1" title="Send Quotation Request">
                             <Send className="w-3 h-3" /><span>Ask Quote</span>
                           </button>
                         )}
@@ -1308,7 +1308,7 @@ function VendorDetailView({
                     onClick={() => setActiveTab(item.id)}
                     className={`shrink-0 lg:w-full text-left px-3 py-2.5 rounded-lg flex items-center justify-between gap-2 transition-colors ${
                       active
-                        ? (isAdv ? 'bg-[#0F766E] text-white' : 'bg-[#0F2C59] text-white')
+                        ? (isAdv ? 'bg-[#0F766E] text-white' : 'bg-[#007AFF] text-white')
                         : 'text-slate-700 hover:bg-slate-50'
                     }`}
                   >
@@ -1491,7 +1491,7 @@ function VendorDetailView({
                   <div key={doc.key} className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-slate-900 inline-flex items-center gap-1.5">
-                        <FileText className="w-4 h-4 text-[#0F2C59]" />
+                        <FileText className="w-4 h-4 text-[#007AFF]" />
                         {doc.label}
                       </span>
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${doc.present ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
@@ -1562,7 +1562,7 @@ function VendorDetailView({
                       ifscCode: docForm.ifscCode,
                       msmeUdyamNo: docForm.msmeUdyamNo,
                     })}
-                    className="px-3.5 py-1.5 rounded-lg bg-[#0F2C59] hover:bg-[#0B2545] text-white font-semibold"
+                    className="px-3.5 py-1.5 rounded-lg bg-[#007AFF] hover:bg-[#007AFF] text-white font-semibold"
                   >
                     Save Bank Info
                   </button>
@@ -1665,7 +1665,7 @@ function VendorDetailView({
                 emptyText="No Admin requirement or quotation dispatches sent to this vendor yet."
                 rows={requirementDispatches.map((d) => (
                   <tr key={d.id} className="hover:bg-slate-50">
-                    <td className="py-3 px-4 font-mono font-semibold text-[#0F2C59]">{d.dispatchNumber}</td>
+                    <td className="py-3 px-4 font-mono font-semibold text-[#007AFF]">{d.dispatchNumber}</td>
                     <td className="py-3 px-4 max-w-xs">
                       <div className="font-semibold text-slate-900">{d.title}</div>
                       <div className="text-slate-500 line-clamp-2">{d.scopeOfWork}</div>

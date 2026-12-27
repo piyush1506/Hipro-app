@@ -117,7 +117,7 @@ export default function SiteEngineerPanel({
     name: 'Hipro Site Engineer',
     shortName: 'Engineer',
     description: 'Field inspection console for site visits, BOQs, and active construction sites.',
-    themeColor: '#2563EB',
+    themeColor: '#007AFF',
   });
 
   // Strict Construction-only scoping for all lists

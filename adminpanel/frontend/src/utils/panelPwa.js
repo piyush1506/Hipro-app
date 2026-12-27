@@ -59,7 +59,7 @@ export function usePanelPwa({
   name = 'Hipro App',
   shortName = 'Hipro',
   description = 'Hindustan Projects portal',
-  themeColor = '#2563EB',
+  themeColor = '#007AFF',
   backgroundColor = '#F8FAFC',
   startUrl,
   enabled = true,

@@ -419,7 +419,7 @@ export default function TelecallerPanel({
     name: 'Hipro Telecaller Desk',
     shortName: 'Telecaller',
     description: 'Mobile call desk for lead qualification and customer chat.',
-    themeColor: '#2563EB',
+    themeColor: '#007AFF',
   });
 
   const navItems = [

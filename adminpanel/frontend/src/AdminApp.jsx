@@ -238,7 +238,7 @@ export default function AdminApp({
     name: 'Hipro Operations Console',
     shortName: 'Hipro Admin',
     description: 'Master operations console for Hindustan Projects.',
-    themeColor: '#2563EB',
+    themeColor: '#007AFF',
     enabled: Boolean(currentUserRole && !isDedicatedMobilePanel),
   });
 

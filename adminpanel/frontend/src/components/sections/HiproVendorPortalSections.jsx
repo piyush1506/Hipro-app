@@ -94,7 +94,7 @@ export function VendorProfileImageControl({
   const accentBtn =
     accent === 'adventure'
       ? 'bg-[#0F766E] hover:bg-[#0D9488] text-white'
-      : 'bg-[#0F2C59] hover:bg-[#0B2545] text-white';
+      : 'bg-[#007AFF] hover:bg-[#007AFF] text-white';
 
   const handleImageChange = async (e) => {
     const file = e.target.files?.[0];
@@ -443,7 +443,7 @@ function UnifiedCardFront({
       <div
         className="flex items-center justify-between text-white shrink-0 relative z-10 border-b border-[#007AFF]"
         style={{
-          background: 'linear-gradient(135deg, #0A234E 0%, #0F2C59 70%, #081C3E 100%)',
+          background: 'linear-gradient(135deg, #0A234E 0%, #007AFF 70%, #081C3E 100%)',
           height: '14.8cqw',
           padding: '0 2.5cqw',
           borderBottomWidth: '0.55cqw',
@@ -621,7 +621,7 @@ function UnifiedCardFront({
               width: '13.4cqw',
               height: '13.4cqw',
               padding: '1.15cqw',
-              background: 'conic-gradient(from 40deg, #FACC15, #EF4444, #9333EA, #1D4ED8, #06B6D4, #22C55E, #FACC15)',
+              background: 'conic-gradient(from 40deg, #FACC15, #EF4444, #9333EA, #007AFF, #06B6D4, #22C55E, #FACC15)',
             }}
           >
             <div className="w-full h-full rounded-full bg-white flex flex-col items-center justify-center p-0.5 leading-none text-center shadow-inner">
@@ -861,20 +861,20 @@ function buildStandalonePrintHtml(props, logoUrl, baseHref) {
     html, body { width: 100%; height: auto; background: #ffffff !important; color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
     body { padding-top: 4mm; }
     .sheet { width: 181mm; margin: 0 auto; page-break-inside: avoid; break-inside: avoid; }
-    .sheet-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 0.5mm solid #0F2C59; padding-bottom: 1.5mm; margin-bottom: 3mm; }
+    .sheet-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 0.5mm solid #007AFF; padding-bottom: 1.5mm; margin-bottom: 3mm; }
     .sheet-header-left { display: flex; align-items: center; gap: 2mm; }
     .sheet-header-logo { height: 6mm; width: auto; object-fit: contain; }
-    .sheet-header-title { font-size: 3.1mm; font-weight: 900; color: #0F2C59; letter-spacing: 0.25mm; line-height: 1.1; }
+    .sheet-header-title { font-size: 3.1mm; font-weight: 900; color: #007AFF; letter-spacing: 0.25mm; line-height: 1.1; }
     .sheet-header-title span { color: #007AFF; }
     .sheet-header-sub { font-size: 1.75mm; color: #475569; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.2; }
     .sheet-header-id { font-size: 2.3mm; font-weight: 800; color: #334155; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     .cards-row { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 1.8mm; width: 100%; page-break-inside: avoid; break-inside: avoid; }
-    .card-cut-wrap { box-sizing: content-box; width: 85.6mm; height: 53.98mm; border: 0.35mm dashed #0F2C59; border-radius: 3.6mm; overflow: hidden; flex-shrink: 0; background: #ffffff; }
+    .card-cut-wrap { box-sizing: content-box; width: 85.6mm; height: 53.98mm; border: 0.35mm dashed #007AFF; border-radius: 3.6mm; overflow: hidden; flex-shrink: 0; background: #ffffff; }
     .fold-divider { width: 4.2mm; height: 53.98mm; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; }
     .fold-line { flex: 1; width: 0; border-left: 0.3mm dashed #94a3b8; }
     .fold-label { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 1.55mm; font-weight: 800; color: #64748b; letter-spacing: 0.25mm; padding: 1.2mm 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
     .card { width: 85.6mm; height: 53.98mm; display: flex; flex-direction: column; justify-content: space-between; background: #ffffff; position: relative; overflow: hidden; }
-    .front-header { height: 12.6mm; background: linear-gradient(135deg, #0A234E 0%, #0F2C59 70%, #081C3E 100%); border-bottom: 0.48mm solid #007AFF; padding: 0 2.15mm; display: flex; align-items: center; justify-content: space-between; color: #ffffff; flex-shrink: 0; }
+    .front-header { height: 12.6mm; background: linear-gradient(135deg, #0A234E 0%, #007AFF 70%, #081C3E 100%); border-bottom: 0.48mm solid #007AFF; padding: 0 2.15mm; display: flex; align-items: center; justify-content: space-between; color: #ffffff; flex-shrink: 0; }
     .front-brand { display: flex; align-items: center; gap: 1.55mm; min-width: 0; }
     .front-logo-pill { width: 8.7mm; height: 8.7mm; padding: 0.85mm; border-radius: 1.35mm; background: #ffffff; border: 0.15mm solid #e2e8f0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .front-logo-pill img { width: 100%; height: 100%; object-fit: contain; }
@@ -901,7 +901,7 @@ function buildStandalonePrintHtml(props, logoUrl, baseHref) {
     .field-cat { font-size: 2.18mm; font-weight: 900; color: #007AFF; line-height: 1.15; margin-top: 0.2mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .field-loc { font-size: 1.84mm; font-weight: 700; color: #0f172a; line-height: 1.15; margin-top: 0.2mm; display: flex; align-items: center; gap: 0.45mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .right-col { width: 14.4mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; flex-shrink: 0; position: relative; z-index: 2; }
-    .seal-ring { width: 11.5mm; height: 11.5mm; border-radius: 50%; padding: 0.98mm; background: conic-gradient(from 40deg, #FACC15, #EF4444, #9333EA, #1D4ED8, #06B6D4, #22C55E, #FACC15); display: flex; align-items: center; justify-content: center; }
+    .seal-ring { width: 11.5mm; height: 11.5mm; border-radius: 50%; padding: 0.98mm; background: conic-gradient(from 40deg, #FACC15, #EF4444, #9333EA, #007AFF, #06B6D4, #22C55E, #FACC15); display: flex; align-items: center; justify-content: center; }
     .seal-inner { width: 100%; height: 100%; border-radius: 50%; background: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
     .seal-inner img { width: 5.5mm; height: auto; max-height: 4.0mm; object-fit: contain; }
     .seal-txt { font-size: 0.96mm; font-weight: 900; color: #007AFF; letter-spacing: 0.12mm; margin-top: 0.2mm; line-height: 1; }
@@ -1140,8 +1140,8 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
 
     const bannerHeight = 126;
     const bannerGrad = ctx.createLinearGradient(dx, dy, dx + cardWidth, dy + bannerHeight);
-    bannerGrad.addColorStop(0, '#0F2C59');
-    bannerGrad.addColorStop(0.7, '#0B2545');
+    bannerGrad.addColorStop(0, '#007AFF');
+    bannerGrad.addColorStop(0.7, '#007AFF');
     bannerGrad.addColorStop(1, '#091D36');
     ctx.fillStyle = bannerGrad;
     ctx.fillRect(dx, dy, cardWidth, bannerHeight);
@@ -1248,7 +1248,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     }
     ctx.restore();
 
-    ctx.strokeStyle = '#0F2C59';
+    ctx.strokeStyle = '#007AFF';
     ctx.lineWidth = 3.5;
     drawRoundedRect(ctx, pX, pY, pW, pH, 12);
     ctx.stroke();
@@ -1262,7 +1262,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    ctx.fillStyle = '#0F2C59';
+    ctx.fillStyle = '#007AFF';
     ctx.font = 'italic bold 22px Georgia, serif';
     ctx.textAlign = 'center';
     drawTruncatedText(ctx, props.contactName, pX + pW / 2, signBoxY + 30, pW - 18);
@@ -1275,10 +1275,10 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     const cW = 504;
     const pillY = dy + 144;
     const pillH = 58;
-    ctx.fillStyle = '#0F2C59';
+    ctx.fillStyle = '#007AFF';
     drawRoundedRect(ctx, cX, pillY, cW, pillH, 14);
     ctx.fill();
-    ctx.strokeStyle = '#0B2545';
+    ctx.strokeStyle = '#007AFF';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
@@ -1377,7 +1377,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     const sealGrad = ctx.createLinearGradient(rMidX - 62, sealY - 62, rMidX + 62, sealY + 62);
     sealGrad.addColorStop(0, '#F59E0B');
     sealGrad.addColorStop(0.3, '#007AFF');
-    sealGrad.addColorStop(0.7, '#0F2C59');
+    sealGrad.addColorStop(0.7, '#007AFF');
     sealGrad.addColorStop(1, '#10B981');
     ctx.fillStyle = sealGrad;
     ctx.fill();
@@ -1424,7 +1424,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.textAlign = 'left';
 
     const footY = dy + cardHeight - 58;
-    ctx.fillStyle = '#0F2C59';
+    ctx.fillStyle = '#007AFF';
     ctx.fillRect(dx, footY, cardWidth, 58);
     ctx.fillStyle = '#007AFF';
     ctx.fillRect(dx, footY, cardWidth, 4);
@@ -1448,7 +1448,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(dx, dy, cardWidth, cardHeight);
 
-    ctx.fillStyle = '#0F2C59';
+    ctx.fillStyle = '#007AFF';
     ctx.fillRect(dx, dy, cardWidth, 22);
     ctx.fillStyle = '#007AFF';
     ctx.fillRect(dx, dy + 22, cardWidth, 4);
@@ -1470,7 +1470,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
       .filter(Boolean)
       .join(' • ');
     if (vendorMetaCanvas) {
-      ctx.fillStyle = '#0F2C59';
+      ctx.fillStyle = '#007AFF';
       ctx.font = '700 14px monospace';
       ctx.textAlign = 'right';
       ctx.fillText(vendorMetaCanvas, dx + cardWidth - 40, dy + 136);
@@ -1494,7 +1494,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    ctx.fillStyle = '#0F2C59';
+    ctx.fillStyle = '#007AFF';
     ctx.font = 'italic bold 28px Georgia, serif';
     ctx.fillText('Hindustan Projects', dx + 60, sigY + 46);
     ctx.fillStyle = '#475569';
@@ -1503,7 +1503,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
 
     const verX = dx + 40 + sigW + 20;
     const verW = cardWidth - 40 - verX;
-    ctx.fillStyle = '#0F2C59';
+    ctx.fillStyle = '#007AFF';
     drawRoundedRect(ctx, verX, sigY, verW, sigH, 10);
     ctx.fill();
     ctx.strokeStyle = '#007AFF';
@@ -1540,7 +1540,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.stroke();
 
     ctx.font = 'bold 15px monospace';
-    ctx.fillStyle = '#0F2C59';
+    ctx.fillStyle = '#007AFF';
     ctx.fillText(`ISSUED: ${props.issueDate}`, dx + 58, valStripY + 26);
     ctx.fillStyle = '#007AFF';
     ctx.fillText(`VALID THRU: ${props.validThru}`, dx + 350, valStripY + 26);
@@ -1584,7 +1584,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
 
     const infoX = dx + 440;
     const infoY = dy + 452;
-    ctx.fillStyle = '#0F2C59';
+    ctx.fillStyle = '#007AFF';
     ctx.font = '900 20px Arial, sans-serif';
     ctx.fillText('HINDUSTAN PROJECTS', infoX, infoY);
     ctx.fillStyle = '#334155';
@@ -1597,7 +1597,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.font = '600 13.5px Arial, sans-serif';
     drawTruncatedText(ctx, `Tel: ${props.officialHelpline} • Email: ${props.officialEmail}`, infoX, infoY + 84, cardWidth - 40 - infoX);
 
-    ctx.fillStyle = '#0F2C59';
+    ctx.fillStyle = '#007AFF';
     ctx.fillRect(dx, dy + cardHeight - 8, cardWidth * 0.7, 8);
     ctx.fillStyle = '#007AFF';
     ctx.fillRect(dx + cardWidth * 0.7, dy + cardHeight - 8, cardWidth * 0.3, 8);
@@ -1631,7 +1631,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = '#0F2C59';
+    ctx.fillStyle = '#007AFF';
     ctx.font = '900 24px Arial, sans-serif';
     ctx.fillText('HINDUSTAN PROJECTS — PVC SMART PARTNER CARD SPECIFICATION', sheetPadding, 48);
     ctx.fillStyle = '#007AFF';
@@ -1674,7 +1674,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
     ctx.drawImage(logoImg, marginX, topY, 72, 72);
   }
   const headTextX = logoImg ? marginX + 92 : marginX;
-  ctx.fillStyle = '#0F2C59';
+  ctx.fillStyle = '#007AFF';
   ctx.font = '900 36px Arial, sans-serif';
   ctx.fillText('HINDUSTAN ', headTextX, topY + 34);
   const hw = ctx.measureText('HINDUSTAN ').width;
@@ -1691,7 +1691,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
   ctx.fillText(`ID: ${props.trackingId}`, W - marginX, topY + 52);
   ctx.textAlign = 'left';
 
-  ctx.strokeStyle = '#0F2C59';
+  ctx.strokeStyle = '#007AFF';
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(marginX, topY + 92);
@@ -1705,7 +1705,7 @@ async function renderSmartCardCanvas(props, mode = 'pdf') {
 
   // Outer dashed cut boxes matching print layout
   ctx.save();
-  ctx.strokeStyle = '#0F2C59';
+  ctx.strokeStyle = '#007AFF';
   ctx.lineWidth = 3;
   ctx.setLineDash([12, 8]);
   drawRoundedRect(ctx, frontX - 4, rowY - 4, cardWidth + 8, cardHeight + 8, 38);
@@ -1990,12 +1990,12 @@ export function HiproSmartCardModal({ vendor, isOpen, onClose, t }) {
         {/* Header */}
         <div className="px-5 sm:px-6 py-3.5 border-b border-slate-100 bg-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-[#0F2C59] p-1 flex items-center justify-center shadow-md border border-[#0B2545] shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#007AFF] p-1 flex items-center justify-center shadow-md border border-[#007AFF] shrink-0">
               <img src="/hipro-logo.jpg" alt="HiPRO Logo" className="h-full w-auto object-contain rounded-xl" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base font-black text-[#0F2C59] tracking-tight truncate">
+                <h2 className="text-sm sm:text-base font-black text-[#007AFF] tracking-tight truncate">
                   Official PVC Smart Partner Card
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-blue-50 text-[#007AFF] border border-blue-200">
@@ -2025,7 +2025,7 @@ export function HiproSmartCardModal({ vendor, isOpen, onClose, t }) {
               type="button"
               onClick={() => { setActiveSide('front'); setShowBothSides(false); }}
               className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
-                activeSide === 'front' && !showBothSides ? 'bg-[#0F2C59] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                activeSide === 'front' && !showBothSides ? 'bg-[#007AFF] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Front Side
@@ -2034,7 +2034,7 @@ export function HiproSmartCardModal({ vendor, isOpen, onClose, t }) {
               type="button"
               onClick={() => { setActiveSide('back'); setShowBothSides(false); }}
               className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
-                activeSide === 'back' && !showBothSides ? 'bg-[#0F2C59] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                activeSide === 'back' && !showBothSides ? 'bg-[#007AFF] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Back Side
@@ -2046,7 +2046,7 @@ export function HiproSmartCardModal({ vendor, isOpen, onClose, t }) {
               type="button"
               onClick={() => setShowBothSides(!showBothSides)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                showBothSides ? 'bg-[#0F2C59] text-white border-[#0F2C59]' : 'bg-white text-slate-700 hover:bg-slate-100 border-slate-200'
+                showBothSides ? 'bg-[#007AFF] text-white border-[#007AFF]' : 'bg-white text-slate-700 hover:bg-slate-100 border-slate-200'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -2183,7 +2183,7 @@ export function HiproSmartCardModal({ vendor, isOpen, onClose, t }) {
             <button
               type="button"
               onClick={handlePrintCard}
-              className="px-4 py-2.5 rounded-2xl bg-[#0F2C59] hover:bg-[#0B2545] text-white font-black text-xs shadow-md flex items-center gap-1.5 transition-all cursor-pointer"
+              className="px-4 py-2.5 rounded-2xl bg-[#007AFF] hover:bg-[#007AFF] text-white font-black text-xs shadow-md flex items-center gap-1.5 transition-all cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5 text-amber-400" />
               <span>{t('Print PVC Card', 'कार्ड प्रिंट करें')}</span>
@@ -2267,7 +2267,7 @@ export function getVendorVerificationState(vendorProfile = {}) {
  */
 export function ProfileVerificationCard({ vendorProfile, onSelectTab, onRefreshProfile, accent = 'construction', t }) {
   const state = getVendorVerificationState(vendorProfile);
-  const accentBtn = accent === 'adventure' ? 'bg-[#0F766E] hover:bg-[#0D9488]' : 'bg-[#0F2C59] hover:bg-[#0B2545]';
+  const accentBtn = accent === 'adventure' ? 'bg-[#0F766E] hover:bg-[#0D9488]' : 'bg-[#007AFF] hover:bg-[#007AFF]';
 
   const statusMeta = state.isApproved
     ? {
@@ -2850,7 +2850,7 @@ export function HiproDocumentVaultTab({ vendorProfile, apiBase = '', onProfileUp
                         type="button"
                         disabled={isSaving}
                         onClick={() => handleSaveDoc(doc)}
-                        className="px-3.5 py-1.5 rounded-lg bg-[#0F2C59] hover:bg-slate-900 text-white font-bold text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
+                        className="px-3.5 py-1.5 rounded-lg bg-[#007AFF] hover:bg-slate-900 text-white font-bold text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
                       >
                         <Save className="w-3.5 h-3.5" />
                         <span>{isSaving ? t('Saving...', 'सहेजा जा रहा है...') : t('Save Document', 'दस्तावेज़ सहेजें')}</span>
@@ -2951,7 +2951,7 @@ export function HiproCompanyProfileTab({ vendorProfile, apiBase = '', onOpenSmar
         <button
           type="button"
           onClick={onOpenSmartCard}
-          className="px-4 py-2.5 rounded-xl bg-[#0F2C59] hover:bg-[#0B2545] text-white text-xs font-bold inline-flex items-center gap-2 shrink-0"
+          className="px-4 py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#007AFF] text-white text-xs font-bold inline-flex items-center gap-2 shrink-0"
         >
           <Printer className="w-4 h-4 text-amber-400" />
           <span>{t('View & Print ID Card', 'ID कार्ड देखें और प्रिंट करें')}</span>
@@ -2986,7 +2986,7 @@ export function HiproCompanyProfileTab({ vendorProfile, apiBase = '', onOpenSmar
 
         <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2 text-slate-900 border-b border-slate-100 pb-3">
-            <CreditCard className="w-4 h-4 text-[#0F2C59]" />
+            <CreditCard className="w-4 h-4 text-[#007AFF]" />
             <h3 className="font-black text-sm">{t('Tax & Bank Details', 'कर एवं बैंक विवरण')}</h3>
           </div>
           <div className="space-y-3">

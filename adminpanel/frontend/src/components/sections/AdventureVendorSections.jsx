@@ -115,7 +115,7 @@ export function AdventureVendorDashboardOverview({
                 </span>
               </div>
 
-              <h1 className="text-xl sm:text-2xl font-black text-[#0F2C59] tracking-tight truncate">
+              <h1 className="text-xl sm:text-2xl font-black text-[#007AFF] tracking-tight truncate">
                 {vendorProfile.businessName || vendorProfile.name || t('Adventure Dashboard', 'एडवेंचर डैशबोर्ड')}
               </h1>
             </div>
@@ -125,7 +125,7 @@ export function AdventureVendorDashboardOverview({
             <button
               type="button"
               onClick={onOpenSmartCard}
-              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#0F2C59] hover:bg-[#0B2545] text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#007AFF] text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors"
             >
               <Printer className="w-4 h-4 text-teal-300" />
               <span>{t('Operator Smart ID', 'ऑपरेटर स्मार्ट ID')}</span>
@@ -177,7 +177,7 @@ export function AdventureVendorDashboardOverview({
             <Ticket className="w-5 h-5 text-[#0F766E]" />
           </div>
           <div>
-            <div className="text-xl sm:text-2xl font-black text-[#0F2C59]">{adventureBookings.length}</div>
+            <div className="text-xl sm:text-2xl font-black text-[#007AFF]">{adventureBookings.length}</div>
             <p className="text-[11px] text-slate-500 mt-0.5">{totalTravelers} {t('Total Travelers', 'कुल यात्री')}</p>
           </div>
           <div className="text-[10px] font-bold text-[#0F766E] flex items-center gap-1">
@@ -225,13 +225,13 @@ export function AdventureVendorDashboardOverview({
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               {t('Pass Revenue', 'कुल पास आय')}
             </span>
-            <Banknote className="w-5 h-5 text-[#0F2C59]" />
+            <Banknote className="w-5 h-5 text-[#007AFF]" />
           </div>
           <div>
             <div className="text-xl sm:text-2xl font-black text-slate-950">{formatInr(totalRevenue)}</div>
             <p className="text-[11px] text-slate-500 mt-0.5">{operatorExperiences.length} {t('Listed Activities', 'सूचीबद्ध एक्टिविटी')}</p>
           </div>
-          <div className="text-[10px] font-bold text-[#0F2C59]">{t('Live settlements', 'लाइव बुकिंग राशि')}</div>
+          <div className="text-[10px] font-bold text-[#007AFF]">{t('Live settlements', 'लाइव बुकिंग राशि')}</div>
         </div>
       </div>
 
@@ -262,7 +262,7 @@ export function AdventureVendorDashboardOverview({
                 onClick={() => onSelectTab('experiences')}
                 className="text-left p-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 hover:bg-teal-50/50 hover:border-teal-200 transition-colors flex flex-col justify-between space-y-3"
               >
-                <div className="w-10 h-10 rounded-xl bg-slate-100 text-[#0F2C59] border border-slate-200 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-slate-100 text-[#007AFF] border border-slate-200 flex items-center justify-center">
                   <Compass className="w-5 h-5" />
                 </div>
                 <div>
@@ -288,7 +288,7 @@ export function AdventureVendorDashboardOverview({
           {/* Upcoming Guest Arrivals Queue */}
           <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-black text-sm text-[#0F2C59]">
+              <h2 className="font-black text-sm text-[#007AFF]">
                 {t('Guest Arrivals & Live Pass Queue', 'आगामी यात्री और पास कतार')}
               </h2>
               <button
@@ -326,7 +326,7 @@ export function AdventureVendorDashboardOverview({
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-[10px] font-bold text-[#0F2C59] bg-white border border-slate-200 px-2 py-0.5 rounded">
+                          <span className="font-mono text-[10px] font-bold text-[#007AFF] bg-white border border-slate-200 px-2 py-0.5 rounded">
                             {b.bookingCode || b.id}
                           </span>
                           <span className="font-bold text-slate-900 truncate">{b.experienceTitle}</span>
@@ -393,7 +393,7 @@ export function AdventureVendorDashboardOverview({
           {/* Operator Credential Card (flat colors, zero gradients) */}
           <div className="bg-white rounded-2xl sm:rounded-3xl p-5 space-y-4 border border-slate-200 relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-1.5 flex">
-              <div className="bg-[#0F2C59] flex-1" />
+              <div className="bg-[#007AFF] flex-1" />
               <div className="bg-[#0F766E] w-1/3" />
             </div>
 
@@ -402,7 +402,7 @@ export function AdventureVendorDashboardOverview({
                 <span className="w-7 h-7 rounded-lg bg-[#0F766E] text-white flex items-center justify-center">
                   <ShieldCheck className="w-4 h-4" />
                 </span>
-                <span className="font-mono text-xs font-black text-[#0F2C59]">OPERATOR CREDENTIAL</span>
+                <span className="font-mono text-xs font-black text-[#007AFF]">OPERATOR CREDENTIAL</span>
               </div>
               <span
                 className={`px-2 py-0.5 rounded-full border text-[9px] font-black uppercase ${
@@ -419,7 +419,7 @@ export function AdventureVendorDashboardOverview({
               <p className="text-[10px] text-slate-500 uppercase font-mono font-semibold">
                 {t('Adventure Partner', 'एडवेंचर पार्टनर')}
               </p>
-              <h3 className="font-black text-sm text-[#0F2C59] mt-0.5 truncate">
+              <h3 className="font-black text-sm text-[#007AFF] mt-0.5 truncate">
                 {vendorProfile.businessName || vendorProfile.name}
               </h3>
               <p className="text-xs text-[#0F766E] font-bold mt-1 truncate">
@@ -435,7 +435,7 @@ export function AdventureVendorDashboardOverview({
             <button
               type="button"
               onClick={onOpenSmartCard}
-              className="w-full py-2.5 rounded-xl bg-[#0F2C59] hover:bg-[#0B2545] text-white text-xs font-black flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#007AFF] text-white text-xs font-black flex items-center justify-center gap-2 transition-colors"
             >
               <Printer className="w-3.5 h-3.5 text-teal-300" />
               <span>{t('View & Print Smart Card', 'स्मार्ट कार्ड देखें')}</span>
@@ -445,7 +445,7 @@ export function AdventureVendorDashboardOverview({
           {/* Listed Experiences Quick Preview */}
           <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-5 space-y-3.5">
             <div className="flex items-center justify-between">
-              <h2 className="font-black text-sm text-[#0F2C59]">{t('Your Base Camp Activities', 'आपकी एक्टिविटीज़')}</h2>
+              <h2 className="font-black text-sm text-[#007AFF]">{t('Your Base Camp Activities', 'आपकी एक्टिविटीज़')}</h2>
               <button
                 type="button"
                 onClick={() => onSelectTab('experiences')}
@@ -530,7 +530,7 @@ export function AdventureExperiencesCatalogTab({
           <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#0F766E]">
             ADVENTURE CATALOG &amp; REPORTING SLOTS
           </span>
-          <h2 className="text-lg sm:text-xl font-black text-[#0F2C59]">
+          <h2 className="text-lg sm:text-xl font-black text-[#007AFF]">
             {t('Activity Catalog & Time Slots', 'एक्टिविटी कैटलॉग और स्लॉट')}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -547,7 +547,7 @@ export function AdventureExperiencesCatalogTab({
               type="button"
               onClick={() => setScopeFilter('MATCHED')}
               className={`px-3 py-1.5 rounded-lg transition-colors ${
-                scopeFilter === 'MATCHED' ? 'bg-white text-[#0F2C59] shadow-xs' : 'text-slate-600'
+                scopeFilter === 'MATCHED' ? 'bg-white text-[#007AFF] shadow-xs' : 'text-slate-600'
               }`}
             >
               {t('My Region / Trade', 'मेरा क्षेत्र')}
@@ -556,7 +556,7 @@ export function AdventureExperiencesCatalogTab({
               type="button"
               onClick={() => setScopeFilter('ALL')}
               className={`px-3 py-1.5 rounded-lg transition-colors ${
-                scopeFilter === 'ALL' ? 'bg-white text-[#0F2C59] shadow-xs' : 'text-slate-600'
+                scopeFilter === 'ALL' ? 'bg-white text-[#007AFF] shadow-xs' : 'text-slate-600'
               }`}
             >
               {t('All Platform', 'सभी एक्टिविटी')} ({adventureExperiences.length})
@@ -601,7 +601,7 @@ export function AdventureExperiencesCatalogTab({
                         <Compass className="w-8 h-8" />
                       </div>
                     )}
-                    <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-white/95 text-[#0F2C59] border border-slate-200">
+                    <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-white/95 text-[#007AFF] border border-slate-200">
                       {exp.category || 'Adventure'}
                     </span>
                     <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#0F766E] text-white">
@@ -610,7 +610,7 @@ export function AdventureExperiencesCatalogTab({
                   </div>
 
                   <div className="p-4 space-y-2">
-                    <h3 className="font-black text-sm text-[#0F2C59] line-clamp-1">{exp.title}</h3>
+                    <h3 className="font-black text-sm text-[#007AFF] line-clamp-1">{exp.title}</h3>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
                       <span className="inline-flex items-center gap-1">
                         <MapPin className="w-3 h-3 text-[#0F766E]" />

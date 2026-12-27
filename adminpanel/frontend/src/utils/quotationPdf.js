@@ -108,12 +108,12 @@ export function buildQuotationHtml(quote, options = {}) {
     background: #ffffff;
   }
   .sheet { max-width: 780px; margin: 0 auto; }
-  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; border-bottom: 2px solid #0b2545; padding-bottom: 12px; }
-  .brand h1 { font-size: 19px; letter-spacing: 0.02em; color: #0b2545; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; border-bottom: 2px solid #007AFF; padding-bottom: 12px; }
+  .brand h1 { font-size: 19px; letter-spacing: 0.02em; color: #007AFF; }
   .brand p { font-size: 10px; color: #475569; }
   .brand .meta { font-size: 9.5px; color: #64748b; margin-top: 4px; }
   .doc { text-align: right; }
-  .doc .no { font-family: 'Consolas', monospace; font-size: 14px; font-weight: 700; color: #1d4ed8; }
+  .doc .no { font-family: 'Consolas', monospace; font-size: 14px; font-weight: 700; color: #007AFF; }
   .doc p { font-size: 10px; color: #64748b; }
   .status { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 999px; font-size: 9px; font-weight: 700; letter-spacing: 0.06em; border: 1px solid #cbd5e1; color: #334155; }
   .status.accepted { background: #ecfdf5; border-color: #6ee7b7; color: #047857; }
@@ -124,7 +124,7 @@ export function buildQuotationHtml(quote, options = {}) {
   .box h3 { font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; margin-bottom: 6px; }
   .box p { color: #334155; }
   table { width: 100%; border-collapse: collapse; }
-  thead th { background: #0b2545; color: #ffffff; font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; text-align: left; padding: 8px 8px; font-weight: 600; }
+  thead th { background: #007AFF; color: #ffffff; font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; text-align: left; padding: 8px 8px; font-weight: 600; }
   tbody td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
   tbody tr:nth-child(even) { background: #f8fafc; }
   .num { text-align: right; white-space: nowrap; }
@@ -135,7 +135,7 @@ export function buildQuotationHtml(quote, options = {}) {
   .totals td { padding: 4px 6px; }
   .totals td:last-child { text-align: right; }
   .totals .line { border-top: 1px solid #e2e8f0; color: #475569; }
-  .totals .grand td { border-top: 2px solid #0b2545; font-size: 13px; font-weight: 700; padding-top: 7px; }
+  .totals .grand td { border-top: 2px solid #007AFF; font-size: 13px; font-weight: 700; padding-top: 7px; }
   .terms { margin-top: 16px; border-top: 1px solid #e2e8f0; padding-top: 10px; }
   .terms h3 { font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }
   .terms p { color: #475569; font-size: 10px; }
@@ -143,7 +143,7 @@ export function buildQuotationHtml(quote, options = {}) {
   .sign div { flex: 1; border-top: 1px solid #cbd5e1; padding-top: 6px; font-size: 9.5px; color: #64748b; }
   .foot { margin-top: 22px; border-top: 1px solid #e2e8f0; padding-top: 8px; display: flex; justify-content: space-between; font-size: 9px; color: #94a3b8; }
   .actions { margin: 0 auto 16px; max-width: 780px; text-align: right; }
-  .actions button { background: #0b2545; color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; font-size: 12px; cursor: pointer; }
+  .actions button { background: #007AFF; color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; font-size: 12px; cursor: pointer; }
   @media print { .actions { display: none; } }
 </style>
 </head>
