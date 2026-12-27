@@ -794,11 +794,14 @@ const handleAssignTechnician = async (req, res) => {
     if (updated.technicianId) void require('../services/vendorPush').notifyVendor(updated.technicianId, 'assigned');
     if (updated.technicianId) {
       try {
+        const workName = updated.subServiceName || updated.serviceName || 'Service Booking';
+        const fullAddress = [updated.customerAddress, updated.landmark, updated.city, updated.pincode].filter(Boolean).join(', ') || 'See booking details';
+        const timeInfo = [updated.scheduledDate, updated.scheduledSlot].filter(Boolean).join(' • ') || 'TBD';
         addNotification({
           userId: updated.technicianId,
           targetRole: 'VENDOR',
-          title: 'New Job Assigned',
-          description: `Booking #${updated.bookingNumber} (${updated.subServiceName || updated.serviceName}) has been assigned to you at ${updated.city || 'site'}.`,
+          title: `New Job: ${workName} (#${updated.bookingNumber})`,
+          description: `Work: ${workName}\nWhere: ${fullAddress}\nTime: ${timeInfo}`,
           type: 'BOOKING',
           referenceId: updated.id,
           bookingNumber: updated.bookingNumber,
