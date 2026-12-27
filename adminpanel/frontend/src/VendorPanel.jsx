@@ -2282,12 +2282,6 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
                 {builderMode === 'boq' ? (
                   <div className="space-y-3">
-                    <button type="button" className="flex items-center gap-3 mb-3 text-left rounded-xl border border-slate-200 p-2 hover:border-blue-400"
-                      onClick={() => setBuilderLineItems(rows => [...rows, { item: 'Cornice Moulding', unit: 'Rft', qty: 1, rate: 0 }])}>
-                      <img className="w-14 h-14 rounded-lg object-cover" src="/cornice-moulding.png" alt={b('Cornice Moulding')} />
-                      <span className="text-xs text-slate-500">{b('Exterior Cladding')}<strong className="block text-slate-900 text-sm">{b('Cornice Moulding')}</strong></span>
-                      <Plus size={18} className="text-blue-600" />
-                    </button>
                     {/* Mobile Stacked BOQ Item Cards (< md) */}
                     <div className="md:hidden space-y-3">
                       {builderLineItems.map((li, idx) => {
