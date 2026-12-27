@@ -37,7 +37,7 @@ const APP_ROUTES = [
 ];
 const DEF_SVC_IMG = 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80';
 const DEF_SVC = { code: '', name: '', description: '', imageUrl: '', rating: '' };
-const DEF_SUB = { titleEn: '', titleHi: '', desc: '', image: '', visitingCharge: 199, bookNowEnabled: true, getQuoteEnabled: true, checklist: '', requiredFields: [] };
+const DEF_SUB = { titleEn: '', titleHi: '', desc: '', image: '', visitingCharge: 0, bookNowEnabled: true, getQuoteEnabled: true, checklist: '', requiredFields: [] };
 const DEF_FIELD = { label: '', fieldType: 'text', options: '', required: false };
 const DEF_SLIDE = { title: '', subtitle: '', imageUrl: '', targetRoute: 'create_inspection', section: 'services', badgeText: 'LIMITED OFFER', order: 1, isActive: true };
 const DEF_OFFER = { title: '', subtitle: '', category: 'Trending', discount: '20% OFF', code: '', badge: 'LIMITED TIME', imageUrl: '', minAmount: 1500, validTill: '31 Dec 2026', targetRoute: 'create_inspection', terms: '', order: 1, isActive: true };
@@ -433,7 +433,7 @@ export default function StoreSettingsSection(props) {
     const ed = subModal.editing;
     if (await mutate(ed ? `/api/v1/admin/sub-services/${ed.id}` : '/api/v1/admin/sub-services', ed ? 'PUT' : 'POST', {
       serviceId: subModal.parent?.id, titleEn: subForm.titleEn.trim(), titleHi: subForm.titleHi ? subForm.titleHi.trim() : null,
-      desc: subForm.desc.trim(), image: subForm.image ? subForm.image.trim() : null, visitingCharge: parseFloat(subForm.visitingCharge) || 199.0,
+      desc: subForm.desc.trim(), image: subForm.image ? subForm.image.trim() : null, visitingCharge: Number.isFinite(parseFloat(subForm.visitingCharge)) ? Math.max(0, parseFloat(subForm.visitingCharge)) : 0,
       bookNowEnabled: Boolean(subForm.bookNowEnabled), getQuoteEnabled: Boolean(subForm.getQuoteEnabled),
       checklist: subForm.checklist ? subForm.checklist.split('\n').filter(Boolean) : [], requiredFields: reqFields,
     }, ed ? 'Sub-service updated' : 'Sub-service created', fetchServices, fetchAllData)) setSubModal({ open: false, editing: null, parent: null });
@@ -617,7 +617,7 @@ export default function StoreSettingsSection(props) {
                 {(svc.subServices || []).map((sub) => (
                   <tr key={sub.id} className="hover:bg-slate-50">
                     <td className="py-2.5 px-3"><div className="font-medium text-slate-900">{serviceLang === 'hi' ? (sub.titleHi || sub.titleEn) : (sub.titleEn || sub.titleHi)}</div><div className="text-slate-500 line-clamp-2 max-w-md">{sub.desc}</div></td>
-                    <td className="py-2.5 px-3 font-mono font-semibold">₹{sub.visitingCharge ?? 199}</td>
+                    <td className="py-2.5 px-3 font-mono font-semibold">₹{sub.visitingCharge ?? 0}</td>
                     <td className="py-2.5 px-3 text-slate-600">{[sub.bookNowEnabled !== false && 'Book Now', sub.getQuoteEnabled !== false && 'Get Quote'].filter(Boolean).join(', ') || 'None'}</td>
                     <td className="py-2.5 px-3 text-slate-600">{Array.isArray(sub.requiredFields) ? sub.requiredFields.length : 0} fields</td>
                     <td className="py-2.5 px-3"><ToggleSwitch checked={sub.isActive !== false} onLabel="Active" offLabel="Inactive" onChange={() => mutate(`/api/v1/admin/sub-services/${sub.id}`, 'PUT', { isActive: !sub.isActive }, `Sub-service marked ${!sub.isActive ? 'Active' : 'Inactive'}`, fetchServices)} /></td>
@@ -625,7 +625,7 @@ export default function StoreSettingsSection(props) {
                       <label className="inline-flex p-1.5 text-slate-500 hover:text-blue-600 cursor-pointer" title="Upload image"><Upload className="w-3.5 h-3.5" /><input type="file" accept="image/*" className="hidden" onChange={(e) => uploadMedia(e.target.files?.[0], '/subservices', (url) => mutate(`/api/v1/admin/sub-services/${sub.id}`, 'PUT', { image: url }, `${sub.titleEn} image updated`, fetchServices))} /></label>
                       <button onClick={() => {
                         const rf = Array.isArray(sub.requiredFields) ? sub.requiredFields : (typeof sub.requiredFields === 'string' && sub.requiredFields.trim() ? JSON.parse(sub.requiredFields) : []);
-                        setSubForm({ titleEn: sub.titleEn || '', titleHi: sub.titleHi || '', desc: sub.desc || '', image: sub.image || '', visitingCharge: sub.visitingCharge ?? 199, bookNowEnabled: sub.bookNowEnabled !== false, getQuoteEnabled: sub.getQuoteEnabled !== false, checklist: Array.isArray(sub.checklist) ? sub.checklist.join('\n') : '', requiredFields: rf });
+                        setSubForm({ titleEn: sub.titleEn || '', titleHi: sub.titleHi || '', desc: sub.desc || '', image: sub.image || '', visitingCharge: sub.visitingCharge ?? 0, bookNowEnabled: sub.bookNowEnabled !== false, getQuoteEnabled: sub.getQuoteEnabled !== false, checklist: Array.isArray(sub.checklist) ? sub.checklist.join('\n') : '', requiredFields: rf });
                         setNewField(DEF_FIELD); setSubModal({ open: true, editing: sub, parent: svc });
                       }} className="p-1.5 text-slate-500 hover:text-blue-600"><Edit3 className="w-3.5 h-3.5" /></button>
                       <button onClick={() => window.confirm('Delete this sub-service?') && mutate(`/api/v1/admin/sub-services/${sub.id}`, 'DELETE', undefined, 'Sub-service deleted', fetchServices, fetchAllData)} className="p-1.5 text-red-500 hover:text-red-700"><Trash2 className="w-3.5 h-3.5" /></button>

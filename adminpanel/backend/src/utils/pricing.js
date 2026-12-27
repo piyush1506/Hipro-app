@@ -16,8 +16,8 @@
 function computeSubServiceAmount(subService) {
   if (!subService) return 0;
 
-  let base = parseFloat(subService.visitingCharge || 199.0);
-  if (isNaN(base) || base < 0) base = 199.0;
+  let base = parseFloat(subService.visitingCharge ?? 0);
+  if (isNaN(base) || base < 0) base = 0;
 
   let extra = 0;
   if (subService.requiredFields) {

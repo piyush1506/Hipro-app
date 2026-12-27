@@ -501,7 +501,7 @@ router.post('/', authenticate, async (req, res) => {
 
     let expectedTotalPayable = 0;
     for (const sub of dbSubServices) {
-      const visiting = sub.visitingCharge || 199.0;
+      const visiting = Number(sub.visitingCharge ?? 0);
       let additional = 0;
       if (sub.requiredFields) {
         try {
@@ -542,7 +542,7 @@ router.post('/', authenticate, async (req, res) => {
       if (!subService || !subService.isActive) continue;
 
       // Locked Server Pricing (Client-side price is never trusted)
-      const visitingCharge = subService.visitingCharge || 199.0;
+      const visitingCharge = Number(subService.visitingCharge ?? 0);
       let additionalTotal = 0;
       if (subService.requiredFields) {
         try {

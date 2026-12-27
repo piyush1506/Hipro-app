@@ -407,7 +407,7 @@ router.post('/sub-services', async (req, res) => {
         desc: desc || '',
         image: image || imageUrl || null,
         checklist: Array.isArray(checklist) ? checklist : (checklist ? checklist.split('\n').filter(Boolean) : []),
-        visitingCharge: visitingCharge !== undefined ? parseFloat(visitingCharge) : 199.0,
+        visitingCharge: visitingCharge !== undefined && visitingCharge !== "" ? Math.max(0, parseFloat(visitingCharge) || 0) : 0,
         bookNowEnabled: bookNowEnabled !== undefined ? Boolean(bookNowEnabled) : true,
         getQuoteEnabled: getQuoteEnabled !== undefined ? Boolean(getQuoteEnabled) : true,
         isActive: isActive !== undefined ? Boolean(isActive) : true,
