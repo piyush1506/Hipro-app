@@ -1267,7 +1267,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   }
 
   return (
-    <div className="hipro-admin-panel apple-theme ios-vendor min-h-[100dvh] overflow-x-hidden flex bg-slate-50 text-slate-900 font-sans text-[14px] font-[500] antialiased tracking-[-0.01em] selection:bg-blue-100 selection:text-blue-900">
+    <div className="hipro-admin-panel apple-theme ios-vendor w-full max-w-full min-h-[100dvh] overflow-x-clip flex bg-slate-50 text-slate-900 font-sans text-[14px] font-[500] antialiased tracking-[-0.01em] selection:bg-blue-100 selection:text-blue-900">
 
       {/* Mobile Drawer Backdrop */}
       {sidebarOpen && (
@@ -1278,7 +1278,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
       )}
 
       {/* SIDEBAR - HiPRO VENDOR PORTAL (matching Hipro-Web VendorPortalLayout) */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 lg:w-72 bg-white border-r border-slate-200/90 flex flex-col transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 w-64 lg:w-72 bg-white border-r border-slate-200/90 flex flex-col ${sidebarOpen ? 'translate-x-0 transition-transform duration-200' : '-translate-x-full'} md:translate-x-0 md:transition-none`}>
         {/* Brand Header + EN/HI Toggle */}
         <div className="px-5 py-4 flex items-center justify-between border-b border-slate-100 gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -1606,9 +1606,9 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
       </aside>
 
       {/* MAIN CONTENT */}
-      <div className="flex-1 md:pl-64 lg:pl-72 flex flex-col min-w-0">
+      <div className="flex-1 w-full max-w-full md:pl-64 lg:pl-72 flex flex-col min-w-0">
         <PwaOfflineBanner isOnline={pwa.isOnline} />
-        <header className="h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 px-4 sm:px-8 flex items-center justify-between">
+        <header className="w-full max-w-full h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 px-4 sm:px-8 flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
             <button aria-label={mobile.page==='dashboard' ? 'Menu' : 'Back'} onClick={() => mobile.page==='dashboard' ? setSidebarOpen(true) : history.back()} className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 border border-slate-200/80 transition-all">
               {mobile.page==='dashboard' ? <Menu className="w-5 h-5" /> : <ChevronLeft />}
@@ -1659,7 +1659,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           </div>
         </header>
 
-        <div className="ios-pull" style={{height:mobile.busy ? 48 : mobile.pull}}>
+        <div className="ios-pull pointer-events-none" style={{height:mobile.busy ? 48 : mobile.pull, transition: mobile.pull > 0 ? 'none' : 'height 0.2s ease-out'}}>
           <div
             className="w-8 h-8 rounded-full bg-white border border-slate-200/80 shadow-sm flex items-center justify-center"
             style={{opacity: mobile.busy ? 1 : Math.min(1, mobile.pull / 36)}}
@@ -1670,7 +1670,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             />
           </div>
         </div>
-        <main key={mobile.page} {...mobile.handlers} className="flex-1 p-3 sm:p-6 lg:p-8 pb-24 md:pb-8 space-y-5 sm:space-y-6 max-w-[1680px] w-full mx-auto min-w-0">
+        <main key={mobile.page} {...mobile.handlers} className="flex-1 p-3 sm:p-6 lg:p-8 pb-24 md:pb-8 space-y-5 sm:space-y-6 max-w-[1680px] w-full mx-auto min-w-0 overflow-x-clip">
 
           {/* SEPARATE ADVENTURE vs CONSTRUCTION DASHBOARDS */}
           {!mobile.ready && ['dashboard','requests','assigned','quotes','rfqs'].includes(activeTab) ? <LoadingRows/> : <>

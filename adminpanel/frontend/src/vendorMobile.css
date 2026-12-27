@@ -12,9 +12,9 @@
 .ios-loading>div{background:white;border-radius:18px;padding:22px;margin-bottom:12px;display:flex;align-items:center;gap:16px}
 .ios-loading i,.ios-loading span{border-radius:13px;background:#e5e5ea;width:44px;height:44px;animation:iosPulse 1s alternate infinite}
 .ios-loading span{width:58%;height:15px}
-.ios-pull{display:grid;place-items:center;color:#007aff;overflow:hidden}
+.ios-pull{display:grid;place-items:center;color:#007aff;overflow:hidden;width:100%;pointer-events:none}
 @keyframes iosPulse{to{opacity:.35}}
-@keyframes iosPage{from{opacity:.35;transform:translateY(6px)}}
+@keyframes iosPage{from{opacity:.75}}
 @keyframes iosSheet{from{transform:translateY(100%)}}
 @media(max-width:767px){
 .ios-vendor.ios-vendor header{background:rgba(248,248,250,.91)!important;backdrop-filter:blur(24px) saturate(170%);height:calc(58px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 9px 0;gap:4px;border-bottom:1px solid #0001}
@@ -22,7 +22,7 @@
 .ios-vendor.ios-vendor header button:not(.fixed *){min-width:39px;min-height:44px;padding:6px!important;border:0!important;background:transparent!important;color:#006adc!important;justify-content:center}
 .ios-vendor header svg{width:19px;height:19px;color:#007aff!important}
 .ios-vendor header h1{font-size:16px!important;font-weight:650!important;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.ios-vendor.ios-vendor main{padding:16px 14px calc(100px + env(safe-area-inset-bottom))!important;animation:iosPage .24s ease-out}
+.ios-vendor.ios-vendor main{padding:16px 14px calc(100px + env(safe-area-inset-bottom))!important;width:100%;max-width:100%;overflow-x:clip;animation:iosPage .18s ease-out}
 .ios-vendor.ios-vendor nav.ios-tabs{padding:7px 5px calc(7px + env(safe-area-inset-bottom));background:rgba(250,250,252,.93)!important;backdrop-filter:blur(22px) saturate(170%);box-shadow:0 -1px 0 #0001!important;border:0!important}
 .ios-vendor.ios-vendor nav.ios-tabs button{min-height:52px;background:transparent!important;gap:4px;font-size:11px;font-weight:550;color:#73737b!important}
 .ios-vendor nav.ios-tabs button svg{height:23px;width:23px;stroke-width:1.8}
