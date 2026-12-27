@@ -33,8 +33,14 @@ function writeNotifications(notifications) {
 
 let admin = null;
 let getMessaging = null;
+let fbInitializeApp = null;
+let fbGetApps = null;
+let fbCert = null;
 try {
   admin = require('firebase-admin');
+  try {
+    ({ initializeApp: fbInitializeApp, getApps: fbGetApps, cert: fbCert } = require('firebase-admin/app'));
+  } catch (_) {}
   try {
     ({ getMessaging } = require('firebase-admin/messaging'));
   } catch (_) {}
@@ -45,6 +51,7 @@ try {
 let isFirebaseInitialized = false;
 
 function getAdminApps() {
+  if (typeof fbGetApps === 'function') return fbGetApps();
   if (!admin) return [];
   if (typeof admin.getApps === 'function') {
     return admin.getApps();
@@ -91,11 +98,14 @@ function initFirebaseAdmin() {
     }
 
     if (serviceAccount && serviceAccount.private_key) {
-      const app = admin.initializeApp({
-        credential: admin.credential ? admin.credential.cert(serviceAccount) : (admin.cert ? admin.cert(serviceAccount) : undefined)
-      });
+      const initFn = fbInitializeApp || (admin && admin.initializeApp);
+      const certFn = fbCert || (admin && admin.credential && admin.credential.cert) || (admin && admin.cert);
+      if (!initFn || !certFn) {
+        throw new Error('firebase-admin initializeApp/cert not available');
+      }
+      const app = initFn({ credential: certFn(serviceAccount) });
       isFirebaseInitialized = true;
-      console.log('✅ Firebase Admin SDK initialized with service account');
+      console.log('✅ Firebase Admin SDK initialized with service account (project=' + (serviceAccount.project_id || 'unknown') + ')');
       return app;
     } else {
       try {
@@ -197,6 +207,13 @@ async function sendPushNotificationToTokens(notification) {
     });
 
     console.log(`[FCM Multicast] Sent to ${tokenList.length} devices. Success: ${response.successCount}, Failure: ${response.failureCount}`);
+    if (response.failureCount > 0 && Array.isArray(response.responses)) {
+      response.responses.forEach((r, idx) => {
+        if (!r.success) {
+          console.warn(`[FCM Multicast] Failure #${idx}: ${r.error?.code || 'unknown'} - ${r.error?.message || ''}`);
+        }
+      });
+    }
   } catch (err) {
     console.error('[FCM Multicast] Error sending notification:', err.message);
   }
