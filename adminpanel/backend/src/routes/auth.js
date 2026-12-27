@@ -650,7 +650,14 @@ router.post('/vendor/register', authLimiter, async (req, res) => {
 
     // Document files are optional for vendor verification
     // Determine base URL for document links
-    const baseUrl = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
+    const reqHost = req.get('host') || 'localhost:5005';
+    const reqProto = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
+    const envBase = (process.env.BASE_URL || '').trim();
+    const isReqLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(reqHost);
+    const isEnvLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(envBase);
+    const baseUrl = (envBase && (isReqLocal || !isEnvLocal))
+      ? envBase
+      : (process.env.RENDER_EXTERNAL_URL || `${reqProto}://${reqHost}`);
 
     // Save uploaded documents (optional — process only if provided)
     const aadhaarUrl = aadhaarFile ? saveBase64Document(aadhaarFile, 'aadhaar', baseUrl) : null;

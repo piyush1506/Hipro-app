@@ -82,9 +82,14 @@ router.post('/', authenticate, (req, res, next) => {
             const filePath = path.join(uploadDir, fileName);
             fs.writeFileSync(filePath, req.file.buffer);
 
-            const host = req.get('host');
+            const host = req.get('host') || 'localhost:5005';
             const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
-            const rawBase = process.env.BASE_URL || `${protocol}://${host}`;
+            const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
+            const envBase = (process.env.BASE_URL || '').trim();
+            const isEnvLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(envBase);
+            const rawBase = (envBase && (isLocalHost || !isEnvLocal))
+                ? envBase
+                : (process.env.RENDER_EXTERNAL_URL || `${protocol}://${host}`);
             const baseURL = rawBase.replace(/\/+$/, '');
             const fileUrl = `${baseURL}/uploads/${fileName}`;
 
