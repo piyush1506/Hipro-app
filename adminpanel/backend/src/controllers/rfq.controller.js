@@ -27,8 +27,31 @@ async function sendRFQ(req, res) {
       });
     }
 
-    const staffId = req.user.staffId || req.user.id;
+    const requestedStaffId = req.user.staffId || req.user.id;
     const isMaterial = type.toUpperCase() === 'MATERIAL';
+
+    // Validate eligible vendors BEFORE mutating requirement status
+    const eligibleVendors = [];
+    for (const vendorId of vendorIds) {
+      const vendor = await prisma.vendor.findUnique({ where: { id: String(vendorId) } });
+      if (!vendor || String(vendor.category || '').toLowerCase().includes('adventure')) continue;
+      eligibleVendors.push(vendor);
+    }
+
+    if (eligibleVendors.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No valid Construction/Services vendors found for the selected IDs. Please refresh the vendor list and try again.'
+      });
+    }
+
+    // Ensure staffId references an existing StaffMember row
+    let staffId = requestedStaffId;
+    const staffExists = staffId ? await prisma.staffMember.findUnique({ where: { id: String(staffId) }, select: { id: true } }) : null;
+    if (!staffExists && req.user?.email) {
+      const byEmail = await prisma.staffMember.findUnique({ where: { email: req.user.email }, select: { id: true } });
+      if (byEmail) staffId = byEmail.id;
+    }
 
     let parentLeadId = null;
 
@@ -39,11 +62,6 @@ async function sendRFQ(req, res) {
       });
       if (!matReq) return res.status(404).json({ success: false, message: 'Material requirement not found' });
       parentLeadId = matReq.requirementAnalysis.leadId;
-
-      await prisma.materialRequirement.update({
-        where: { id: requirementId },
-        data: { status: 'RFQ_SENT' }
-      });
     } else {
       const labReq = await prisma.laborRequirement.findUnique({
         where: { id: requirementId },
@@ -51,19 +69,12 @@ async function sendRFQ(req, res) {
       });
       if (!labReq) return res.status(404).json({ success: false, message: 'Labor requirement not found' });
       parentLeadId = labReq.requirementAnalysis.leadId;
-
-      await prisma.laborRequirement.update({
-        where: { id: requirementId },
-        data: { status: 'RFQ_SENT' }
-      });
     }
 
-    // Create RFQs for each selected vendor
+    // Create RFQs for each validated vendor
     const createdRFQs = [];
-    for (const vendorId of vendorIds) {
-      // Check if vendor exists and belongs to Construction/Services (not Adventure)
-      const vendor = await prisma.vendor.findUnique({ where: { id: vendorId } });
-      if (!vendor || String(vendor.category || '').toLowerCase().includes('adventure')) continue;
+    for (const vendor of eligibleVendors) {
+      const vendorId = vendor.id;
 
       const rfq = await prisma.rFQ.create({
         data: {
@@ -96,6 +107,20 @@ async function sendRFQ(req, res) {
           });
         }
       } catch (e) {}
+    }
+
+    if (createdRFQs.length > 0) {
+      if (isMaterial) {
+        await prisma.materialRequirement.update({
+          where: { id: requirementId },
+          data: { status: 'RFQ_SENT' }
+        });
+      } else {
+        await prisma.laborRequirement.update({
+          where: { id: requirementId },
+          data: { status: 'RFQ_SENT' }
+        });
+      }
     }
 
     // Update parent Lead status to PROCUREMENT_IN_PROGRESS if still in REQUIREMENTS_CREATED
