@@ -1762,23 +1762,21 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             const showInspections = requestsViewFilter === 'ALL' || requestsViewFilter === 'INSPECTIONS';
             return (
             <div className="space-y-5">
-              {/* Segmented Filter Header */}
-              <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="font-heading font-bold text-base text-[#1C1C1E]">{t('Bookings & Requests', 'बुकिंग और अनुरोध')}</h2>
-                    <p className="text-xs text-[#6E6E73]">{t('Manage instant bookings and inspection quote requests in one place.', 'इंस्टेंट बुकिंग और इंस्पेक्शन अनुरोध एक ही जगह देखें।')}</p>
-                  </div>
+              {/* Compact Segmented Filter Header */}
+              <div className="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-heading font-bold text-sm sm:text-base text-[#1C1C1E] truncate">{t('Bookings & Requests', 'बुकिंग और अनुरोध')}</h2>
                   <button
                     type="button"
                     onClick={() => { fetchAssignedJobs(); fetchVendorData(); }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-bold text-[#1C1C1E]"
+                    title={t('Refresh', 'रिफ्रेश')}
+                    aria-label="Refresh"
+                    className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1C1C1E]"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    <span>{t('Refresh', 'रिफ्रेश')}</span>
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#F2F2F7]">
+                <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F2F2F7]">
                   {[
                     { id: 'ALL', label: t('All', 'सभी'), count: totalReqCount },
                     { id: 'BOOKINGS', label: t('Bookings', 'बुकिंग'), count: directBookingJobs.length },
@@ -1790,13 +1788,13 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                         key={tab.id}
                         type="button"
                         onClick={() => setRequestsViewFilter(tab.id)}
-                        className={`py-2 px-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                        className={`flex-1 min-w-0 py-1.5 px-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
                           active ? 'bg-white text-[#007AFF] shadow-xs' : 'text-[#6E6E73] hover:text-[#1C1C1E]'
                         }`}
                       >
-                        <span className="truncate">{tab.label}</span>
-                        <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                          active ? 'bg-[#EBF4FF] text-[#007AFF]' : 'bg-slate-200/70 text-slate-600'
+                        <span>{tab.label}</span>
+                        <span className={`px-1 py-0.2 rounded-full text-[9.5px] font-bold leading-4 ${
+                          active ? 'bg-[#EBF4FF] text-[#007AFF]' : 'bg-slate-200/80 text-slate-600'
                         }`}>{tab.count}</span>
                       </button>
                     );
