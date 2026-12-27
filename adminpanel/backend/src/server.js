@@ -174,6 +174,7 @@ app.use('/api/v1/entertainment', require('./routes/ent'));
 app.use('/api/v1/direct-bookings', require('./routes/directBookings'));
 app.use('/api/v1/vendors', require('./routes/vendors'));
 app.use('/api/v1/vendor-quotes', require('./routes/vendors'));
+app.use('/api/v1/vendor-payments', require('./routes/vendorPayments'));
 app.use('/api/v1/empanelment', require('./routes/empanelment'));
 app.use('/api/empanelment', require('./routes/empanelment'));
 app.use('/api/v1/payments', require('./routes/payments'));
@@ -230,6 +231,8 @@ process.on('unhandledRejection', (reason, promise) => {
 async function ensureMissingColumns() {
   const prisma = require('./prisma');
   const statements = [
+    `CREATE TABLE IF NOT EXISTS "VendorPayout" (id TEXT PRIMARY KEY, "vendorId" TEXT NOT NULL REFERENCES "Vendor"(id) ON DELETE CASCADE, amount DOUBLE PRECISION NOT NULL, status TEXT NOT NULL DEFAULT 'PENDING', "bankName" TEXT, "accountNumber" TEXT, "ifscCode" TEXT, "referenceNo" TEXT, note TEXT, "requestedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "processedAt" TIMESTAMP(3))`,
+    `CREATE TABLE IF NOT EXISTS "FcmToken" (token TEXT PRIMARY KEY, "userId" TEXT, role TEXT, platform TEXT NOT NULL DEFAULT 'android', "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS "VendorPush" (endpoint TEXT PRIMARY KEY, "vendorId" TEXT NOT NULL REFERENCES "Vendor"(id) ON DELETE CASCADE, p256dh TEXT NOT NULL, auth TEXT NOT NULL)`,
     `ALTER TABLE "Vendor" ADD COLUMN IF NOT EXISTS "verificationManagedByAdmin" BOOLEAN NOT NULL DEFAULT false`,
     `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "inspectionFee" DOUBLE PRECISION`,

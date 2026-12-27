@@ -34,6 +34,7 @@ import {
 import { usePanelPwa } from './utils/panelPwa.js';
 import { PwaInstallButton, PwaOfflineBanner } from './components/ui/PwaControls.jsx';
 import { API_BASE, getSocketUrl } from './utils/apiConfig.js';
+import VendorPaymentsSection from './components/sections/VendorPaymentsSection.jsx';
 
 export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   const [activeTab, changeTab] = useState('dashboard');
@@ -1505,6 +1506,20 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   {assignedJobs.length}
                 </span>
               </button>
+
+              <button
+                onClick={() => { setActiveTab('payments'); setSidebarOpen(false); }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                  activeTab === 'payments'
+                    ? 'bg-[#007AFF] text-white shadow-xs shadow-blue-600/20'
+                    : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <CreditCard className="w-4 h-4 shrink-0" />
+                  <span>{t('Payments', 'भुगतान')}</span>
+                </div>
+              </button>
             </div>
           )}
 
@@ -1609,6 +1624,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                     activeTab === 'quotes' ? t('My Quotations', 'मेरे कोटेशन') :
                     activeTab === 'rfqs' ? t('Material & Labor RFQs', 'सामग्री व लेबर RFQ') :
                     activeTab === 'assigned' ? t('Assigned Jobs', 'सौंपे गए कार्य') :
+                    activeTab === 'payments' ? t('Payments & Payouts', 'भुगतान और पेआउट') :
                     activeTab === 'experiences' ? t('Activity Catalog & Slots', 'एक्टिविटी कैटलॉग और स्लॉट') :
                     activeTab === 'documents' ? t('Documents & KYC', 'दस्तावेज़ और KYC') :
                     activeTab === 'profile' ? t('Company Profile', 'कंपनी प्रोफ़ाइल') :
@@ -3102,6 +3118,15 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                 )}
               </div>
             </div>
+          )}
+
+          {/* PAYMENTS & PAYOUTS TAB */}
+          {activeTab === 'payments' && (
+            <VendorPaymentsSection
+              API_BASE={API_BASE}
+              showToastMsg={showToastMsg}
+              t={t}
+            />
           )}
 
           {/* SUPPORT TAB - REAL-TIME SUPER ADMIN CHAT */}

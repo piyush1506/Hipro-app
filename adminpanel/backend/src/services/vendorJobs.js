@@ -68,7 +68,7 @@ async function listVendorJobs(db, vendorId) {
       longitude: b.longitude ?? null,
       preferredDate: b.scheduledDate,
       preferredTime: b.scheduledSlot,
-      quotePrice: b.totalAmount || b.onlinePaidAmount || 199,
+      quotePrice: b.totalAmount ?? b.onlinePaidAmount ?? 0,
       createdAt: b.assignedAt || b.created_at,
       updatedAt: b.updated_at || b.assignedAt || b.created_at,
     });

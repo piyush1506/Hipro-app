@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
+const prisma = require('../prisma');
 const { authenticate, requireAdmin } = require('../middleware/auth');
 
 const NOTIFICATIONS_FILE = path.join(__dirname, '../../uploads/notifications.json');
@@ -123,7 +124,7 @@ async function sendPushNotificationToTokens(notification) {
     const apps = getAdminApps();
     if (!fcmApp && apps.length === 0) return;
 
-    const tokens = readFcmTokens();
+    const tokens = await loadAllFcmTokens();
     if (!tokens || tokens.length === 0) return;
 
     let targetTokens = tokens;
@@ -139,7 +140,10 @@ async function sendPushNotificationToTokens(notification) {
     }
 
     const tokenList = targetTokens.map(t => t.token).filter(t => t && typeof t === 'string' && t.trim().length > 10);
-    if (tokenList.length === 0) return;
+    if (tokenList.length === 0) {
+      console.warn(`[FCM] No matching tokens for userId=${notification.userId || 'none'} targetRole=${notification.targetRole || 'none'} (total=${tokens.length})`);
+      return;
+    }
 
     const payload = {
       notification: {
@@ -156,14 +160,21 @@ async function sendPushNotificationToTokens(notification) {
         title: String(notification.title || ''),
         body: String(notification.description || '')
       },
-      android: {
-        priority: 'high',
-        notification: {
-          channelId: 'hipro_notifications_channel',
-          sound: 'default',
-          clickAction: 'FLUTTER_NOTIFICATION_CLICK'
-        }
-      }
+      android: String(notification.targetRole || '').trim().toUpperCase() === 'VENDOR'
+        ? {
+            priority: 'high',
+            notification: {
+              sound: 'default'
+            }
+          }
+        : {
+            priority: 'high',
+            notification: {
+              channelId: 'hipro_notifications_channel',
+              sound: 'default',
+              clickAction: 'FLUTTER_NOTIFICATION_CLICK'
+            }
+          }
     };
 
     let messaging = null;
@@ -360,6 +371,32 @@ function readFcmTokens() {
   }
 }
 
+async function loadAllFcmTokens() {
+  const byToken = new Map();
+  for (const t of readFcmTokens()) {
+    if (t?.token) byToken.set(t.token, t);
+  }
+  try {
+    const dbRows = await prisma.$queryRawUnsafe(
+      `SELECT token, "userId", role, platform, "updatedAt" FROM "FcmToken"`
+    );
+    for (const r of dbRows || []) {
+      if (r?.token) {
+        byToken.set(r.token, {
+          token: r.token,
+          userId: r.userId || null,
+          role: r.role || null,
+          platform: r.platform || 'android',
+          updatedAt: r.updatedAt ? new Date(r.updatedAt).toISOString() : new Date().toISOString(),
+        });
+      }
+    }
+  } catch (err) {
+    console.warn('[FCM] DB token load fallback to file:', err.message);
+  }
+  return Array.from(byToken.values());
+}
+
 function saveFcmToken(token, userId, platform = 'android', role = null) {
   try {
     let tokens = readFcmTokens();
@@ -378,6 +415,17 @@ function saveFcmToken(token, userId, platform = 'android', role = null) {
     }
     fs.mkdirSync(path.dirname(FCM_TOKENS_FILE), { recursive: true });
     fs.writeFileSync(FCM_TOKENS_FILE, JSON.stringify(tokens, null, 2), 'utf-8');
+    // Persist in PostgreSQL so tokens survive Render restarts/redeploys
+    prisma.$executeRawUnsafe(
+      `INSERT INTO "FcmToken" (token, "userId", role, platform, "updatedAt")
+       VALUES ($1, $2, $3, $4, NOW())
+       ON CONFLICT (token) DO UPDATE
+       SET "userId" = EXCLUDED."userId", role = EXCLUDED.role, platform = EXCLUDED.platform, "updatedAt" = NOW()`,
+      item.token,
+      item.userId,
+      item.role,
+      item.platform || 'android'
+    ).catch((e) => console.warn('[FCM] DB token save warning:', e.message));
     return item;
   } catch (err) {
     console.error('Error saving FCM token:', err);
@@ -400,10 +448,10 @@ router.post('/fcm-token', authenticate, (req, res) => {
 });
 
 // GET /api/v1/notifications/fcm-tokens
-router.get('/fcm-tokens', authenticate, requireAdmin, (req, res) => {
+router.get('/fcm-tokens', authenticate, requireAdmin, async (req, res) => {
   try {
     const roleFilter = String(req.query.role || '').trim().toUpperCase();
-    let tokens = readFcmTokens();
+    let tokens = await loadAllFcmTokens();
     if (roleFilter === 'VENDOR' || roleFilter === 'CUSTOMER') {
       tokens = tokens.filter(t => String(t.role || 'CUSTOMER').trim().toUpperCase() === roleFilter);
     }
