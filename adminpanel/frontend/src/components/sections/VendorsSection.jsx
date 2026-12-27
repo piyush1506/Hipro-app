@@ -1,4 +1,5 @@
 import { verificationCode } from '../../vendorVerification';
+import ToggleSwitch from '../ui/ToggleSwitch';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   ArrowLeft, Award, Banknote, Briefcase, Building2, Check, CheckCircle2, Clock,
@@ -859,9 +860,12 @@ export default function VendorsSection(props) {
                       </select>
                     </td>
                     <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" onClick={() => handleToggleVendorStatus(vendor)} className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${statusBadge(vendor.status)}`}>
-                        {vendor.status === 'active' ? 'Active' : vendor.status === 'busy' ? 'Busy' : 'Inactive'}
-                      </button>
+                      <ToggleSwitch
+                        checked={vendor.status === 'active'}
+                        onLabel="Active"
+                        offLabel={vendor.status === 'busy' ? 'Busy' : 'Inactive'}
+                        onChange={() => handleToggleVendorStatus(vendor)}
+                      />
                     </td>
                     <td className="py-3 px-4 text-center" onClick={(e) => e.stopPropagation()}>
                       <button type="button" onClick={() => handleToggleVendorPriority(vendor.id)} className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${isPriority ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
@@ -1951,10 +1955,17 @@ function VendorModal({ editingVendor, vendorForm, setVendorForm, cityOptions, on
           <div className="grid grid-cols-3 gap-3">
             <label className="space-y-1 block"><span className="font-semibold text-slate-600">Experience</span><input name="experience" value={vendorForm.experience || ''} onChange={update('experience')} placeholder="8 Years" className={inputCls} /></label>
             <label className="space-y-1 block"><span className="font-semibold text-slate-600">Min Charge (₹)</span><input name="minCharge" type="number" value={vendorForm.minCharge || ''} onChange={update('minCharge')} placeholder="1000" className={inputCls} /></label>
-            <label className="space-y-1 block">
-              <span className="font-semibold text-slate-600">Status</span>
-              <select name="status" value={vendorForm.status || 'active'} onChange={update('status')} className={inputCls}><option value="active">Active</option><option value="inactive">Inactive</option></select>
-            </label>
+            <div className="space-y-1.5 block">
+              <span className="font-semibold text-slate-600 block">Status</span>
+              <div className="h-9 flex items-center px-1">
+                <ToggleSwitch
+                  checked={(vendorForm.status || 'active') === 'active'}
+                  onLabel="Active"
+                  offLabel="Inactive"
+                  onChange={(next) => setVendorForm((prev) => ({ ...prev, status: next ? 'active' : 'inactive' }))}
+                />
+              </div>
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">

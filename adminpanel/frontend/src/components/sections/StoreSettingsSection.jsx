@@ -1,3 +1,4 @@
+import ToggleSwitch from '../ui/ToggleSwitch';
 import React, { useState, useEffect } from 'react';
 import {
   Store, Wrench, Sparkles, Tag, Compass, Zap, Users, Activity, Search,
@@ -619,7 +620,7 @@ export default function StoreSettingsSection(props) {
                     <td className="py-2.5 px-3 font-mono font-semibold">₹{sub.visitingCharge ?? 199}</td>
                     <td className="py-2.5 px-3 text-slate-600">{[sub.bookNowEnabled !== false && 'Book Now', sub.getQuoteEnabled !== false && 'Get Quote'].filter(Boolean).join(', ') || 'None'}</td>
                     <td className="py-2.5 px-3 text-slate-600">{Array.isArray(sub.requiredFields) ? sub.requiredFields.length : 0} fields</td>
-                    <td className="py-2.5 px-3"><button onClick={() => mutate(`/api/v1/admin/sub-services/${sub.id}`, 'PUT', { isActive: !sub.isActive }, `Sub-service marked ${!sub.isActive ? 'Active' : 'Inactive'}`, fetchServices)} className={`px-2 py-0.5 rounded border font-medium ${tone(sub.isActive !== false ? 'ACTIVE' : 'INACTIVE')}`}>{sub.isActive !== false ? 'Active' : 'Paused'}</button></td>
+                    <td className="py-2.5 px-3"><ToggleSwitch checked={sub.isActive !== false} onLabel="Active" offLabel="Inactive" onChange={() => mutate(`/api/v1/admin/sub-services/${sub.id}`, 'PUT', { isActive: !sub.isActive }, `Sub-service marked ${!sub.isActive ? 'Active' : 'Inactive'}`, fetchServices)} /></td>
                     <td className="py-2.5 px-3 text-right whitespace-nowrap">
                       <label className="inline-flex p-1.5 text-slate-500 hover:text-blue-600 cursor-pointer" title="Upload image"><Upload className="w-3.5 h-3.5" /><input type="file" accept="image/*" className="hidden" onChange={(e) => uploadMedia(e.target.files?.[0], '/subservices', (url) => mutate(`/api/v1/admin/sub-services/${sub.id}`, 'PUT', { image: url }, `${sub.titleEn} image updated`, fetchServices))} /></label>
                       <button onClick={() => {
@@ -643,7 +644,7 @@ export default function StoreSettingsSection(props) {
                   <td className="py-2.5 px-3"><div className="font-semibold text-slate-900">{s.title} {s.badgeText && <span className="ml-1 px-1.5 py-0.5 bg-amber-50 text-amber-700 rounded border border-amber-200">{s.badgeText}</span>}</div><div className="text-slate-500">{s.subtitle || '—'}</div></td>
                   <td className="py-2.5 px-3"><div className="font-mono text-blue-700">{s.targetRoute}</div><div className="text-[11px] text-slate-400 capitalize">{s.section || 'services'}</div></td>
                   <td className="py-2.5 px-3 font-mono">{s.order || 1}</td>
-                  <td className="py-2.5 px-3"><button onClick={() => mutate(`/api/v1/slides/admin/${s.id}`, 'PUT', { isActive: !s.isActive }, `Slide ${!s.isActive ? 'Active' : 'Inactive'}`, fetchSlides)} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-medium ${tone(s.isActive ? 'ACTIVE' : 'INACTIVE')}`}>{s.isActive ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}<span>{s.isActive ? 'Active' : 'Paused'}</span></button></td>
+                  <td className="py-2.5 px-3"><ToggleSwitch checked={Boolean(s.isActive)} onLabel="Active" offLabel="Inactive" onChange={() => mutate(`/api/v1/slides/admin/${s.id}`, 'PUT', { isActive: !s.isActive }, `Slide ${!s.isActive ? 'Active' : 'Inactive'}`, fetchSlides)} /></td>
                   <td className="py-2.5 px-3 text-right whitespace-nowrap">
                     <button onClick={() => { setSlideForm({ title: s.title || '', subtitle: s.subtitle || '', imageUrl: s.imageUrl || '', targetRoute: s.targetRoute || 'create_inspection', section: s.section || 'services', badgeText: s.badgeText || '', order: s.order || 1, isActive: s.isActive !== false }); setSlideModal({ open: true, editing: s }); }} className="p-1.5 text-slate-500 hover:text-blue-600"><Edit3 className="w-3.5 h-3.5" /></button>
                     <button onClick={() => window.confirm('Delete this slide?') && mutate(`/api/v1/slides/admin/${s.id}`, 'DELETE', undefined, 'Slide deleted', fetchSlides, fetchAllData)} className="p-1.5 text-red-500 hover:text-red-700"><Trash2 className="w-3.5 h-3.5" /></button>
@@ -667,7 +668,7 @@ export default function StoreSettingsSection(props) {
                     <td className="py-2.5 px-3">{o.category || 'General'}</td>
                     <td className="py-2.5 px-3"><span className="font-mono font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">{o.code}</span><span className="ml-2 font-medium text-slate-700">{o.discount}</span></td>
                     <td className="py-2.5 px-3 text-slate-600">₹{o.minAmount || 0} min • {o.validTill || 'N/A'}</td>
-                    <td className="py-2.5 px-3"><button onClick={() => mutate(`/api/v1/offers/admin/${o.id}`, 'PUT', { isActive: !o.isActive }, `Offer ${!o.isActive ? 'Active' : 'Inactive'}`, fetchOffers)} className={`px-2 py-0.5 rounded border font-medium ${tone(o.isActive ? 'ACTIVE' : 'INACTIVE')}`}>{o.isActive ? 'Active' : 'Paused'}</button></td>
+                    <td className="py-2.5 px-3"><ToggleSwitch checked={Boolean(o.isActive)} onLabel="Active" offLabel="Inactive" onChange={() => mutate(`/api/v1/offers/admin/${o.id}`, 'PUT', { isActive: !o.isActive }, `Offer ${!o.isActive ? 'Active' : 'Inactive'}`, fetchOffers)} /></td>
                     <td className="py-2.5 px-3 text-right whitespace-nowrap">
                       <button onClick={() => { setOfferForm({ title: o.title || '', subtitle: o.subtitle || '', category: o.category || 'Trending', discount: o.discount || '', code: o.code || '', badge: o.badge || '', imageUrl: o.imageUrl || '', minAmount: o.minAmount || 0, validTill: o.validTill || '', targetRoute: o.targetRoute || 'create_inspection', terms: o.terms || '', order: o.order || 1, isActive: o.isActive !== false }); setOfferModal({ open: true, editing: o }); }} className="p-1.5 text-slate-500 hover:text-blue-600"><Edit3 className="w-3.5 h-3.5" /></button>
                       <button onClick={() => window.confirm('Delete this offer?') && mutate(`/api/v1/offers/admin/${o.id}`, 'DELETE', undefined, 'Offer deleted', fetchOffers, fetchAllData)} className="p-1.5 text-red-500 hover:text-red-700"><Trash2 className="w-3.5 h-3.5" /></button>
@@ -957,7 +958,7 @@ export default function StoreSettingsSection(props) {
         </div>
         <ImageField label="Banner Image *" required value={slideForm.imageUrl} uploading={uploading} onChange={(v) => setSlideForm({ ...slideForm, imageUrl: v })} onUpload={(e) => uploadMedia(e.target.files?.[0], '/slides', (u) => setSlideForm((p) => ({ ...p, imageUrl: u })))} />
         <RouteField value={slideForm.targetRoute} onChange={(v) => setSlideForm({ ...slideForm, targetRoute: v })} services={services} entCategories={entCategories} entExperiences={entExperiences} slides={slides} offers={offers} routeCatalog={routeCatalog} />
-        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={slideForm.isActive} onChange={(e) => setSlideForm({ ...slideForm, isActive: e.target.checked })} /> Active in App</label>
+        <div className="flex items-center justify-between pt-1"><span className="text-xs font-medium text-slate-700">Active in App</span><ToggleSwitch checked={Boolean(slideForm.isActive)} onChange={(next) => setSlideForm({ ...slideForm, isActive: next })} /></div>
       </Modal>
 
       <Modal open={offerModal.open} onClose={() => setOfferModal({ open: false, editing: null })} title={offerModal.editing ? 'Edit Offer' : 'Create Offer'} onSubmit={saveOffer} submitLabel="Save Offer">
@@ -974,7 +975,7 @@ export default function StoreSettingsSection(props) {
         <ImageField label="Offer Image" value={offerForm.imageUrl} uploading={uploading} onChange={(v) => setOfferForm({ ...offerForm, imageUrl: v })} onUpload={(e) => uploadMedia(e.target.files?.[0], '/offers', (u) => setOfferForm((p) => ({ ...p, imageUrl: u })))} />
         <RouteField value={offerForm.targetRoute} onChange={(v) => setOfferForm({ ...offerForm, targetRoute: v })} services={services} entCategories={entCategories} entExperiences={entExperiences} slides={slides} offers={offers} routeCatalog={routeCatalog} />
         <Field label="Terms"><textarea rows={2} className={inCls} value={offerForm.terms} onChange={(e) => setOfferForm({ ...offerForm, terms: e.target.value })} /></Field>
-        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={offerForm.isActive} onChange={(e) => setOfferForm({ ...offerForm, isActive: e.target.checked })} /> Active in Mobile App</label>
+        <div className="flex items-center justify-between pt-1"><span className="text-xs font-medium text-slate-700">Active in Mobile App</span><ToggleSwitch checked={Boolean(offerForm.isActive)} onChange={(next) => setOfferForm({ ...offerForm, isActive: next })} /></div>
       </Modal>
 
       <Modal open={catModal.open} onClose={() => setCatModal({ open: false, editing: null })} title={catModal.editing ? 'Edit Adventure Category' : 'Add Adventure Category'} onSubmit={saveCategory} submitLabel="Save Category">
