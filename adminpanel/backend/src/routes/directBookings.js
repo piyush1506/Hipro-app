@@ -1603,4 +1603,62 @@ router.delete('/:id', authenticate, requireAdmin, async (req, res) => {
   }
 });
 
+
+// Customer cancels a booking (visit charge is non-refundable)
+router.post('/:id/cancel', authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const cancelReason = String(req.body?.cancelReason || req.body?.reason || '').trim() || 'Cancelled by customer';
+
+    const booking = await prisma.directBooking.findFirst({
+      where: {
+        OR: [{ id }, { bookingNumber: id }]
+      }
+    });
+
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Booking not found' });
+    }
+
+    const isAdmin = req.user && ['ADMIN', 'SUPER_ADMIN'].includes(String(req.user.role || '').toUpperCase());
+    if (!isAdmin && booking.userId && booking.userId !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to cancel this booking' });
+    }
+
+    if (booking.status === 'COMPLETED' || booking.status === 'CANCELLED') {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot cancel a booking that is already ${booking.status.toLowerCase()}.`
+      });
+    }
+
+    const updated = await prisma.directBooking.update({
+      where: { id: booking.id },
+      data: {
+        status: 'CANCELLED',
+        cancelReason
+      }
+    });
+
+    try {
+      const io = req.app.get('io');
+      if (io) {
+        io.to('admin_room').emit('direct_booking_updated', { action: 'CANCELLED', booking: updated });
+        if (updated.technicianId) {
+          io.to(`vendor_${updated.technicianId}`).emit('direct_booking_updated', { action: 'CANCELLED', booking: updated });
+        }
+      }
+    } catch (_) {}
+
+    return res.json({
+      success: true,
+      message: 'Booking cancelled successfully.',
+      booking: updated
+    });
+  } catch (err) {
+    console.error('[cancel directBooking]', err);
+    return res.status(500).json({ success: false, message: 'Failed to cancel booking' });
+  }
+});
+
 module.exports = router;
