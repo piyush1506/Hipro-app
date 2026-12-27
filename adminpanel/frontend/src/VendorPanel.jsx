@@ -95,6 +95,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   const [quoteModalOpen, setQuoteModalOpen] = useState(false);
   const [quotingRequestId, setQuotingRequestId] = useState(null);
   const [quotePrice, setQuotePrice] = useState('');
+  const [requestsViewFilter, setRequestsViewFilter] = useState('ALL');
   const [jobActionBusyId, setJobActionBusyId] = useState(null);
   const [otpJobId, setOtpJobId] = useState(null);
   const [completionOtpInput, setCompletionOtpInput] = useState('');
@@ -1619,7 +1620,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                 </span>
                 <h1 className="font-black text-sm sm:text-base text-slate-950 truncate">
                   {activeTab === 'dashboard' ? (isAdventure ? t('Adventure Dashboard', 'एडवेंचर डैशबोर्ड') : t('Dashboard', 'डैशबोर्ड')) :
-                    activeTab === 'requests' ? t('Quotation Requests', 'कोटेशन अनुरोध') :
+                    activeTab === 'requests' ? t('Bookings & Requests', 'बुकिंग और अनुरोध') :
                     activeTab === 'builder' ? t('Create Quotation', 'कोटेशन बनाएं') :
                     activeTab === 'quotes' ? t('My Quotations', 'मेरे कोटेशन') :
                     activeTab === 'rfqs' ? t('Material & Labor RFQs', 'सामग्री व लेबर RFQ') :
@@ -1752,9 +1753,144 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             </div>
           )}
 
-          {/* REQUESTS TAB (Admin Quotation Dispatches + Customer Requests) */}
-          {isVendorApproved && activeTab === 'requests' && (
-            <div className="space-y-6">
+          {/* REQUESTS TAB (Unified Bookings + Inspections / Quotation Requests) */}
+          {isVendorApproved && activeTab === 'requests' && (() => {
+            const directBookingJobs = assignedJobs.filter((j) => j.type === 'DIRECT_BOOKING');
+            const inspectionCount = (vendorRequests?.length || 0) + (empanelmentDispatches?.length || 0);
+            const totalReqCount = directBookingJobs.length + inspectionCount;
+            const showBookings = requestsViewFilter === 'ALL' || requestsViewFilter === 'BOOKINGS';
+            const showInspections = requestsViewFilter === 'ALL' || requestsViewFilter === 'INSPECTIONS';
+            return (
+            <div className="space-y-5">
+              {/* Segmented Filter Header */}
+              <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-heading font-bold text-base text-[#1C1C1E]">{t('Bookings & Requests', 'बुकिंग और अनुरोध')}</h2>
+                    <p className="text-xs text-[#6E6E73]">{t('Manage instant bookings and inspection quote requests in one place.', 'इंस्टेंट बुकिंग और इंस्पेक्शन अनुरोध एक ही जगह देखें।')}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { fetchAssignedJobs(); fetchVendorData(); }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-bold text-[#1C1C1E]"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{t('Refresh', 'रिफ्रेश')}</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#F2F2F7]">
+                  {[
+                    { id: 'ALL', label: t('All', 'सभी'), count: totalReqCount },
+                    { id: 'BOOKINGS', label: t('Bookings', 'बुकिंग'), count: directBookingJobs.length },
+                    { id: 'INSPECTIONS', label: t('Inspections', 'इंस्पेक्शन'), count: inspectionCount },
+                  ].map((tab) => {
+                    const active = requestsViewFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setRequestsViewFilter(tab.id)}
+                        className={`py-2 px-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                          active ? 'bg-white text-[#007AFF] shadow-xs' : 'text-[#6E6E73] hover:text-[#1C1C1E]'
+                        }`}
+                      >
+                        <span className="truncate">{tab.label}</span>
+                        <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          active ? 'bg-[#EBF4FF] text-[#007AFF]' : 'bg-slate-200/70 text-slate-600'
+                        }`}>{tab.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Direct Bookings Section */}
+              {showBookings && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between px-1">
+                    <h3 className="font-heading font-bold text-sm text-[#1C1C1E]">{t('Direct Bookings', 'इंस्टेंट बुकिंग')}</h3>
+                    <span className="text-[11px] font-semibold text-[#6E6E73]">{directBookingJobs.length} {t('items', 'बुकिंग')}</span>
+                  </div>
+                  {directBookingJobs.length === 0 ? (
+                    <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center">
+                      <Briefcase className="w-8 h-8 mx-auto text-slate-300 mb-2" />
+                      <p className="text-xs font-semibold text-slate-600">{t('No direct bookings assigned yet', 'अभी कोई इंस्टेंट बुकिंग असाइन नहीं है')}</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
+                      {directBookingJobs.map((job) => {
+                        const st = String(job.status || 'ASSIGNED').toUpperCase();
+                        const badgeCls = st === 'COMPLETED'
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : st === 'IN_PROGRESS'
+                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                          : 'bg-blue-50 text-[#007AFF] border-blue-200';
+                        const badgeLabel = st === 'COMPLETED' ? t('Completed', 'पूरा हुआ') : st === 'IN_PROGRESS' ? t('Work Started', 'काम चालू') : t('Assigned', 'असाइन किया गया');
+                        return (
+                          <div key={job.id} className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs space-y-3.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EBF4FF] text-[#007AFF] border border-[#CBE2FF]">{t('BOOKING', 'बुकिंग')}</span>
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls}`}>{badgeLabel}</span>
+                                </div>
+                                <h4 className="font-heading font-bold text-sm sm:text-base text-[#1C1C1E] break-words">{job.serviceName || 'Service Booking'}</h4>
+                                <div className="text-xs text-slate-500 font-mono mt-0.5">#{job.requestNumber || job.bookingId}</div>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <div className="tabular-nums font-bold text-lg text-[#1C1C1E]">{job.quotePrice == null ? '—' : '₹' + Number(job.quotePrice).toLocaleString('en-IN')}</div>
+                                <div className="text-[10px] text-[#6E6E73]">{t('Booking', 'बुकिंग')}</div>
+                              </div>
+                            </div>
+                            <div className="space-y-1.5 text-xs text-slate-700">
+                              <div className="flex items-center gap-2"><User className="w-3.5 h-3.5 text-slate-400 shrink-0" /><span className="truncate">{job.customerName || 'Customer'}</span></div>
+                              <div className="flex items-center gap-2"><MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" /><span className="truncate">{job.addressline || 'Address to be confirmed'}</span></div>
+                              <div className="flex items-center gap-2"><Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" /><span>{[job.preferredDate, job.preferredTime].filter(Boolean).join(' • ') || 'TBD'}</span></div>
+                            </div>
+                            <div className="pt-3 border-t border-slate-100 space-y-2">
+                              <div className="grid grid-cols-2 gap-2">
+                                {job.customerPhone ? (
+                                  <a href={`tel:${job.customerPhone}`} className="py-2 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-bold flex items-center justify-center gap-1.5"><Phone className="w-3.5 h-3.5" /><span>{t('Call', 'कॉल')}</span></a>
+                                ) : (
+                                  <button type="button" onClick={() => setActiveTab('support')} className="py-2 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-1.5"><MessageCircle className="w-3.5 h-3.5" /><span>{t('Support', 'सपोर्ट')}</span></button>
+                                )}
+                                {getGoogleMapsUrl(job) ? (
+                                  <a href={getGoogleMapsUrl(job)} target="_blank" rel="noopener noreferrer" className="py-2 rounded-xl bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1C1C1E] border border-slate-200/80 text-xs font-bold flex items-center justify-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-[#007AFF]" /><span>{t('Open Map', 'मैप खोलें')}</span></a>
+                                ) : (
+                                  <span className="py-2 rounded-xl bg-slate-50 text-slate-400 border border-slate-200/70 text-xs font-semibold flex items-center justify-center gap-1.5"><MapPin className="w-3.5 h-3.5" /><span>{t('No Map', 'मैप नहीं')}</span></span>
+                                )}
+                              </div>
+                              {st === 'ASSIGNED' && job.bookingId && (
+                                <button type="button" disabled={jobActionBusyId === job.bookingId} onClick={() => handleStartDirectBookingWork(job.bookingId)} className="w-full py-2.5 rounded-xl bg-[#1C1C1E] hover:bg-black disabled:opacity-60 text-white text-xs font-bold">{jobActionBusyId === job.bookingId ? t('Starting...', 'शुरू हो रहा है...') : t('Start Work', 'काम शुरू करें')}</button>
+                              )}
+                              {st === 'IN_PROGRESS' && job.bookingId && (
+                                otpJobId === job.bookingId ? (
+                                  <div className="p-3 rounded-xl bg-[#F2F2F7] border border-slate-200 space-y-2">
+                                    <div className="text-[11px] font-bold text-[#1C1C1E]">{t('Enter 4-digit Completion OTP from customer', 'ग्राहक से मिला 4 अंकों का OTP दर्ज करें')}</div>
+                                    <div className="flex items-center gap-2">
+                                      <input type="text" inputMode="numeric" maxLength={4} value={completionOtpInput} onChange={(e) => setCompletionOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="0000" className="flex-1 px-3 py-2 rounded-lg bg-white border border-slate-300 text-center font-mono text-sm font-bold tracking-widest text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#007AFF]" />
+                                      <button type="button" disabled={jobActionBusyId === job.bookingId} onClick={() => handleVerifyCompletionOtp(job.bookingId)} className="px-4 py-2 rounded-lg bg-[#007AFF] hover:bg-[#0066D6] disabled:opacity-60 text-white text-xs font-bold">{jobActionBusyId === job.bookingId ? '...' : t('Verify', 'सत्यापित')}</button>
+                                    </div>
+                                    <button type="button" onClick={() => { setOtpJobId(null); setCompletionOtpInput(''); }} className="text-[11px] font-semibold text-slate-500">{t('Cancel', 'रद्द करें')}</button>
+                                  </div>
+                                ) : (
+                                  <button type="button" onClick={() => { setOtpJobId(job.bookingId); setCompletionOtpInput(''); }} className="w-full py-2.5 rounded-xl bg-[#1C1C1E] hover:bg-black text-white text-xs font-bold">{t('Complete Job (Enter OTP)', 'काम पूरा करें (OTP दर्ज करें)')}</button>
+                                )
+                              )}
+                              {st === 'COMPLETED' && (
+                                <div className="w-full py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold text-center">✓ {t('Work Completed & OTP Verified', 'काम पूरा और OTP सत्यापित')}</div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {showInspections && (
+                <div className="space-y-5">
               <AdminQuotationDispatchesBlock
                 dispatches={empanelmentDispatches}
                 onOpenRespondModal={handleOpenDispatchQuote}
@@ -1886,8 +2022,12 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   </div>
                 )}
               </div>
+                </div>
+              )}
             </div>
-          )}
+          );
+          })()}
+
 
           {/* BUILD QUOTATION (BOQ) TAB */}
           {isVendorApproved && activeTab === 'builder' && (
