@@ -1863,11 +1863,11 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                               )}
                               {st === 'IN_PROGRESS' && job.bookingId && (
                                 otpJobId === job.bookingId ? (
-                                  <div className="p-3 rounded-xl bg-[#F2F2F7] border border-slate-200 space-y-2">
+                                  <div className="p-3 rounded-xl bg-[#F2F2F7] border border-slate-200 space-y-2 overflow-hidden">
                                     <div className="text-[11px] font-bold text-[#1C1C1E]">{t('Enter 4-digit Completion OTP from customer', 'ग्राहक से मिला 4 अंकों का OTP दर्ज करें')}</div>
                                     <div className="flex items-center gap-2">
-                                      <input type="text" inputMode="numeric" maxLength={4} value={completionOtpInput} onChange={(e) => setCompletionOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="0000" className="flex-1 px-3 py-2 rounded-lg bg-white border border-slate-300 text-center font-mono text-sm font-bold tracking-widest text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#007AFF]" />
-                                      <button type="button" disabled={jobActionBusyId === job.bookingId} onClick={() => handleVerifyCompletionOtp(job.bookingId)} className="px-4 py-2 rounded-lg bg-[#007AFF] hover:bg-[#0066D6] disabled:opacity-60 text-white text-xs font-bold">{jobActionBusyId === job.bookingId ? '...' : t('Verify', 'सत्यापित')}</button>
+                                      <input type="text" inputMode="numeric" maxLength={4} value={completionOtpInput} onChange={(e) => setCompletionOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="0000" className="flex-1 min-w-0 w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-center font-mono text-sm font-bold tracking-widest text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#007AFF]" />
+                                      <button type="button" disabled={jobActionBusyId === job.bookingId} onClick={() => handleVerifyCompletionOtp(job.bookingId)} className="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-lg bg-[#007AFF] hover:bg-[#0066D6] disabled:opacity-60 text-white text-xs font-bold">{jobActionBusyId === job.bookingId ? '...' : t('Verify', 'सत्यापित')}</button>
                                     </div>
                                     <button type="button" onClick={() => { setOtpJobId(null); setCompletionOtpInput(''); }} className="text-[11px] font-semibold text-slate-500">{t('Cancel', 'रद्द करें')}</button>
                                   </div>
@@ -3196,7 +3196,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                         {job.type === 'DIRECT_BOOKING' && job.bookingId && String(job.status || '').toUpperCase() === 'IN_PROGRESS' && (
                           <div className="space-y-2 pt-1">
                             {otpJobId === job.bookingId ? (
-                              <div className="p-3 rounded-xl bg-[#F2F2F7] border border-slate-200 space-y-2">
+                              <div className="p-3 rounded-xl bg-[#F2F2F7] border border-slate-200 space-y-2 overflow-hidden">
                                 <div className="text-[11px] font-bold text-[#1C1C1E]">
                                   {t('Enter 4-digit Completion OTP from customer', 'ग्राहक से मिला 4 अंकों का OTP दर्ज करें')}
                                 </div>
@@ -3208,13 +3208,13 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                                     value={completionOtpInput}
                                     onChange={(e) => setCompletionOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
                                     placeholder="0000"
-                                    className="flex-1 px-3 py-2 rounded-lg bg-white border border-slate-300 text-center font-mono text-sm font-bold tracking-widest text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#007AFF]"
+                                    className="flex-1 min-w-0 w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-center font-mono text-sm font-bold tracking-widest text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#007AFF]"
                                   />
                                   <button
                                     type="button"
                                     disabled={jobActionBusyId === job.bookingId}
                                     onClick={() => handleVerifyCompletionOtp(job.bookingId)}
-                                    className="px-4 py-2 rounded-lg bg-[#007AFF] hover:bg-[#0066D6] disabled:opacity-60 text-white text-xs font-bold"
+                                    className="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-lg bg-[#007AFF] hover:bg-[#0066D6] disabled:opacity-60 text-white text-xs font-bold"
                                   >
                                     {jobActionBusyId === job.bookingId ? '...' : t('Verify', 'सत्यापित')}
                                   </button>
