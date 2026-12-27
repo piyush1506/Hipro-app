@@ -1659,8 +1659,16 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           </div>
         </header>
 
-        <div className="ios-pull" style={{height:mobile.busy ? 44 : mobile.pull}}>
-          <RefreshCw size={20} className={mobile.busy ? 'animate-spin' : ''} style={{transform:'rotate('+mobile.pull*4+'deg)'}}/>
+        <div className="ios-pull" style={{height:mobile.busy ? 48 : mobile.pull}}>
+          <div
+            className="w-8 h-8 rounded-full bg-white border border-slate-200/80 shadow-sm flex items-center justify-center"
+            style={{opacity: mobile.busy ? 1 : Math.min(1, mobile.pull / 36)}}
+          >
+            <span
+              className={`block w-4 h-4 rounded-full border-2 border-[#EBF4FF] border-t-[#007AFF] ${mobile.busy ? 'animate-spin' : ''}`}
+              style={mobile.busy ? undefined : {transform: `rotate(${mobile.pull * 5}deg)`}}
+            />
+          </div>
         </div>
         <main key={mobile.page} {...mobile.handlers} className="flex-1 p-3 sm:p-6 lg:p-8 pb-24 md:pb-8 space-y-5 sm:space-y-6 max-w-[1680px] w-full mx-auto min-w-0">
 
