@@ -29,8 +29,8 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendor }) {
     const email = adminEmail.trim();
     const password = adminPassword.trim();
 
-    if (!email) {
-      setError('Please enter your mobile number or email.');
+    if (!email || email.length < 10) {
+      setError('Please enter your 10-digit mobile number.');
       return;
     }
     if (!password) {
@@ -234,7 +234,7 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendor }) {
                 Staff Login
               </h1>
               <p className="text-[12px] sm:text-[12.5px] text-slate-500 font-normal mt-1">
-                Sign in with your mobile number or email.
+                Sign in with your mobile number.
               </p>
             </div>
 
@@ -257,19 +257,21 @@ export default function AdminLoginPage({ onLoginSuccess, onSwitchToVendor }) {
             <form onSubmit={handleAdminSubmit} className="space-y-4">
               <div>
                 <label className="block text-[12px] font-semibold text-[#1F2937] mb-1.5">
-                  Mobile Number or Email *
+                  Mobile Number *
                 </label>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                     <Phone className="w-4 h-4" strokeWidth={1.8} />
                   </div>
                   <input
-                    type="text"
-                    inputMode="text"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    pattern="[0-9]{10}"
                     required
                     value={adminEmail}
-                    onChange={(e) => setAdminEmail(e.target.value)}
-                    placeholder="Enter 10-digit mobile number or email"
+                    onChange={(e) => setAdminEmail(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    placeholder="Enter 10-digit mobile number"
                     className="w-full h-11 pl-10 pr-4 bg-white border border-[#E2E8F0] rounded-xl text-base sm:text-[12.5px] font-normal text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#007AFF] focus:ring-1 focus:ring-[#007AFF] transition-all hover:border-slate-300"
                   />
                 </div>
