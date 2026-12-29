@@ -784,7 +784,7 @@ const handleAssignTechnician = async (req, res) => {
         technicianPhone: technicianPhone.trim(),
         technicianRole: role,
         technicianPhoto: technicianPhoto || resolvedVendorPhoto || null,
-        technicianRating: technicianRating ? parseFloat(technicianRating) : (booking.technicianRating || 4.9),
+        technicianRating: technicianRating !== undefined && technicianRating !== null && Number(technicianRating) > 0 ? parseFloat(technicianRating) : (Number(booking.technicianRating) > 0 ? Number(booking.technicianRating) : null),
         assignedAt: new Date(),
         status: 'ASSIGNED',
         statusHistory: [...currentHistory, historyEntry]
