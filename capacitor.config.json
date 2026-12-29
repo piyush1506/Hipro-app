@@ -1,9 +1,9 @@
 {
   "appId": "in.hindustanprojects.app",
-  "appName": "Hipro",
+  "appName": "Hipro Vendor",
   "webDir": "dist",
   "server": {
-    "url": "https://hipro-app-sw2z-8tm1b13za-freshinbasket.vercel.app",
+    "url": "https://hipro-app-sw2z-git-main-freshinbasket.vercel.app",
     "androidScheme": "https",
     "cleartext": true
   },

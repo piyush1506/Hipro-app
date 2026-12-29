@@ -530,8 +530,8 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
   const pwa = usePanelPwa({
     id: isAdventure ? 'adventure-partner' : 'vendor-partner',
-    name: isAdventure ? 'Hipro Adventure' : 'Hipro Vendor Portal',
-    shortName: isAdventure ? 'Adventure' : 'Vendor App',
+    name: isAdventure ? 'Hipro Adventure' : 'Hipro Vendor',
+    shortName: isAdventure ? 'Adventure' : 'Hipro Vendor',
     description: isAdventure
       ? 'Adventure vendor portal for bookings, experiences, and schedules.'
       : 'Vendor portal for quotation requests, RFQs, and Smart ID Card.',
