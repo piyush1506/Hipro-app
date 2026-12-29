@@ -4,7 +4,7 @@ import {
   LayoutDashboard, ClipboardList, Receipt, HardHat, Users, MessageCircle,
   Store, Wrench, Sparkles, Tag, Compass, Zap, Activity, ShieldCheck,
   GitPullRequest, Package, FolderKanban, Menu, X, RefreshCw, PlusCircle,
-  LogOut, ArrowRight, CheckCircle2, AlertCircle, Info, Building2, Ticket
+  LogOut, ArrowRight, CheckCircle2, AlertCircle, Info, Building2, Ticket, Bell
 } from 'lucide-react';
 import LeadsPipelineView from './components/pipeline/LeadsPipelineView.jsx';
 import ProcurementRFQView from './components/pipeline/ProcurementRFQView.jsx';
