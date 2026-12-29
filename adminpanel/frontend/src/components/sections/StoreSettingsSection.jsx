@@ -6,17 +6,6 @@ import {
   MessageCircle, RotateCcw, HardHat, ExternalLink, Send, CheckCircle2
 } from 'lucide-react';
 
-const DEFAULT_VENDORS = [
-  { id: 'v_1', name: 'Vikram Singh', businessName: 'Mewar Waterproofing Co.', phone: '+91 98290 11101', city: 'Udaipur', specialization: 'Waterproofing & Grouting', rating: null, status: 'active' },
-  { id: 'v_2', name: 'Ramesh Sharma', businessName: 'Shreeji Civil & Plumbing', phone: '+91 98290 22202', city: 'Udaipur', specialization: 'Plumbing & Core Cutting', rating: 4.8, status: 'active' },
-  { id: 'v_3', name: 'Mahesh Prajapat', businessName: 'Bhilwara Infra Solutions', phone: '+91 94141 33303', city: 'Bhilwara', specialization: 'Electrical & Renovation', rating: 4.7, status: 'active' },
-  { id: 'v_4', name: 'Karan Chauhan', businessName: 'Rajputana Painting & Decor', phone: '+91 94141 44404', city: 'Jaipur', specialization: 'Interior Painting & Dampness', rating: 4.8, status: 'active' },
-];
-const ADV_VENDORS = [
-  { id: 'v_adv_01', name: 'Captain Arvind Negi', businessName: 'Himalayan Sky Gliders & Air Safari', phone: '+91 98290 88801' },
-  { id: 'v_adv_02', name: 'Fateh Singh Bhati', businessName: 'Thar Royal Desert Safari & Camps', phone: '+91 94141 77702' },
-  { id: 'v_adv_03', name: 'Rakesh Rawat', businessName: 'Ganga White Water Adventure Club', phone: '+91 98370 66603' },
-];
 const TRANSITIONS = {
   CONFIRMED: [{ value: 'ASSIGNED', label: 'ASSIGNED (Technician Dispatched)' }, { value: 'CANCELLED', label: 'CANCELLED (Order Cancelled)' }],
   ASSIGNED: [{ value: 'IN_PROGRESS', label: 'IN_PROGRESS (Technician On-Site)' }, { value: 'CANCELLED', label: 'CANCELLED (Order Cancelled)' }],
@@ -42,7 +31,7 @@ const DEF_FIELD = { label: '', fieldType: 'text', options: '', required: false }
 const DEF_SLIDE = { title: '', subtitle: '', imageUrl: '', targetRoute: 'create_inspection', section: 'services', badgeText: 'LIMITED OFFER', order: 1, isActive: true };
 const DEF_OFFER = { title: '', subtitle: '', category: 'Trending', discount: '20% OFF', code: '', badge: 'LIMITED TIME', imageUrl: '', minAmount: 1500, validTill: '31 Dec 2026', targetRoute: 'create_inspection', terms: '', order: 1, isActive: true };
 const DEF_CAT = { name: '', tagline: '', icon: 'paragliding', color: '#E11D48', imageUrl: '' };
-const DEF_EXP = { title: '', tagline: '', city: 'Dehradun', locationDetails: '', categoryId: 'cat_air_sports', startingPrice: '', originalPrice: '', duration: '', imageUrl: '', gallery: [], newGalleryUrl: '', discountBadge: '', isFeatured: false, vendorId: 'v_adv_01', vendorName: 'Captain Arvind Negi', vendorBusiness: 'Himalayan Sky Gliders & Air Safari', vendorPhone: '+91 98290 88801' };
+const DEF_EXP = { title: '', tagline: '', city: '', locationDetails: '', categoryId: '', startingPrice: '', originalPrice: '', duration: '', imageUrl: '', gallery: [], newGalleryUrl: '', discountBadge: '', isFeatured: false, vendorId: '', vendorName: '', vendorBusiness: '', vendorPhone: '' };
 
 const cleanWa = (p = '') => { const d = String(p).replace(/\D/g, ''); return d.length === 10 ? `91${d}` : d; };
 const isAdventureVendor = (v) => String(v?.category || '').trim().toLowerCase().includes('adventure');
@@ -272,7 +261,7 @@ export default function StoreSettingsSection(props) {
   const [customerLeads, setCustomerLeads] = useState(props.customerLeads || []);
   const [activityStream, setActivityStream] = useState(props.activityStream || []);
   const [activityMetrics, setActivityMetrics] = useState({ activeCartLeads: 0, totalCartValue: 0, totalLeads: 0, topExplored: [] });
-  const [vendors, setVendors] = useState(DEFAULT_VENDORS);
+  const [vendors, setVendors] = useState(props.vendors || []);
   const [cities, setCities] = useState([]);
 
   useEffect(() => {
@@ -286,7 +275,7 @@ export default function StoreSettingsSection(props) {
     if (Array.isArray(props.users)) setUsers(props.users);
     if (Array.isArray(props.customerLeads)) setCustomerLeads(props.customerLeads);
     if (Array.isArray(props.activityStream)) setActivityStream(props.activityStream);
-    if (Array.isArray(props.vendors) && props.vendors.length > 0) setVendors(props.vendors);
+    if (Array.isArray(props.vendors)) setVendors(props.vendors);
   }, [props.services, props.slides, props.offers, props.entCategories, props.entExperiences, props.entBookings, props.directBookings, props.users, props.customerLeads, props.activityStream, props.vendors]);
 
   const [offerCatFilter, setOfferCatFilter] = useState('ALL');
@@ -1035,10 +1024,14 @@ export default function StoreSettingsSection(props) {
         <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
           <Field label="Assigned Operator">
             <select className={inCls} value={expForm.vendorId} onChange={(e) => {
-              const mv = [...ADV_VENDORS, ...vendors.filter(isAdventureVendor)].find((v) => v.id === e.target.value);
-              if (mv) setExpForm({ ...expForm, vendorId: mv.id, vendorName: mv.name, vendorBusiness: mv.businessName || mv.name, vendorPhone: mv.phone || '' });
+              const mv = vendors.filter(isAdventureVendor).find((v) => v.id === e.target.value);
+              if (mv) {
+                setExpForm({ ...expForm, vendorId: mv.id, vendorName: mv.name, vendorBusiness: mv.businessName || mv.name, vendorPhone: mv.phone || '' });
+              } else {
+                setExpForm({ ...expForm, vendorId: '', vendorName: '', vendorBusiness: '', vendorPhone: '' });
+              }
             }}>
-              {ADV_VENDORS.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.businessName})</option>)}
+              <option value="">-- Select Adventure Operator --</option>
               {vendors.filter(isAdventureVendor).map((v) => <option key={v.id} value={v.id}>{v.name} ({v.businessName || v.city})</option>)}
             </select>
           </Field>
