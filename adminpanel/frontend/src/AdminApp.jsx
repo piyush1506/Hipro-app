@@ -23,6 +23,7 @@ import QuotationsSection from './components/sections/QuotationsSection.jsx';
 import VendorsSection from './components/sections/VendorsSection.jsx';
 import ChatSection from './components/sections/ChatSection.jsx';
 import StoreSettingsSection from './components/sections/StoreSettingsSection.jsx';
+import AnnouncementsSection from './components/sections/AnnouncementsSection.jsx';
 import BuilderSection from './components/sections/BuilderSection.jsx';
 import {
   clearLegacyRoleCache,
@@ -57,6 +58,7 @@ const TAB_TITLES = {
   'store-settings': 'Store Settings',
   services: 'Services',
   slides: 'Slides',
+  announcements: 'Notices',
   offers: 'Offers',
   adventure: 'Activities',
   'adventure-bookings': 'Adventure Bookings',
@@ -162,7 +164,10 @@ function hasRoleAccess(roleValue, permissionsValue, tabKey) {
     case 'adventure-bookings':
       allowed = role !== 'CIVIL_ENGINEER' && hasPerm('adventure.view');
       break;
-    case 'slides':
+    case 'announcements':
+        allowed = true;
+        break;
+      case 'slides':
       allowed = hasPerm('slides.view');
       break;
     case 'offers':
@@ -833,6 +838,7 @@ export default function AdminApp({
           items: [
             { id: 'services', label: 'Services', icon: Wrench },
             { id: 'slides', label: 'Slides', icon: Sparkles },
+            { id: 'announcements', label: 'Notices', icon: Bell },
             { id: 'offers', label: 'Offers', icon: Tag },
             { id: 'staff-roles', label: 'Staff & Roles', icon: ShieldCheck }
           ]
@@ -1290,6 +1296,10 @@ export default function AdminApp({
               setAdminReplyText={setAdminReplyText}
               onNavigateTo={handleNavigateTo}
             />
+          )}
+
+          {activeTab === 'announcements' && (
+            <AnnouncementsSection API_BASE={API_BASE} showToastMsg={showToastMsg} />
           )}
 
           {STORE_TABS.has(activeTab) && (

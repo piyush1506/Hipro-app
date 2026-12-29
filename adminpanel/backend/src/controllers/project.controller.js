@@ -41,6 +41,15 @@ async function createProject(req, res) {
       });
     }
 
+    const allowedStatuses = new Set(['VENDORS_ASSIGNED', 'QUOTATIONS_RECEIVED', 'PROJECT_STARTED', 'IN_PROGRESS']);
+    const leadStatus = String(lead.status || '').toUpperCase();
+    if (req.user?.role !== 'SUPER_ADMIN' && !allowedStatuses.has(leadStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Project can only start after quotation review and vendor assignment (current status: ' + leadStatus + ').'
+      });
+    }
+
     const managerId = req.user.staffId || req.user.id;
     const managerName = req.user.name || 'Civil Engineer';
 

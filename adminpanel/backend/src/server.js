@@ -166,6 +166,7 @@ app.use('/api/v1/admin', require('./routes/admin'));
 app.use('/api/v1/upload', require('./routes/upload'));
 app.use('/api/v1/auth', require('./routes/auth'));
 app.use('/api/v1/slides', require('./routes/slides'));
+app.use('/api/v1/announcements', require('./routes/announcements'));
 app.use('/api/v1/offers', require('./routes/offers'));
 app.use('/api/v1/notifications', require('./routes/notifications'));
 app.use('/api/v1/chat', require('./routes/chat'));
@@ -232,6 +233,7 @@ async function ensureMissingColumns() {
   const prisma = require('./prisma');
   const statements = [
     `CREATE TABLE IF NOT EXISTS "VendorPayout" (id TEXT PRIMARY KEY, "vendorId" TEXT NOT NULL REFERENCES "Vendor"(id) ON DELETE CASCADE, amount DOUBLE PRECISION NOT NULL, status TEXT NOT NULL DEFAULT 'PENDING', "bankName" TEXT, "accountNumber" TEXT, "ifscCode" TEXT, "referenceNo" TEXT, note TEXT, "requestedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "processedAt" TIMESTAMP(3))`,
+    `CREATE TABLE IF NOT EXISTS "Announcement" (id TEXT PRIMARY KEY, title TEXT NOT NULL, "titleHi" TEXT, message TEXT NOT NULL, "messageHi" TEXT, type TEXT NOT NULL DEFAULT 'INFO', section TEXT NOT NULL DEFAULT 'all', city TEXT, "ctaLabel" TEXT, "ctaRoute" TEXT, dismissible BOOLEAN NOT NULL DEFAULT true, "isActive" BOOLEAN NOT NULL DEFAULT true, priority INTEGER NOT NULL DEFAULT 0, "startsAt" TIMESTAMP(3), "endsAt" TIMESTAMP(3), "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS "FcmToken" (token TEXT PRIMARY KEY, "userId" TEXT, role TEXT, platform TEXT NOT NULL DEFAULT 'android', "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
     `ALTER TABLE "FcmToken" ADD COLUMN IF NOT EXISTS "role" TEXT`,
     `CREATE TABLE IF NOT EXISTS "VendorPush" (endpoint TEXT PRIMARY KEY, "vendorId" TEXT NOT NULL REFERENCES "Vendor"(id) ON DELETE CASCADE, p256dh TEXT NOT NULL, auth TEXT NOT NULL)`,
