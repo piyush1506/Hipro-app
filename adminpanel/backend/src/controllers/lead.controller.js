@@ -631,6 +631,26 @@ async function updateLeadSchedule(req, res) {
       }
     });
 
+    // Sync updated site visit schedule to the linked customer ServiceRequest
+    try {
+      const syncWhere = [];
+      if (lead.serviceRequestId) syncWhere.push({ id: lead.serviceRequestId });
+      if (lead.leadNumber && lead.leadNumber.startsWith('LEAD-')) {
+        syncWhere.push({ requestNumber: lead.leadNumber.replace(/^LEAD-/, 'REQ-') });
+      }
+      if (syncWhere.length > 0) {
+        await prisma.serviceRequest.updateMany({
+          where: { OR: syncWhere },
+          data: {
+            preferredDate: cleanDate,
+            ...(cleanTime !== undefined ? { preferredTime: cleanTime || '' } : {}),
+          },
+        });
+      }
+    } catch (syncErr) {
+      console.warn('updateLeadSchedule ServiceRequest sync warning:', syncErr.message);
+    }
+
     return res.status(200).json({
       success: true,
       message: `Inspection date updated to ${cleanDate}`,
