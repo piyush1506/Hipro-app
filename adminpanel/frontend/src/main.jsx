@@ -22,7 +22,7 @@ if (typeof window !== 'undefined' && !window.__hipro_fetch_intercepted__) {
   window.__hipro_fetch_intercepted__ = true;
   const originalFetch = window.fetch;
   window.fetch = async function (url, options = {}) {
-    const token = localStorage.getItem('hipro_auth_token');
+    const token = localStorage.getItem('hipro_auth_token') || localStorage.getItem('hipro_vendor_token') || localStorage.getItem('vendor_token');
     if (typeof url === 'string') {
       const resolvedUrl = url.startsWith('/api') && API_BASE ? `${API_BASE}${url}` : url;
       const isApiCall = resolvedUrl.includes('/api/') || resolvedUrl.startsWith('/api');
@@ -57,13 +57,42 @@ const isAdminRouteMatch = (pathname, hash, search) => {
   );
 };
 
+function readStoredSession() {
+  if (typeof window === 'undefined') {
+    return { token: null, role: null, permissions: [], staff: null };
+  }
+  const token =
+    localStorage.getItem('hipro_auth_token') ||
+    localStorage.getItem('hipro_vendor_token') ||
+    localStorage.getItem('vendor_token') ||
+    null;
+  if (token && !localStorage.getItem('hipro_auth_token')) {
+    try { localStorage.setItem('hipro_auth_token', token); } catch (_) {}
+  }
+  const role = normalizeRoleName(localStorage.getItem('hipro_user_role')) || null;
+  let staff = null;
+  let permissions = [];
+  try {
+    staff = JSON.parse(localStorage.getItem('hipro_user') || 'null');
+    const parsedPerms = JSON.parse(localStorage.getItem('hipro_permissions') || '[]');
+    if (Array.isArray(parsedPerms)) permissions = parsedPerms;
+  } catch (_) {}
+  return { token, role, permissions, staff };
+}
+
 function AppRoot() {
   const [authState, setAuthState] = useState(() => {
-    if (typeof window === 'undefined') {
-      return { isAuthenticated: false, role: null, permissions: [], staff: null, isVerifying: false };
+    const { token, role, permissions, staff } = readStoredSession();
+    if (token && role) {
+      // Restore cached session immediately so closing/reopening the app never flashes login.
+      return {
+        isAuthenticated: true,
+        role,
+        permissions,
+        staff,
+        isVerifying: false
+      };
     }
-
-    const token = localStorage.getItem('hipro_auth_token');
     return {
       isAuthenticated: false,
       role: null,
@@ -73,10 +102,11 @@ function AppRoot() {
     };
   });
 
-  // Production session verification: the server decides the role and permissions.
-  // A cached role in localStorage is never trusted for authentication or routing.
+  // Background session verification:
+  // - Only clear stored credentials on explicit 401/403 rejection.
+  // - Preserve the session on network hiccups, offline opens, or Render 5xx cold-starts.
   React.useEffect(() => {
-    const token = localStorage.getItem('hipro_auth_token');
+    const { token, role: cachedRole } = readStoredSession();
     if (!token) {
       setAuthState({ isAuthenticated: false, role: null, permissions: [], staff: null, isVerifying: false });
       return;
@@ -84,71 +114,93 @@ function AppRoot() {
 
     let cancelled = false;
 
+    const persistStaff = (staff) => {
+      const role = getStaffRoleName(staff);
+      if (!role) return false;
+      const perms = getStaffPermissions(staff);
+      const displayRole = getRoleDisplayName(staff);
+      clearLegacyRoleCache();
+      try {
+        localStorage.setItem('hipro_auth_token', token);
+        localStorage.setItem('hipro_user_role', role);
+        localStorage.setItem('hipro_user_role_display', displayRole || role);
+        localStorage.setItem('hipro_user', JSON.stringify(staff));
+        localStorage.setItem('hipro_permissions', JSON.stringify(perms));
+      } catch (_) {}
+      if (!cancelled) {
+        setAuthState({
+          isAuthenticated: true,
+          role,
+          permissions: perms,
+          staff,
+          isVerifying: false
+        });
+      }
+      return true;
+    };
+
+    const persistVendor = () => {
+      clearLegacyRoleCache();
+      try {
+        localStorage.setItem('hipro_auth_token', token);
+        localStorage.setItem('hipro_user_role', 'VENDOR');
+      } catch (_) {}
+      if (!cancelled) {
+        setAuthState({
+          isAuthenticated: true,
+          role: 'VENDOR',
+          permissions: [],
+          staff: null,
+          isVerifying: false
+        });
+      }
+    };
+
     const verifyServerSession = async () => {
       const authHeaders = { Authorization: `Bearer ${token}` };
+      const checkVendor = () => fetch('/api/v1/vendors/my-jobs?sessionOnly=1', { headers: authHeaders, cache: 'no-store' });
+      const checkStaff = () => fetch('/api/v1/staff/me', { headers: authHeaders, cache: 'no-store' });
 
       try {
-        const staffRes = await fetch('/api/v1/staff/me', {
-          headers: authHeaders,
-          cache: 'no-store'
-        });
-
-        if (staffRes.ok) {
-          const data = await staffRes.json();
-          const staff = data?.staff;
-          const role = getStaffRoleName(staff);
-
-          if (role) {
-            const perms = getStaffPermissions(staff);
-            const displayRole = getRoleDisplayName(staff);
-            clearLegacyRoleCache();
-            try {
-              localStorage.setItem('hipro_user_role', role);
-              localStorage.setItem('hipro_user_role_display', displayRole || role);
-              localStorage.setItem('hipro_user', JSON.stringify(staff));
-              localStorage.setItem('hipro_permissions', JSON.stringify(perms));
-            } catch (_) {}
-            if (!cancelled) {
-              setAuthState({
-                isAuthenticated: true,
-                role,
-                permissions: perms,
-                staff,
-                isVerifying: false
-              });
-            }
+        // Check the expected role endpoint first to avoid spurious 401s on reopen.
+        if (cachedRole === 'VENDOR') {
+          const vendorRes = await checkVendor();
+          if (vendorRes.ok) {
+            persistVendor();
             return;
           }
-        }
-
-        // A staff token is rejected by /staff/me. Check whether this is a valid vendor session.
-        const vendorRes = await fetch('/api/v1/vendors/my-jobs?sessionOnly=1', {
-          headers: authHeaders,
-          cache: 'no-store'
-        });
-
-        if (vendorRes.ok) {
-          clearLegacyRoleCache();
-          try {
-            localStorage.setItem('hipro_user_role', 'VENDOR');
-          } catch (_) {}
-          if (!cancelled) {
-            setAuthState({
-              isAuthenticated: true,
-              role: 'VENDOR',
-              permissions: [],
-              staff: null,
-              isVerifying: false
-            });
+          if (vendorRes.status === 401 || vendorRes.status === 403) {
+            const staffRes = await checkStaff();
+            if (staffRes.ok) {
+              const data = await staffRes.json();
+              if (persistStaff(data?.staff)) return;
+            }
+            if (staffRes.status === 401 || staffRes.status === 403) {
+              clearStoredSession();
+              if (!cancelled) {
+                setAuthState({ isAuthenticated: false, role: null, permissions: [], staff: null, isVerifying: false });
+              }
+            }
           }
           return;
         }
 
-        // Only wipe stored session if server explicitly rejects the token (401/403/404),
-        // not when backend is waking up / transiently returning 5xx.
-        const isTransientError = staffRes.status >= 500 || vendorRes.status >= 500;
-        if (!isTransientError) {
-          console.warn('Invalid, expired, or deactivated session. Resetting authentication.');
+        const staffRes = await checkStaff();
+        if (staffRes.ok) {
+          const data = await staffRes.json();
+          if (persistStaff(data?.staff)) return;
+        }
+
+        const vendorRes = await checkVendor();
+        if (vendorRes.ok) {
+          persistVendor();
+          return;
+        }
+
+        const explicitReject =
+          (staffRes.status === 401 || staffRes.status === 403) &&
+          (vendorRes.status === 401 || vendorRes.status === 403);
+        if (explicitReject) {
           clearStoredSession();
           if (!cancelled) {
             setAuthState({ isAuthenticated: false, role: null, permissions: [], staff: null, isVerifying: false });
@@ -156,31 +208,26 @@ function AppRoot() {
           return;
         }
 
-        const cachedRole = normalizeRoleName(localStorage.getItem('hipro_user_role'));
+        // Transient 5xx or missing cached role: leave stored session intact.
+        if (!cachedRole && !cancelled) {
+          setAuthState((prev) => ({ ...prev, isVerifying: false }));
+        }
+      } catch (err) {
+        // Network error / offline / Render cold-start: keep the cached session active.
+        console.warn('Background session verification skipped (network/cold-start):', err?.message || err);
         if (!cancelled) {
-          if (cachedRole) {
-            let cachedStaff = null;
-            let cachedPerms = [];
-            try {
-              cachedStaff = JSON.parse(localStorage.getItem('hipro_user') || 'null');
-              cachedPerms = JSON.parse(localStorage.getItem('hipro_permissions') || '[]');
-            } catch (_) {}
+          const fallback = readStoredSession();
+          if (fallback.token && fallback.role) {
             setAuthState({
               isAuthenticated: true,
-              role: cachedRole,
-              permissions: Array.isArray(cachedPerms) ? cachedPerms : [],
-              staff: cachedStaff,
+              role: fallback.role,
+              permissions: fallback.permissions,
+              staff: fallback.staff,
               isVerifying: false
             });
           } else {
             setAuthState({ isAuthenticated: false, role: null, permissions: [], staff: null, isVerifying: false });
           }
-        }
-      } catch (err) {
-        // Fail closed for the UI. Keep the token so a later reload can retry when the server is reachable.
-        console.error('Session verification failed:', err);
-        if (!cancelled) {
-          setAuthState({ isAuthenticated: false, role: null, permissions: [], staff: null, isVerifying: false });
         }
       }
     };
