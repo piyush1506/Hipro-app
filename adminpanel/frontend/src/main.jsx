@@ -382,6 +382,25 @@ function AppRoot() {
     );
   }
 
+  // If a logged-in staff user (Engineer, Purchaser, Telecaller, Admin) reopens the app at `/`,
+  // open their workspace directly instead of showing the Vendor Login screen.
+  if (authState.isAuthenticated && isStaffRole(authState.role)) {
+    return (
+      <AdminApp
+        currentUserRole={authState.role}
+        initialPermissions={authState.permissions}
+        initialStaff={authState.staff}
+        onSwitchToCustomerApp={() => {
+          window.location.href = '/';
+        }}
+        onSwitchToVendor={() => {
+          handleLogout('vendor');
+        }}
+        onLogout={() => handleLogout('admin')}
+      />
+    );
+  }
+
   // Dedicated Admin & Staff Route (`/master-console`)
   if (targetPortal === 'admin') {
     if (!authState.isAuthenticated || !isStaffRole(authState.role)) {
