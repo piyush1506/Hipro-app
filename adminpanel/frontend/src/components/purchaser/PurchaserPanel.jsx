@@ -239,7 +239,12 @@ export default function PurchaserPanel({
       if (!res.ok || !data.success) {
         throw new Error(data.message || `Failed to send RFQ (HTTP ${res.status})`);
       }
-      notify(data.message || 'RFQ sent successfully', 'success');
+      const receipts = Array.isArray(data.rfqs) ? data.rfqs : [];
+      if (!receipts.length || !receipts.every(r => r.id && r.rfqNumber && selectedVendorIds.includes(r.vendorId))) {
+        notify('No RFQ receipt returned. Open Compare to verify before retrying.', 'error');
+        return;
+      }
+      notify(data.message + ' ' + receipts.map(r => r.rfqNumber).join(', '), 'success');
       setRfqTarget(null);
       if (currentLead?.id) await fetchRequirements(currentLead.id);
     } catch (err) {
@@ -611,7 +616,7 @@ export default function PurchaserPanel({
                       />
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-slate-900 truncate">{v.businessName || v.name}</p>
-                        <p className="text-[11px] text-slate-500 truncate">{[v.name, v.city].filter(Boolean).join(' • ')}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{[v.city, v.matchLabel || v.specialization || v.vendorType].filter(Boolean).join(' • ')}</p>
                       </div>
                     </label>
                   );
@@ -670,7 +675,7 @@ export default function PurchaserPanel({
                           <p className="text-xs font-semibold text-slate-900 truncate">
                             {q.vendor?.businessName || q.vendor?.name || 'Vendor'}
                           </p>
-                          <p className="text-[11px] text-slate-500">{String(q.status || 'PENDING').replace(/_/g, ' ')}</p>
+                          <p className="text-[11px] text-slate-500">{q.rfqNumber} · {String(q.status || 'PENDING').replace(/_/g, ' ')}</p>
                         </div>
                         <div className="text-right shrink-0">
                           <p className="text-sm font-semibold text-slate-900">

@@ -88,8 +88,9 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+const vendorTab = tab => ['assigned','rfqs'].includes(tab) ? tab : 'requests';
 self.addEventListener('push',event=>{
-  const tab=event.data?.json()?.tab==='assigned'?'assigned':'requests';
+  const tab=vendorTab(event.data?.json()?.tab);
   event.waitUntil(self.registration.showNotification('HiPro',{
     body:tab==='assigned'?'New work assigned · नया काम मिला':'New quotation request · नया कोटेशन अनुरोध',
     icon:'/pwa-192.png',tag:'hipro-'+tab,data:{tab}
@@ -97,7 +98,7 @@ self.addEventListener('push',event=>{
 });
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
-  const tab=event.notification.data?.tab==='assigned'?'assigned':'requests';
+  const tab=vendorTab(event.notification.data?.tab);
   event.waitUntil((async()=>{
     const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     const target=windows.find(client=>['/','/vendor'].includes(new URL(client.url).pathname));

@@ -891,7 +891,25 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
     }
   };
 
+  const [inboxError, setInboxError] = useState('');
   const inboxVersion = React.useRef(0);
+  useEffect(() => {
+    if (!vendorProfile?.id || !isVendorApproved || isAdventure) return;
+    const refresh = () => {
+      if (!document.hidden && navigator.onLine) fetchVendorRFQs();
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 45000);
+    window.addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      ++inboxVersion.current;
+      window.clearInterval(timer);
+      window.removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [vendorProfile?.id, isVendorApproved, isAdventure, activeTab === 'rfqs']);
+
   const fetchVendorRFQs = async () => {
     const version = ++inboxVersion.current;
     if (!vendorProfile?.id) return;
@@ -899,18 +917,18 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
       const token = typeof window !== 'undefined' ? (localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token')) : null;
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
-      const res = await fetch(`${API_BASE}/api/v1/rfq/vendor/inbox?vendorId=${vendorProfile.id}`, { headers });
+      const res = await fetch(`${API_BASE}/api/v1/rfq/vendor/inbox?vendorId=${encodeURIComponent(vendorProfile.id)}`, { headers, cache: 'no-store' });
       const data = await res.json();
       if (version !== inboxVersion.current) return;
-      if (data.success && Array.isArray(data.rfqs)) {
-        setVendorRFQs(data.rfqs);
-      } else {
-        setVendorRFQs([]);
+      if (!res.ok || !data.success || data.approvalRequired || !Array.isArray(data.rfqs)) {
+        if (res.status === 403 || res.status === 401 || data.approvalRequired) setVendorRFQs([]);
+        throw new Error(data.message || 'RFQ inbox unavailable. Please retry.');
       }
+      setInboxError('');
+      setVendorRFQs(data.rfqs);
     } catch (e) {
       if (version !== inboxVersion.current) return;
-      console.error('fetchVendorRFQs error:', e);
-      setVendorRFQs([]);
+      setInboxError(e instanceof SyntaxError ? 'RFQ inbox unavailable. Please retry.' : e.message);
     }
   };
 
@@ -1768,6 +1786,19 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   <span>{t('Profile', 'प्रोफ़ाइल')}</span>
                 </button>
               </div>
+            </div>
+          )}
+
+          {isVendorApproved && !isAdventure && ['dashboard', 'requests', 'rfqs', 'quotes'].includes(activeTab) && (
+            <div className="mb-3">
+              {inboxError && <button type="button" onClick={fetchVendorRFQs} role="alert" className="text-sm text-red-700">{inboxError} · Retry</button>}
+              {['dashboard','requests'].includes(activeTab) && (
+                <button type="button" onClick={() => setActiveTab('rfqs')}
+                  className="flex items-center justify-between w-full rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm font-semibold text-blue-800">
+                  <span>Material &amp; Labor RFQs</span>
+                  <span>{vendorRFQs.filter(r => ['SENT','VIEWED'].includes(r.status)).length} pending →</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -2889,7 +2920,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                     {t('View All RFQs →', 'सभी RFQ देखें →')}
                   </button>
                 </div>
-                {vendorRFQs.length === 0 ? (
+                {vendorRFQs.length === 0 && inboxError ? null : vendorRFQs.length === 0 ? (
                   <div className="py-8 px-4 text-center text-xs text-slate-400">
                     {t('No material or labor RFQs received yet.', 'अभी कोई मटेरियल या लेबर RFQ प्राप्त नहीं हुआ है।')}
                   </div>
@@ -2958,7 +2989,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                 </button>
               </div>
 
-              {vendorRFQs.length === 0 ? (
+              {vendorRFQs.length === 0 && inboxError ? null : vendorRFQs.length === 0 ? (
                 <div className="bg-white rounded-xl border border-slate-200/80 p-12 text-center shadow-xs">
                   <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-400">
                     <Package className="w-6 h-6" />

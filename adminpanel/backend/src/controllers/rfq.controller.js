@@ -10,17 +10,36 @@ const normalize = (value) =>
     .toLowerCase();
 const closed = (line) =>
   line.assignedVendorId || !['PENDING', 'RFQ_SENT', 'QUOTATIONS_RECEIVED'].includes(line.status);
+// Empanelment uses trade families while the BOQ uses item categories.
+// Broad suppliers require an explicit purchaser selection, never automatic dispatch.
+function tradeMatch(vendor, type, line) {
+  const material = type === 'MATERIAL';
+  const category = normalize(material ? line.materialCategory : line.laborCategory);
+  const labels = (material ? vendor.materialCategories : vendor.laborCategories)?.map(normalize) || [];
+  if (!category) return null;
+  if (labels.includes(category)) return 'Category match';
+  if (!material && category === 'civil' && labels.includes('civil construction')) return 'Civil Construction';
+  if (!material && category === 'carpentry') {
+    const skills = [vendor.specialization, vendor.primaryRole, vendor.skillsDetails].filter(Boolean).join(' ');
+    if (/\b(carpenter|carpenters|carpentry|woodwork|woodworking|badhai)\b|बढ़ई/i.test(skills))
+      return 'Carpentry skill';
+  }
+  if (material && category === 'cement & concrete' && /\b(cement|concrete)\b/i.test(vendor.specialization || ''))
+    return 'Cement & Concrete';
+  if (material && labels.includes('material supply')) return 'General supplier · confirm item availability';
+  return null;
+}
+
 function eligible(vendor, type, line) {
   const material = type === 'MATERIAL';
   const category = normalize(material ? line.materialCategory : line.laborCategory);
-  const categories = material ? vendor.materialCategories : vendor.laborCategories;
   return (
     normalize(vendor.status) === 'active' &&
     isVendorApproved(vendor) &&
     !normalize(vendor.category).includes('adventure') &&
     [type, 'BOTH'].includes(vendor.vendorType) &&
     !!category &&
-    categories?.some((entry) => normalize(entry) === category)
+    Boolean(tradeMatch(vendor, type, line))
   );
 }
 
@@ -58,6 +77,9 @@ async function candidates(db, type, line, ids) {
       status: true,
       empanelmentStatus: true,
       documentsVerified: true,
+      specialization: true,
+      primaryRole: true,
+      skillsDetails: true,
       materialCategories: true,
       laborCategories: true
     }
@@ -70,7 +92,10 @@ async function matchingVendors(req, res) {
     const { type, requirementId } = req.query;
     const { line } = await requirement(prisma, type, requirementId);
     const vendors = closed(line) ? [] : await candidates(prisma, type, line);
-    return res.json({ success: true, vendors });
+    return res.json({ success: true, vendors: vendors.map(v => ({
+      id:v.id, name:v.name, businessName:v.businessName, city:v.city, vendorType:v.vendorType,
+      rating:v.rating, experience:v.experience, specialization:v.specialization, matchLabel: tradeMatch(v, type, line)
+    })) });
   } catch (error) {
     return report(res, error);
   }
@@ -150,7 +175,11 @@ async function sendRFQ(req, res) {
       }
       return created;
     });
-    for (const r of rfqs) signal(req, 'vendor_' + r.vendorId, 'new_rfq', { id: r.id });
+    for (const r of rfqs) {
+      signal(req, 'vendor_' + r.vendorId, 'new_rfq', { id: r.id });
+      Promise.resolve().then(() => require('../services/vendorPush').notifyVendor(r.vendorId, 'rfqs'))
+        .catch(error => console.warn('RFQ push unavailable', error.message));
+    }
     signal(req, 'procurement', 'rfq_changed', { requirementId });
     const skipped = vendorIds.length - rfqs.length;
     return res
@@ -159,7 +188,7 @@ async function sendRFQ(req, res) {
         success: true,
         rfqs,
         skipped,
-        message: `Sent to ${rfqs.length} vendor(s).${skipped ? ` Skipped ${skipped} duplicate or ineligible selection(s).` : ''}`
+        message: `Saved in ${rfqs.length} vendor inbox(es).${skipped ? ` Skipped ${skipped} duplicate or ineligible selection(s).` : ''}`
       });
   } catch (error) {
     return report(res, error);
@@ -312,7 +341,11 @@ async function assignVendorRFQ(req, res) {
 
 async function getVendorRFQs(req, res) {
   try {
-    const vendorId = req.vendorId || req.user?.vendorId || req.user?.id || req.query.vendorId;
+    const vendorId = req.vendorId || req.user?.vendorId || req.user?.id;
+    if (!vendorId || (req.query.vendorId && req.query.vendorId !== vendorId)) {
+      return res.status(403).json({success:false,message:'Sign in again with the selected vendor account.'});
+    }
+    res.set?.('Cache-Control', 'private, no-store');
     const { status, type } = req.query;
 
     const isAdmin = req.user?.role === 'ADMIN' || req.user?.role === 'SUPER_ADMIN';

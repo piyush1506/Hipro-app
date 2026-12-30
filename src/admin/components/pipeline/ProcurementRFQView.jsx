@@ -89,7 +89,9 @@ export default function ProcurementRFQView({
     }
   };
 
+  const requirementVersion = React.useRef(0);
   const fetchRequirements = async (leadId) => {
+    const version = ++requirementVersion.current;
     const id = leadId || currentLead?.id || selectedLead?.id;
     if (!id) {
       setLoading(false);
@@ -99,52 +101,37 @@ export default function ProcurementRFQView({
     try {
       const res = await fetch(`${API_BASE}/api/v1/requirements/lead/${id}`, { headers: getAuthHeaders() });
       const data = await res.json();
+      if (version !== requirementVersion.current) return;
       if (data.success) {
         setRequirementsData(data.analysis);
       } else {
         setRequirementsData(null);
       }
     } catch (err) {
+      if (version !== requirementVersion.current) return;
       console.error('Fetch requirements error:', err);
       setRequirementsData(null);
     } finally {
-      setLoading(false);
+      if (version === requirementVersion.current) setLoading(false);
     }
   };
 
+  const matchesRequest = React.useRef(0);
   const handleOpenRFQModal = async (reqItem, type) => {
+    const version = ++matchesRequest.current;
     setSelectedReq({ ...reqItem, type });
     setSelectedVendorIds([]);
+    setMatchingVendors([]);
     setRfqSuccessMsg('');
-
     try {
-      // Fetch vendors filtered by type and category
-      const categoryParam = type === 'MATERIAL'
-        ? `vendorType=MATERIAL&materialCategory=${encodeURIComponent(reqItem.materialCategory || '')}`
-        : `vendorType=LABOR&laborCategory=${encodeURIComponent(reqItem.laborType || reqItem.laborCategory || '')}`;
-
-      const res = await fetch(`${API_BASE}/api/v1/vendors?${categoryParam}&status=active`, { headers: getAuthHeaders() });
+      const query = new URLSearchParams({type, requirementId:reqItem.id});
+      const res = await fetch(`${API_BASE}/api/v1/rfq/matching?${query}`, { headers: getAuthHeaders() });
       const data = await res.json();
-      if (data.success) {
-        const isAdv = (v) => String(v?.category || '').trim().toLowerCase().includes('adventure');
-        // If no vendors matched specific category, fetch all vendors of that type
-        if (!data.vendors || data.vendors.length === 0) {
-          const fallbackRes = await fetch(`${API_BASE}/api/v1/vendors?vendorType=${type}&status=active`, { headers: getAuthHeaders() });
-          const fallbackData = await fallbackRes.json();
-          const list = (fallbackData.vendors || []).filter((v) => !isAdv(v));
-          if (list.length > 0) {
-            setMatchingVendors(list);
-          } else {
-            const allRes = await fetch(`${API_BASE}/api/v1/vendors?status=active`, { headers: getAuthHeaders() });
-            const allData = await allRes.json();
-            setMatchingVendors((allData.vendors || []).filter((v) => !isAdv(v)));
-          }
-        } else {
-          setMatchingVendors((data.vendors || []).filter((v) => !isAdv(v)));
-        }
-      }
-    } catch (e) {
-      console.error('Fetch matching vendors error:', e);
+      if (version !== matchesRequest.current) return;
+      if (!data.success) throw new Error(data.message);
+      setMatchingVendors(data.vendors);
+    } catch (err) {
+      if (version === matchesRequest.current) showToastMsg?.(err.message || 'Could not load vendors', 'error');
     }
   };
 
@@ -163,8 +150,8 @@ export default function ProcurementRFQView({
       });
       const data = await res.json();
       if (data.success) {
-        setRfqSuccessMsg(`RFQ dispatched to ${selectedVendorIds.length} vendor(s)!`);
-        showToastMsg?.(`RFQ dispatched to ${selectedVendorIds.length} vendor(s)!`, 'success');
+        setRfqSuccessMsg(data.message);
+        showToastMsg?.(data.message, 'success');
         setTimeout(() => {
           setSelectedReq(null);
           fetchRequirements();
@@ -180,21 +167,37 @@ export default function ProcurementRFQView({
     }
   };
 
-  const handleOpenCompareModal = async (reqItem, type) => {
-    setComparingReq({ ...reqItem, type });
+  const compareVersion = React.useRef(0);
+  const handleOpenCompareModal = async (reqItem, type, refresh = false) => {
+    const version = ++compareVersion.current;
+    if (!refresh) setRfqQuotes([]);
+    if (!refresh) setComparingReq({ ...reqItem, type });
     setLoadingQuotes(true);
     try {
       const res = await fetch(`${API_BASE}/api/v1/rfq/compare/${reqItem.id}?type=${type}`, { headers: getAuthHeaders() });
       const data = await res.json();
+      if (version !== compareVersion.current) return;
       if (data.success) {
         setRfqQuotes(data.rfqs || []);
       }
     } catch (e) {
+      if (version !== compareVersion.current) return;
       console.error('Fetch comparison error:', e);
     } finally {
-      setLoadingQuotes(false);
+      if (version === compareVersion.current) setLoadingQuotes(false);
     }
   };
+
+  useEffect(() => {
+    const reload = ({ detail }) => {
+      if (comparingReq && (!detail.requirementId || comparingReq.id === detail.requirementId)) {
+        handleOpenCompareModal(comparingReq, comparingReq.type, true);
+      }
+      if (currentLead?.id) fetchRequirements(currentLead.id);
+    };
+    window.addEventListener('hipro:procurement', reload);
+    return () => window.removeEventListener('hipro:procurement', reload);
+  }, [currentLead?.id, comparingReq]);
 
   const handleAssignWinner = async (rfqId) => {
     if (!confirm('Confirm assignment of this vendor quotation? This will lock in the budget and notify the vendor.')) return;
@@ -528,7 +531,7 @@ export default function ProcurementRFQView({
               <div className="max-h-60 overflow-y-auto space-y-1.5 border border-slate-200 rounded-xl p-2">
                 {matchingVendors.length === 0 ? (
                   <p className="py-6 text-center text-xs text-slate-400">
-                    No active {selectedReq.type} vendors found matching this category. Please add or verify vendors in the Vendor Network tab.
+                    No new approved {selectedReq.type} vendors match this category.
                   </p>
                 ) : (
                   matchingVendors.map(v => {
@@ -641,7 +644,7 @@ export default function ProcurementRFQView({
                           <span className="text-yellow-500 font-bold flex items-center text-xs">
                             ★ {q.vendor?.rating || 5.0}
                           </span>
-                          {idx === 0 && (
+                          {idx === 0 && isQuoted && (
                             <span className="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase bg-amber-100 text-amber-800 border border-amber-300">
                               Lowest Price
                             </span>

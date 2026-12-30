@@ -627,6 +627,11 @@ export default function AdminApp({
     });
     socketRef.current = socket;
 
+    for (const event of ['connect','requirements_created','rfq_changed','rfq_quoted','requirement_vendor_assigned']) {
+      socket.on(event, (payload) => window.dispatchEvent(new CustomEvent('hipro:procurement', {
+        detail: { event, requirementId: payload?.requirementId }
+      })));
+    }
     socket.on('connect', () => {
       setSocketConnected(true);
       socket.emit('join_admin_room');

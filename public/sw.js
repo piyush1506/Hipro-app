@@ -97,14 +97,14 @@ self.addEventListener('push', (event) => {
   const title = payload.title || (
     tab === 'assigned'
       ? 'Hipro Vendor — New Job Assigned'
-      : tab === 'requests'
+      : ['requests','rfqs'].includes(tab)
       ? 'Hipro Vendor — New Quotation Request'
       : 'Hipro Vendor Update'
   );
   const body = payload.body || (
     tab === 'assigned'
       ? 'A new work order has been assigned to you. Tap to view details.'
-      : tab === 'requests'
+      : ['requests','rfqs'].includes(tab)
       ? 'You have a new quotation request waiting. Tap to review.'
       : 'You have a new update in your Hipro Vendor portal.'
   );
@@ -130,6 +130,7 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
         if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          if (event.notification.data?.tab === 'rfqs') client.postMessage({type:'vendor-open',tab:'rfqs'});
           return client.focus();
         }
       }

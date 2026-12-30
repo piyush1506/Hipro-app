@@ -70,6 +70,8 @@ io.use((socket, next) => {
     const decoded = jwt.verify(token, JWT_SECRET_FOR_SOCKETS);
     socket.user = {
       id: decoded.id || decoded.userId,
+      vendorId: decoded.vendorId || decoded.id,
+      canCompare: Array.isArray(decoded.permissions) && decoded.permissions.includes('procurement.compare'),
       role: (decoded.role || 'CUSTOMER').toUpperCase()
     };
     next();
@@ -80,6 +82,13 @@ io.use((socket, next) => {
 
 // Socket.io Real-Time Connection Handler
 io.on('connection', (socket) => {
+  // Only the verified identity selects a room. Events invalidate data fetched via authenticated HTTP.
+  const identity = socket.user;
+  if (identity.role === 'VENDOR' && identity.vendorId) {
+    socket.join('vendor_' + identity.vendorId);
+  } else if (['ADMIN','SUPER_ADMIN','PURCHASE_PERSON'].includes(identity.role) || identity.canCompare) {
+    socket.join('procurement');
+  }
   // Join a specific thread room — sanitize input
   socket.on('join_thread', (threadId) => {
     if (threadId && typeof threadId === 'string') {
@@ -214,6 +223,7 @@ app.get('/', (req, res) => {
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'HEALTHY',
+    revision: process.env.RENDER_GIT_COMMIT?.slice(0, 12),
     message: 'Hipro Backend API is running with Socket.io real-time chat',
     timestamp: new Date().toISOString()
   });
