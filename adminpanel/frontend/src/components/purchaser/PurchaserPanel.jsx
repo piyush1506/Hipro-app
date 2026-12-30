@@ -292,7 +292,7 @@ export default function PurchaserPanel({
 
   const lowestQuoteAmount = useMemo(() => {
     const nums = rfqQuotes
-      .map((q) => Number(q.quotedAmount || q.totalAmount || q.amount || 0))
+      .map((q) => Number(q.quotedPrice || q.quotedAmount || q.totalAmount || q.amount || 0))
       .filter((n) => n > 0);
     return nums.length > 0 ? Math.min(...nums) : null;
   }, [rfqQuotes]);
@@ -637,7 +637,7 @@ export default function PurchaserPanel({
                 <p className="text-xs text-slate-500 text-center py-6">No quotes received yet for this item.</p>
               ) : (
                 rfqQuotes.map((q) => {
-                  const amt = Number(q.quotedAmount || q.totalAmount || q.amount || 0);
+                  const amt = Number(q.quotedPrice || q.quotedAmount || q.totalAmount || q.amount || 0);
                   const isBest = lowestQuoteAmount !== null && amt > 0 && amt === lowestQuoteAmount;
                   const isAssigned = String(q.status || '').toUpperCase() === 'ASSIGNED' || String(q.status || '').toUpperCase() === 'ACCEPTED';
                   return (

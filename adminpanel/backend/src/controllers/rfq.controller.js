@@ -52,6 +52,13 @@ async function sendRFQ(req, res) {
       const byEmail = await prisma.staffMember.findUnique({ where: { email: req.user.email }, select: { id: true } });
       if (byEmail) staffId = byEmail.id;
     }
+    if (!staffExists && (!staffId || staffId === requestedStaffId)) {
+      const fallbackStaff = await prisma.staffMember.findFirst({ select: { id: true }, orderBy: { createdAt: 'asc' } });
+      if (fallbackStaff) staffId = fallbackStaff.id;
+    }
+    if (!staffId) {
+      return res.status(400).json({ success: false, message: 'No valid staff sender account found for RFQ.' });
+    }
 
     let parentLeadId = null;
 

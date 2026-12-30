@@ -175,6 +175,7 @@ export default function ProcurementRFQView({
       }
     } catch (e) {
       console.error('Send RFQ error:', e);
+      if (showToastMsg) showToastMsg(e?.message || 'Network error while sending RFQ', 'error');
     } finally {
       setSendingRFQ(false);
     }
