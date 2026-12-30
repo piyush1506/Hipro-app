@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const {
+  matchingVendors,
   sendRFQ,
   getVendorRFQs,
   respondToRFQ,
@@ -14,10 +15,11 @@ const {
 } = require('../middleware/auth');
 
 // Purchase Person / Civil Engineer sends RFQ to vendors
-router.post('/send', authenticate, (req, res, next) => {
+router.get('/matching', authenticate, canInvite, matchingVendors);
+function canInvite(req, res, next) {
   const perms = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
   const role = String(req.user?.role || '').toUpperCase();
-  const isLabor = String(req.body?.type || '').toUpperCase() === 'LABOR';
+  const isLabor = String((req.method === 'GET' ? req.query.type : req.body?.type) || '').toUpperCase() === 'LABOR';
   if (
     role === 'SUPER_ADMIN' ||
     role === 'ADMIN' ||
@@ -31,7 +33,8 @@ router.post('/send', authenticate, (req, res, next) => {
     success: false,
     message: 'You do not have permission to send this RFQ.'
   });
-}, sendRFQ);
+}
+router.post('/send', authenticate, canInvite, sendRFQ);
 
 // Vendor views their RFQs
 router.get('/vendor/inbox', authenticate, requireVendor, getVendorRFQs);

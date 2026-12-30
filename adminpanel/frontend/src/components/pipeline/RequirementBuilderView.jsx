@@ -144,58 +144,13 @@ export default function RequirementBuilderView({
   const [estimatedDuration, setEstimatedDuration] = useState('2-3 Weeks');
   const [inspectionDate, setInspectionDate] = useState(new Date().toISOString().split('T')[0]);
 
-  // Materials rows
-  const [materials, setMaterials] = useState([
-    {
-      materialName: 'Teak Wood & Waterproof Plywood 18mm',
-      materialCategory: 'Carpentry Products & Wood',
-      specification: 'Grade A Teak Wood & BWP Marine Ply',
-      quantity: 25,
-      unit: 'Sq Ft',
-      estimatedRate: 140,
-      notes: 'For master bedroom & living room wardrobes'
-    },
-    {
-      materialName: 'OPC 53 Grade Cement',
-      materialCategory: 'Cement & Concrete',
-      specification: 'ISI Marked UltraTech / Ambuja',
-      quantity: 40,
-      unit: 'Bags',
-      estimatedRate: 380,
-      notes: 'Civil plastering & flooring base'
-    }
-  ]);
-
-  // Labor rows
-  const [labors, setLabors] = useState([
-    {
-      laborType: 'Mason (Mistri)',
-      laborCategory: 'Civil',
-      numberOfWorkers: 2,
-      durationDays: 7,
-      skillLevel: 'Skilled',
-      estimatedRate: 900,
-      description: 'Plaster repair, tile fixing and masonry'
-    },
-    {
-      laborType: 'Helper / Beldar',
-      laborCategory: 'Civil',
-      numberOfWorkers: 3,
-      durationDays: 7,
-      skillLevel: 'Unskilled',
-      estimatedRate: 500,
-      description: 'Material shifting, curing and surface cleanup'
-    },
-    {
-      laborType: 'Carpenter (Badhai)',
-      laborCategory: 'Carpentry',
-      numberOfWorkers: 2,
-      durationDays: 5,
-      skillLevel: 'Skilled',
-      estimatedRate: 1000,
-      description: 'Wood frame alignment and wardrobe shutter assembly'
-    }
-  ]);
+  const [materials, setMaterials] = useState([]);
+  const [labors, setLabors] = useState([]);
+  const [analysisVersion, setAnalysisVersion] = useState(null);
+  const [loadedId, setLoadedId] = useState(null);
+  const targetId = currentLead?.leadId || currentLead?.id;
+  const ready = !!targetId && loadedId === targetId;
+  const manualSelection = React.useRef(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -224,7 +179,6 @@ export default function RequirementBuilderView({
       const matched = findMatchingBoqOption(availableLeads, selectedLead);
       if (matched) {
         setCurrentLead(matched);
-        fetchExistingRequirements(matched.leadId || matched.id);
       } else {
         const normalizedSelected = {
           ...selectedLead,
@@ -236,10 +190,9 @@ export default function RequirementBuilderView({
         setAvailableLeads((prev) => (
           findMatchingBoqOption(prev, normalizedSelected) ? prev : [normalizedSelected, ...prev]
         ));
-        fetchExistingRequirements(normalizedSelected.leadId || normalizedSelected.id);
       }
     }
-  }, [selectedLead]);
+  }, [selectedLead?.id, selectedLead?.leadId]);
 
   const fetchLeads = async () => {
     setLoadingList(true);
@@ -283,17 +236,16 @@ export default function RequirementBuilderView({
       }
 
       setAvailableLeads(combined);
+      if (manualSelection.current) return;
 
       if (selectedLead) {
         const matched = findMatchingBoqOption(combined, selectedLead);
         if (matched) {
           setCurrentLead(matched);
-          fetchExistingRequirements(matched.leadId || matched.id);
         }
       } else if (combined.length > 0 && (!currentLead || !findMatchingBoqOption(combined, currentLead))) {
         const target = combined.find(l => ['SUBMITTED', 'AUDIT_SCHEDULED', 'VERIFIED', 'SITE_VISIT_SCHEDULED', 'SITE_VISITED', 'NEW'].includes(l.status)) || combined[0];
         setCurrentLead(target);
-        if (target) fetchExistingRequirements(target.leadId || target.id);
       }
     } catch (e) {
       console.error('Fetch leads error:', e);
@@ -305,48 +257,54 @@ export default function RequirementBuilderView({
     }
   };
 
-  const fetchExistingRequirements = async (leadId) => {
-    if (!leadId) return;
-    try {
-      const token = localStorage.getItem('hipro_auth_token') || '';
-      const res = await fetch(`${API_BASE}/api/v1/requirements/lead/${leadId}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      const data = await res.json();
-      if (data.success && data.analysis) {
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    setLoadedId(null);
+    setAnalysisVersion(null);
+    setErrorMsg('');
+    setSuccessMsg('');
+    setMaterials([]);
+    setLabors([]);
+    setSiteNotes('');
+    setEstimatedDuration('2-3 Weeks');
+    setInspectionDate(new Date().toISOString().split('T')[0]);
+    if (!targetId) return;
+    const load = async () => {
+      try {
+        const token = localStorage.getItem('hipro_auth_token') || '';
+        const res = await fetch(`${API_BASE}/api/v1/requirements/lead/${encodeURIComponent(targetId)}`, {
+          signal: controller.signal,
+          headers: {Authorization: 'Bearer ' + token}
+        });
+        const data = await res.json();
+        if (!active) return;
+        if (!res.ok || !data.success) throw new Error(data.message || 'Unable to load BOQ');
         const a = data.analysis;
-        if (a.siteNotes) setSiteNotes(a.siteNotes);
-        if (a.estimatedDuration) setEstimatedDuration(a.estimatedDuration);
-        if (a.inspectionDate) setInspectionDate(new Date(a.inspectionDate).toISOString().split('T')[0]);
-        if (Array.isArray(a.materialRequirements) && a.materialRequirements.length > 0) {
+        if (a) {
+          setAnalysisVersion(a.updatedAt);
+          setSiteNotes(a.siteNotes || '');
+          setEstimatedDuration(a.estimatedDuration || '');
+          if (a.inspectionDate) setInspectionDate(new Date(a.inspectionDate).toISOString().split('T')[0]);
           setMaterials(a.materialRequirements.map(m => ({
-            materialName: m.materialName || '',
-            materialCategory: m.materialCategory || 'General Materials',
-            specification: m.specification || '',
-            quantity: m.quantity || 1,
-            unit: m.unit || 'Pieces',
-            estimatedRate: m.estimatedRate || 0,
-            notes: m.notes || ''
+            id:m.id, materialName:m.materialName, materialCategory:m.materialCategory,
+            specification:m.specification || '', quantity:m.quantity, unit:m.unit,
+            estimatedRate:m.estimatedRate ?? 0, notes:m.notes || ''
           })));
-        }
-        if (Array.isArray(a.laborRequirements) && a.laborRequirements.length > 0) {
           setLabors(a.laborRequirements.map(l => ({
-            laborType: l.laborType || 'Mason (Mistri)',
-            laborCategory: l.laborCategory || 'Civil',
-            numberOfWorkers: l.numberOfWorkers || 1,
-            durationDays: l.durationDays || 1,
-            skillLevel: l.skillLevel || 'Skilled',
-            estimatedRate: l.estimatedRate || 0,
-            description: l.description || ''
+            id:l.id, laborType:l.laborType, laborCategory:l.laborCategory,
+            numberOfWorkers:l.numberOfWorkers, durationDays:l.durationDays ?? '',
+            skillLevel:l.skillLevel, estimatedRate:l.estimatedRate ?? 0, description:l.description || ''
           })));
         }
+        setLoadedId(targetId);
+      } catch (error) {
+        if (active) setErrorMsg(error.message || 'Could not load this BOQ. Reload before editing.');
       }
-    } catch (e) {
-      console.error('Fetch existing requirements error:', e);
-    }
-  };
+    };
+    load();
+    return () => { active = false; controller.abort(); };
+  }, [targetId]);
 
   // Auto calculate total budget
   const materialTotal = materials.reduce((sum, m) => sum + ((parseFloat(m.quantity) || 0) * (parseFloat(m.estimatedRate) || 0)), 0);
@@ -407,7 +365,8 @@ export default function RequirementBuilderView({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const target = currentLead || selectedLead;
+    if (!ready || submitting) return;
+    const target = currentLead;
     if (!target || !target.id) {
       setErrorMsg('Please select an inspection request or project lead to create BOQ for.');
       return;
@@ -436,6 +395,7 @@ export default function RequirementBuilderView({
         body: JSON.stringify({
           ...(resolvedLeadId ? { leadId: resolvedLeadId } : {}),
           ...(resolvedRequestId ? { requestId: resolvedRequestId } : {}),
+          analysisVersion,
           siteNotes,
           inspectionDate,
           estimatedBudget: grandTotal,
@@ -447,6 +407,11 @@ export default function RequirementBuilderView({
 
       const data = await res.json();
       if (data.success) {
+        if (data.analysis) {
+          setAnalysisVersion(data.analysis.updatedAt);
+          setMaterials(data.analysis.materialRequirements || []);
+          setLabors(data.analysis.laborRequirements || []);
+        }
         setSuccessMsg('Requisition successfully submitted! Routed to Purchase Person for vendor RFQ creation.');
         setTimeout(() => {
           if (onRequirementCreated) onRequirementCreated(data.analysis || target);
@@ -547,12 +512,13 @@ export default function RequirementBuilderView({
             </label>
             <div className="relative">
               <select
+                disabled={submitting}
                 value={currentLead?.id || ''}
                 onChange={(e) => {
                   const selId = e.target.value;
                   const found = availableLeads.find(l => l.id === selId);
+                  manualSelection.current = true;
                   setCurrentLead(found || null);
-                  if (selId) fetchExistingRequirements(found?.leadId || selId);
                 }}
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               >
@@ -601,6 +567,7 @@ export default function RequirementBuilderView({
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
+        <fieldset disabled={!ready || submitting} className="min-w-0 space-y-4">
         {/* Site Inspection Overview */}
         <div className="bg-white p-3 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs space-y-3.5 text-xs">
           <h3 className="font-heading font-bold text-sm text-slate-900 flex items-center gap-2">
@@ -1107,6 +1074,7 @@ export default function RequirementBuilderView({
             </button>
           </div>
         </div>
+        </fieldset>
       </form>
     </div>
   );

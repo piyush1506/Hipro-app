@@ -103,7 +103,9 @@ export default function PurchaserPanel({
     }
   };
 
+  const requirementVersion = React.useRef(0);
   const fetchRequirements = async (leadId) => {
+    const version = ++requirementVersion.current;
     if (!leadId) {
       setMaterials([]);
       setLabors([]);
@@ -115,6 +117,7 @@ export default function PurchaserPanel({
         headers: authHeaders(),
       });
       const data = await res.json();
+      if (version !== requirementVersion.current) return;
       const analysis = data.analysis || data.data?.analysis || data.data || {};
       const mats =
         data.materials ||
@@ -129,10 +132,11 @@ export default function PurchaserPanel({
       setMaterials(Array.isArray(mats) ? mats : []);
       setLabors(Array.isArray(labs) ? labs : []);
     } catch {
+      if (version !== requirementVersion.current) return;
       setMaterials([]);
       setLabors([]);
     } finally {
-      setLoadingReqs(false);
+      if (version === requirementVersion.current) setLoadingReqs(false);
     }
   };
 
@@ -188,38 +192,24 @@ export default function PurchaserPanel({
     });
   }, [constructionVendors, vendorTypeFilter, vendorSearch]);
 
+  const matchesRequest = React.useRef(0);
   const openRfqModal = async (reqItem, type) => {
+    const version = ++matchesRequest.current;
     setRfqTarget({ ...reqItem, type });
     setSelectedVendorIds([]);
+    setMatchingVendors([]);
     setLoadingMatching(true);
     try {
-      const categoryQuery =
-        type === 'MATERIAL'
-          ? `vendorType=MATERIAL&materialCategory=${encodeURIComponent(reqItem.materialCategory || '')}`
-          : `vendorType=LABOR&laborCategory=${encodeURIComponent(reqItem.laborType || reqItem.laborCategory || '')}`;
-
-      const res = await fetch(`${API_BASE}/api/v1/vendors?${categoryQuery}&status=active`, {
-        headers: authHeaders(),
-      });
+      const query = new URLSearchParams({type, requirementId:reqItem.id});
+      const res = await fetch(`${API_BASE}/api/v1/rfq/matching?${query}`, { headers: authHeaders() });
       const data = await res.json();
-      let list = (data.vendors || data.data || []).filter((v) => !isAdventureVendor(v));
-      if (list.length === 0) {
-        const fbRes = await fetch(`${API_BASE}/api/v1/vendors?vendorType=${type}&status=active`, {
-          headers: authHeaders(),
-        });
-        const fbData = await fbRes.json();
-        list = (fbData.vendors || fbData.data || []).filter((v) => !isAdventureVendor(v));
-      }
-      if (list.length === 0) {
-        list = constructionVendors.filter(
-          (v) => v.status !== 'inactive' && (!v.vendorType || v.vendorType === type || v.vendorType === 'BOTH')
-        );
-      }
-      setMatchingVendors(list);
-    } catch {
-      setMatchingVendors([]);
+      if (version !== matchesRequest.current) return;
+      if (!data.success) throw new Error(data.message);
+      setMatchingVendors(data.vendors);
+    } catch (err) {
+      if (version === matchesRequest.current) notify(err.message || 'Could not load vendors', 'error');
     } finally {
-      setLoadingMatching(false);
+      if (version === matchesRequest.current) setLoadingMatching(false);
     }
   };
 
@@ -230,45 +220,72 @@ export default function PurchaserPanel({
   };
 
   const handleSendRfq = async () => {
-    if (!rfqTarget || selectedVendorIds.length === 0) return;
+    if (sendingRfq || !rfqTarget || selectedVendorIds.length === 0) return;
     setSendingRfq(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
     try {
       const res = await fetch(`${API_BASE}/api/v1/rfq/send`, {
         method: 'POST',
         headers: authHeaders(),
+        signal: controller.signal,
         body: JSON.stringify({
           type: rfqTarget.type,
           requirementId: rfqTarget.id,
           vendorIds: selectedVendorIds,
         }),
       });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.message || 'Failed to send RFQ');
-      notify(`RFQ sent to ${selectedVendorIds.length} vendor(s)`, 'success');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || `Failed to send RFQ (HTTP ${res.status})`);
+      }
+      notify(data.message || 'RFQ sent successfully', 'success');
       setRfqTarget(null);
       if (currentLead?.id) await fetchRequirements(currentLead.id);
     } catch (err) {
-      notify(err.message || 'Failed to send RFQ', 'error');
+      const msg =
+        err?.name === 'AbortError'
+          ? 'Request timed out (20s). Please check server/internet and retry.'
+          : err?.message || 'Failed to send RFQ';
+      notify(msg, 'error');
     } finally {
+      clearTimeout(timer);
       setSendingRfq(false);
     }
   };
 
-  const openCompareModal = async (reqItem, type) => {
-    setCompareTarget({ ...reqItem, type });
+  const compareVersion = React.useRef(0);
+  const openCompareModal = async (reqItem, type, refresh = false) => {
+    const version = ++compareVersion.current;
+    if (!refresh) setRfqQuotes([]);
+    if (!refresh) setCompareTarget({ ...reqItem, type });
     setLoadingCompare(true);
     try {
       const res = await fetch(`${API_BASE}/api/v1/rfq/compare/${reqItem.id}?type=${type}`, {
         headers: authHeaders(),
       });
       const data = await res.json();
+      if (version !== compareVersion.current) return;
       setRfqQuotes(data.success && Array.isArray(data.rfqs) ? data.rfqs : []);
     } catch {
+      if (version !== compareVersion.current) return;
       setRfqQuotes([]);
     } finally {
-      setLoadingCompare(false);
+      if (version === compareVersion.current) setLoadingCompare(false);
     }
   };
+
+  useEffect(() => {
+    const reload = ({ detail }) => {
+      if (detail.event === 'requirements_created') fetchLeads();
+      if (compareTarget && (!detail.requirementId || compareTarget.id === detail.requirementId)) {
+        openCompareModal(compareTarget, compareTarget.type, true);
+      }
+      if (currentLead?.id) fetchRequirements(currentLead.id);
+    };
+    window.addEventListener('hipro:procurement', reload);
+    return () => window.removeEventListener('hipro:procurement', reload);
+  }, [currentLead?.id, compareTarget]);
 
   const handleAssignRfq = async (rfqId) => {
     setAssigningRfqId(rfqId);
@@ -291,7 +308,7 @@ export default function PurchaserPanel({
   };
 
   const lowestQuoteAmount = useMemo(() => {
-    const nums = rfqQuotes
+    const nums = rfqQuotes.filter(q => q.status === "QUOTED")
       .map((q) => Number(q.quotedPrice || q.quotedAmount || q.totalAmount || q.amount || 0))
       .filter((n) => n > 0);
     return nums.length > 0 ? Math.min(...nums) : null;
@@ -337,7 +354,8 @@ export default function PurchaserPanel({
         <div className="flex items-center gap-2 pt-0.5">
           <button
             type="button"
-            onClick={() => openRfqModal(item, type)}
+            disabled={Boolean(item.assignedVendorId) || ['VENDOR_ASSIGNED','CANCELLED'].includes(item.status)}
+                          onClick={() => openRfqModal(item, type)}
             className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#007AFF] text-white text-xs font-medium hover:bg-blue-600"
           >
             <Send className="w-3.5 h-3.5" />
@@ -574,7 +592,7 @@ export default function PurchaserPanel({
               {loadingMatching ? (
                 <p className="text-xs text-slate-500 text-center py-6">Finding matching vendors...</p>
               ) : matchingVendors.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-6">No active vendors available for this category.</p>
+                <p className="text-xs text-slate-500 text-center py-6">No new approved vendors match this category.</p>
               ) : (
                 matchingVendors.map((v) => {
                   const checked = selectedVendorIds.includes(v.id);
@@ -638,8 +656,8 @@ export default function PurchaserPanel({
               ) : (
                 rfqQuotes.map((q) => {
                   const amt = Number(q.quotedPrice || q.quotedAmount || q.totalAmount || q.amount || 0);
-                  const isBest = lowestQuoteAmount !== null && amt > 0 && amt === lowestQuoteAmount;
-                  const isAssigned = String(q.status || '').toUpperCase() === 'ASSIGNED' || String(q.status || '').toUpperCase() === 'ACCEPTED';
+                  const isBest = q.status === "QUOTED" && lowestQuoteAmount !== null && amt > 0 && amt === lowestQuoteAmount;
+
                   return (
                     <div
                       key={q.id}
@@ -661,7 +679,7 @@ export default function PurchaserPanel({
                           {isBest && <span className="text-[10px] font-medium text-emerald-700">Lowest Quote</span>}
                         </div>
                       </div>
-                      {amt > 0 && !isAssigned && (
+                      {amt > 0 && q.status === 'QUOTED' && (
                         <button
                           type="button"
                           disabled={assigningRfqId === q.id}

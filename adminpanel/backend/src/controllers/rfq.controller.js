@@ -1,137 +1,140 @@
 const prisma = require('../prisma');
 const { isVendorApproved } = require('../middleware/auth');
 
-function generateRFQNumber() {
-  const dateStr = new Date().toISOString().slice(2, 10).replace(/-/g, '');
-  const rand = Math.floor(1000 + Math.random() * 9000);
-  return `RFQ-${dateStr}-${rand}`;
+const { runTransaction, fail, report } = require('../services/procurementTransaction');
+const { randomUUID } = require('node:crypto');
+const openStatuses = ['SENT', 'VIEWED', 'QUOTED'];
+const normalize = (value) =>
+  String(value || '')
+    .trim()
+    .toLowerCase();
+const closed = (line) =>
+  line.assignedVendorId || !['PENDING', 'RFQ_SENT', 'QUOTATIONS_RECEIVED'].includes(line.status);
+function eligible(vendor, type, line) {
+  const material = type === 'MATERIAL';
+  const category = normalize(material ? line.materialCategory : line.laborCategory);
+  const categories = material ? vendor.materialCategories : vendor.laborCategories;
+  return (
+    normalize(vendor.status) === 'active' &&
+    isVendorApproved(vendor) &&
+    !normalize(vendor.category).includes('adventure') &&
+    [type, 'BOTH'].includes(vendor.vendorType) &&
+    !!category &&
+    categories?.some((entry) => normalize(entry) === category)
+  );
 }
 
-/**
- * Purchase Person sends RFQ to one or multiple Material Vendors
- * OR Civil Engineer sends RFQ to Labor Vendors
- */
+async function requirement(db, type, id) {
+  if (!['MATERIAL', 'LABOR'].includes(type) || !id) fail(400, 'Select a material or labour requirement.');
+  const material = type === 'MATERIAL';
+  const table = material ? db.materialRequirement : db.laborRequirement;
+  const where = material ? { materialRequirementId: id } : { laborRequirementId: id };
+  const line = await table.findUnique({
+    where: { id },
+    include: {
+      requirementAnalysis: { include: { lead: true } },
+      rfqs: { select: { id: true, status: true, vendorId: true, expiresAt: true } }
+    }
+  });
+  if (!line) fail(404, 'Requirement not found.');
+  return { line, table, where, lead: line.requirementAnalysis.lead };
+}
+function active(r) {
+  return openStatuses.includes(r.status) && (!r.expiresAt || r.expiresAt > new Date());
+}
+async function candidates(db, type, line, ids) {
+  const vendors = await db.vendor.findMany({
+    where: { vendorType: { in: [type, 'BOTH'] }, ...(ids ? { id: { in: ids } } : {}) },
+    select: {
+      id: true,
+      businessName: true,
+      name: true,
+      city: true,
+      phone: true,
+      experience: true,
+      rating: true,
+      category: true,
+      vendorType: true,
+      status: true,
+      empanelmentStatus: true,
+      documentsVerified: true,
+      materialCategories: true,
+      laborCategories: true
+    }
+  });
+  const invited = new Set(line.rfqs.filter(active).map((r) => r.vendorId));
+  return vendors.filter((v) => eligible(v, type, line) && !invited.has(v.id));
+}
+async function matchingVendors(req, res) {
+  try {
+    const { type, requirementId } = req.query;
+    const { line } = await requirement(prisma, type, requirementId);
+    const vendors = closed(line) ? [] : await candidates(prisma, type, line);
+    return res.json({ success: true, vendors });
+  } catch (error) {
+    return report(res, error);
+  }
+}
+function signal(req, room, event, payload) {
+  try {
+    req.app.get('io')?.to(room).emit(event, payload);
+  } catch (error) {
+    console.warn('RFQ notification failed', error.message);
+  }
+}
+
 async function sendRFQ(req, res) {
   try {
-    const {
-      type, // "MATERIAL" | "LABOR"
-      requirementId,
-      vendorIds = [],
-      expiresAt
-    } = req.body;
-
-    if (!type || !requirementId || !Array.isArray(vendorIds) || vendorIds.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Type (MATERIAL or LABOR), requirementId, and at least one vendorId are required'
-      });
-    }
-
-    const requestedStaffId = req.user.staffId || req.user.id;
-    const isMaterial = type.toUpperCase() === 'MATERIAL';
-
-    // Validate eligible vendors BEFORE mutating requirement status
-    const eligibleVendors = [];
-    for (const vendorId of vendorIds) {
-      const vendor = await prisma.vendor.findUnique({ where: { id: String(vendorId) } });
-      if (!vendor || String(vendor.category || '').toLowerCase().includes('adventure')) continue;
-      eligibleVendors.push(vendor);
-    }
-
-    if (eligibleVendors.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'No valid Construction/Services vendors found for the selected IDs. Please refresh the vendor list and try again.'
-      });
-    }
-
-    // Ensure staffId references an existing StaffMember row
-    let staffId = requestedStaffId;
-    const staffExists = staffId ? await prisma.staffMember.findUnique({ where: { id: String(staffId) }, select: { id: true } }) : null;
-    if (!staffExists && req.user?.email) {
-      const byEmail = await prisma.staffMember.findUnique({ where: { email: req.user.email }, select: { id: true } });
-      if (byEmail) staffId = byEmail.id;
-    }
-    if (!staffExists && (!staffId || staffId === requestedStaffId)) {
-      return res.status(403).json({ success: false, message: 'Your account is not linked to a valid StaffMember profile. Please sign in with your staff account.' });
-    }
-
-    let parentLeadId = null;
-
-    if (isMaterial) {
-      const matReq = await prisma.materialRequirement.findUnique({
-        where: { id: requirementId },
-        include: { requirementAnalysis: true }
-      });
-      if (!matReq) return res.status(404).json({ success: false, message: 'Material requirement not found' });
-      parentLeadId = matReq.requirementAnalysis.leadId;
-    } else {
-      const labReq = await prisma.laborRequirement.findUnique({
-        where: { id: requirementId },
-        include: { requirementAnalysis: true }
-      });
-      if (!labReq) return res.status(404).json({ success: false, message: 'Labor requirement not found' });
-      parentLeadId = labReq.requirementAnalysis.leadId;
-    }
-
-    // Create RFQs for each validated vendor
-    const createdRFQs = [];
-    for (const vendor of eligibleVendors) {
-      const vendorId = vendor.id;
-
-      const rfq = await prisma.rFQ.create({
-        data: {
-          rfqNumber: generateRFQNumber(),
-          type: type.toUpperCase(),
-          materialRequirementId: isMaterial ? requirementId : null,
-          laborRequirementId: !isMaterial ? requirementId : null,
-          sentById: staffId,
-          vendorId,
-          status: 'SENT',
-          expiresAt: expiresAt ? new Date(expiresAt) : null
-        },
-        include: {
-          vendor: { select: { id: true, name: true, businessName: true, phone: true } },
-          materialRequirement: true,
-          laborRequirement: true
-        }
-      });
-      createdRFQs.push(rfq);
-
-      // Socket dispatch to vendor personal room
-      try {
-        const io = req.app.get('io');
-        if (io) {
-          io.to(`vendor_${vendorId}`).emit('new_rfq', {
-            id: rfq.id,
-            rfqNumber: rfq.rfqNumber,
-            type: rfq.type,
-            sentAt: rfq.sentAt
-          });
-        }
-      } catch (e) {}
-    }
-
-    if (createdRFQs.length > 0) {
-      if (isMaterial) {
-        await prisma.materialRequirement.update({
-          where: { id: requirementId },
-          data: { status: 'RFQ_SENT' }
+    const { type, requirementId, vendorIds, expiresAt } = req.body;
+    if (
+      !Array.isArray(vendorIds) ||
+      !vendorIds.length ||
+      vendorIds.some((id) => typeof id !== 'string' || !id.trim())
+    )
+      fail(400, 'Select at least one vendor.');
+    const ids = [...new Set(vendorIds)];
+    const expiry = expiresAt ? new Date(expiresAt) : null;
+    if (expiry && !(expiry > new Date())) fail(400, 'Choose a future expiry.');
+    const rfqs = await runTransaction(async (db) => {
+      const { line, table, lead, where } = await requirement(db, type, requirementId);
+      if (closed(line)) fail(409, 'This requirement is closed.');
+      const staffId = req.user.staffId || req.user.id;
+      const select = { id: true };
+      let staff = staffId && (await db.staffMember.findUnique({ where: { id: staffId }, select }));
+      if (!staff && req.user.email)
+        staff = await db.staffMember.findUnique({ where: { email: req.user.email }, select });
+      if (!staff) fail(403, 'Sign in with a staff account.');
+      const vendors = await candidates(db, type, line, ids);
+      if (!vendors.length)
+        fail(409, 'No new eligible vendors. Check approval, category and prior invitations.');
+      // Close timed-out invitations before opening a fresh round.
+      const stale = line.rfqs.filter((r) => openStatuses.includes(r.status) && !active(r));
+      if (stale.length)
+        await db.rFQ.updateMany({
+          where: { id: { in: stale.map((r) => r.id) } },
+          data: { status: 'EXPIRED' }
         });
-      } else {
-        await prisma.laborRequirement.update({
-          where: { id: requirementId },
-          data: { status: 'RFQ_SENT' }
-        });
+      const created = [];
+      for (const vendor of vendors) {
+        created.push(
+          await db.rFQ.create({
+            data: {
+              ...where,
+              type,
+              sentById: staff.id,
+              vendorId: vendor.id,
+              rfqNumber: 'RFQ-' + randomUUID().slice(0, 18).toUpperCase(),
+              status: 'SENT',
+              expiresAt: expiry
+            }
+          })
+        );
       }
-    }
-
-    // Update parent Lead status to PROCUREMENT_IN_PROGRESS if still in REQUIREMENTS_CREATED
-    if (parentLeadId) {
-      const lead = await prisma.lead.findUnique({ where: { id: parentLeadId } });
-      if (lead && lead.status === 'REQUIREMENTS_CREATED') {
-        await prisma.lead.update({
-          where: { id: parentLeadId },
+      if (line.status === 'PENDING')
+        await table.update({ where: { id: line.id }, data: { status: 'RFQ_SENT' } });
+      if (lead.status === 'REQUIREMENTS_CREATED') {
+        await db.lead.update({
+          where: { id: lead.id },
           data: {
             status: 'PROCUREMENT_IN_PROGRESS',
             statusHistory: {
@@ -139,32 +142,174 @@ async function sendRFQ(req, res) {
                 fromStatus: lead.status,
                 toStatus: 'PROCUREMENT_IN_PROGRESS',
                 changedBy: req.user.name || 'Purchaser',
-                notes: `RFQs dispatched to ${createdRFQs.length} vendor(s) for quotation`
+                notes: `Sent ${created.length} RFQ(s)`
               }
             }
           }
         });
       }
-    }
-
-    return res.status(201).json({
-      success: true,
-      message: `RFQs successfully sent to ${createdRFQs.length} vendor(s)`,
-      rfqs: createdRFQs
+      return created;
     });
+    for (const r of rfqs) signal(req, 'vendor_' + r.vendorId, 'new_rfq', { id: r.id });
+    signal(req, 'procurement', 'rfq_changed', { requirementId });
+    const skipped = vendorIds.length - rfqs.length;
+    return res
+      .status(201)
+      .json({
+        success: true,
+        rfqs,
+        skipped,
+        message: `Sent to ${rfqs.length} vendor(s).${skipped ? ` Skipped ${skipped} duplicate or ineligible selection(s).` : ''}`
+      });
   } catch (error) {
-    console.error('Send RFQ error:', error);
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to send RFQs',
-      error: error.message
-    });
+    return report(res, error);
   }
 }
 
-/**
- * Vendor views their RFQ Inbox
- */
+async function respondToRFQ(req, res) {
+  try {
+    const { id } = req.params;
+    const { quotedPrice, quotedTimeline, quotedNotes, qualityDetails, attachments } = req.body;
+    const price = Number(quotedPrice);
+    if (!['number', 'string'].includes(typeof quotedPrice) || !Number.isFinite(price) || price <= 0)
+      fail(400, 'Enter a positive quoted price.');
+    const rfq = await runTransaction(async (db) => {
+      const r = await db.rFQ.findUnique({ where: { id }, include: { vendor: true } });
+      if (!r) fail(404, 'RFQ not found.');
+      if ((req.vendorId || req.user.vendorId || req.user.id) !== r.vendorId || !isVendorApproved(r.vendor))
+        fail(403, 'An approved invited vendor is required.');
+      const { line, table } = await requirement(db, r.type, r.materialRequirementId || r.laborRequirementId);
+      if (!active(r) || closed(line)) fail(409, 'This RFQ is closed or expired.');
+      const updated = await db.rFQ.update({
+        where: { id },
+        data: {
+          status: 'QUOTED',
+          quotedPrice: price,
+          quotedTimeline: quotedTimeline || null,
+          quotedNotes: quotedNotes || null,
+          qualityDetails: qualityDetails || null,
+          attachments: Array.isArray(attachments) ? attachments : [],
+          quotedAt: new Date()
+        }
+      });
+      await table.update({ where: { id: line.id }, data: { status: 'QUOTATIONS_RECEIVED' } });
+      return updated;
+    });
+    signal(req, 'procurement', 'rfq_quoted', {
+      requirementId: rfq.materialRequirementId || rfq.laborRequirementId
+    });
+    signal(req, 'vendor_' + rfq.vendorId, 'rfq_changed', { id });
+    return res.json({ success: true, rfq, message: 'Quotation submitted successfully' });
+  } catch (error) {
+    return report(res, error);
+  }
+}
+
+async function assignVendorRFQ(req, res) {
+  try {
+    const { id } = req.params;
+    const result = await runTransaction(async (db) => {
+      const r = await db.rFQ.findUnique({ where: { id }, include: { vendor: true } });
+      if (!r) fail(404, 'RFQ not found.');
+      const { line, where, table, lead } = await requirement(
+        db,
+        r.type,
+        r.materialRequirementId || r.laborRequirementId
+      );
+      if (
+        r.status !== 'QUOTED' ||
+        !active(r) ||
+        closed(line) ||
+        !(r.quotedPrice > 0) ||
+        !isVendorApproved(r.vendor) ||
+        line.rfqs.some((other) => other.status === 'ACCEPTED')
+      )
+        fail(409, 'Select a current quotation from an approved vendor.');
+      await db.rFQ.update({ where: { id }, data: { status: 'ACCEPTED' } });
+      await db.rFQ.updateMany({
+        where: { ...where, id: { not: id }, status: { in: openStatuses } },
+        data: { status: 'REJECTED' }
+      });
+      await table.update({
+        where: { id: line.id },
+        data: {
+          assignedVendorId: r.vendorId,
+          assignedPrice: r.quotedPrice,
+          assignedAt: new Date(),
+          status: 'VENDOR_ASSIGNED'
+        }
+      });
+      const analysis = await db.requirementAnalysis.findUnique({
+        where: { leadId: lead.id },
+        include: { materialRequirements: true, laborRequirements: true }
+      });
+      const lines = [...analysis.materialRequirements, ...analysis.laborRequirements].filter(
+        (item) => item.status !== 'CANCELLED'
+      );
+      const complete = lines.length > 0 && lines.every((item) => item.assignedVendorId);
+      if (complete) {
+        const actor = req.user.name || 'Purchaser';
+        await db.lead.update({
+          where: { id: lead.id },
+          data: {
+            status: 'VENDORS_ASSIGNED',
+            statusHistory: {
+              create: {
+                fromStatus: lead.status,
+                toStatus: 'VENDORS_ASSIGNED',
+                changedBy: actor,
+                notes: 'All BOQ lines awarded.'
+              }
+            }
+          }
+        });
+        if (lead.originalRequestId) {
+          // An independently assigned main contractor must keep ownership of the request.
+          const supplierIds = new Set(lines.map((item) => item.assignedVendorId));
+          const total = lines.reduce((sum, item) => sum + Math.round(item.assignedPrice * 100), 0) / 100;
+          const original = await db.serviceRequest.findUnique({ where: { id: lead.originalRequestId } });
+          if (original && !['CANCELLED', 'COMPLETED'].includes(original.status)) {
+            const independent = Boolean(original.vendorId);
+            const vendorFields = independent
+              ? {}
+              : supplierIds.size === 1
+                ? { vendorId: r.vendorId, assignedVendorName: r.vendor.businessName || r.vendor.name }
+                : { vendorId: null, assignedVendorName: `${supplierIds.size} BOQ vendors` };
+            await db.serviceRequest.update({
+              where: { id: original.id },
+              data: {
+                ...vendorFields,
+                assignedQuotePrice: total,
+                ...(!independent ? { assignedBy: actor } : {}),
+                ...(!['IN_PROGRESS', 'ACTIVE'].includes(original.status) ? { status: 'ASSIGNED' } : {})
+              }
+            });
+          }
+        }
+      }
+      return { r, line, complete };
+    });
+    const { r, line, complete } = result;
+    for (const vendorId of new Set(line.rfqs.map((x) => x.vendorId))) {
+      signal(req, 'vendor_' + vendorId, vendorId === r.vendorId ? 'rfq_accepted' : 'rfq_changed', {
+        requirementId: line.id
+      });
+    }
+    signal(req, 'procurement', 'requirement_vendor_assigned', { requirementId: line.id });
+    Promise.resolve()
+      .then(() => require('../services/vendorPush').notifyVendor(r.vendorId, 'assigned'))
+      .catch((error) => console.warn('Vendor notification failed', error.message));
+    return res.json({
+      success: true,
+      message: 'Vendor assigned successfully',
+      rfq: { id: r.id, status: 'ACCEPTED', vendorId: r.vendorId, quotedPrice: r.quotedPrice },
+      allAssigned: complete
+    });
+  } catch (error) {
+    return report(res, error);
+  }
+}
+
 async function getVendorRFQs(req, res) {
   try {
     const vendorId = req.vendorId || req.user?.vendorId || req.user?.id || req.query.vendorId;
@@ -232,7 +377,7 @@ async function getVendorRFQs(req, res) {
     return res.status(200).json({
       success: true,
       count: rfqs.length,
-      rfqs
+      rfqs: rfqs.map((r) => (openStatuses.includes(r.status) && !active(r) ? { ...r, status: 'EXPIRED' } : r))
     });
   } catch (error) {
     console.error('Get vendor RFQs error:', error);
@@ -244,119 +389,14 @@ async function getVendorRFQs(req, res) {
   }
 }
 
-/**
- * Vendor submits quotation response to an RFQ
- */
-async function respondToRFQ(req, res) {
-  try {
-    const { id } = req.params;
-    const {
-      quotedPrice,
-      quotedTimeline,
-      quotedNotes,
-      qualityDetails,
-      attachments = []
-    } = req.body;
-
-    if (quotedPrice === undefined || quotedPrice === null) {
-      return res.status(400).json({ success: false, message: 'Quoted price is required' });
-    }
-
-    const rfq = await prisma.rFQ.findUnique({
-      where: { id },
-      include: { materialRequirement: true, laborRequirement: true }
-    });
-
-    if (!rfq) return res.status(404).json({ success: false, message: 'RFQ not found' });
-
-    // Enforce vendor authorization & approval check
-    const callerVendorId = req.vendorId || req.user?.vendorId || req.user?.id;
-    const isAdmin = req.user?.role === 'ADMIN' || req.user?.role === 'SUPER_ADMIN';
-    if (!isAdmin && callerVendorId && rfq.vendorId !== callerVendorId) {
-      return res.status(403).json({ success: false, message: 'Unauthorized: This RFQ belongs to another vendor' });
-    }
-    if (!isAdmin) {
-      const vendor = await prisma.vendor.findUnique({
-        where: { id: String(callerVendorId || rfq.vendorId) },
-        select: { id: true, status: true, empanelmentStatus: true, documentsVerified: true }
-      });
-      if (!isVendorApproved(vendor)) {
-        return res.status(403).json({
-          success: false,
-          code: 'VENDOR_APPROVAL_REQUIRED',
-          empanelmentStatus: vendor?.empanelmentStatus || 'PENDING_VERIFICATION',
-          message: 'Only approved vendor profiles can submit quotations for procurement RFQs.'
-        });
-      }
-    }
-
-    const updated = await prisma.rFQ.update({
-      where: { id },
-      data: {
-        status: 'QUOTED',
-        quotedPrice: parseFloat(quotedPrice),
-        quotedTimeline: quotedTimeline || null,
-        quotedNotes: quotedNotes || null,
-        qualityDetails: qualityDetails || null,
-        attachments: Array.isArray(attachments) ? attachments : [],
-        quotedAt: new Date()
-      },
-      include: {
-        vendor: { select: { id: true, name: true, businessName: true, rating: true, phone: true } }
-      }
-    });
-
-    // Mark requirement status as QUOTATIONS_RECEIVED
-    if (rfq.materialRequirementId) {
-      await prisma.materialRequirement.update({
-        where: { id: rfq.materialRequirementId },
-        data: { status: 'QUOTATIONS_RECEIVED' }
-      });
-    } else if (rfq.laborRequirementId) {
-      await prisma.laborRequirement.update({
-        where: { id: rfq.laborRequirementId },
-        data: { status: 'QUOTATIONS_RECEIVED' }
-      });
-    }
-
-    // Broadcast quote received to Admin & Procurement desk
-    try {
-      const io = req.app.get('io');
-      if (io) {
-        io.emit('rfq_quoted', {
-          rfqId: updated.id,
-          rfqNumber: updated.rfqNumber,
-          vendorName: updated.vendor?.businessName || updated.vendor?.name,
-          quotedPrice: updated.quotedPrice,
-          qualityDetails: updated.qualityDetails
-        });
-      }
-    } catch (e) {}
-
-    return res.status(200).json({
-      success: true,
-      message: 'Quotation submitted successfully',
-      rfq: updated
-    });
-  } catch (error) {
-    console.error('Respond to RFQ error:', error);
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to submit quotation',
-      error: error.message
-    });
-  }
-}
-
-/**
- * Compare all vendor quotations received for a specific requirement
- */
 async function compareRFQsForRequirement(req, res) {
   try {
     const { requirementId } = req.params;
     const { type } = req.query; // "MATERIAL" | "LABOR"
 
-    const isMaterial = (type || 'MATERIAL').toUpperCase() === 'MATERIAL';
+    if (type && !['MATERIAL', 'LABOR'].includes(type))
+      return res.status(400).json({ success: false, message: 'Invalid requirement type' });
+    const isMaterial = !type || type === 'MATERIAL';
 
     const where = isMaterial
       ? { materialRequirementId: requirementId }
@@ -381,16 +421,15 @@ async function compareRFQsForRequirement(req, res) {
           }
         }
       },
-      orderBy: [
-        { status: 'asc' },
-        { quotedPrice: 'asc' }
-      ]
+      orderBy: [{ status: 'asc' }, { quotedPrice: 'asc' }]
     });
 
     return res.status(200).json({
       success: true,
       count: rfqs.length,
-      rfqs
+      rfqs: rfqs
+        .map((r) => (openStatuses.includes(r.status) && !active(r) ? { ...r, status: 'EXPIRED' } : r))
+        .sort((a, b) => Number(b.status === 'QUOTED') - Number(a.status === 'QUOTED'))
     });
   } catch (error) {
     console.error('Compare RFQs error:', error);
@@ -402,158 +441,8 @@ async function compareRFQsForRequirement(req, res) {
   }
 }
 
-/**
- * Assign winning vendor for a material or labor requirement
- */
-async function assignVendorRFQ(req, res) {
-  try {
-    const { id } = req.params; // rfqId
-
-    const winningRFQ = await prisma.rFQ.findUnique({
-      where: { id },
-      include: {
-        vendor: true,
-        materialRequirement: {
-          include: { requirementAnalysis: { include: { lead: true } } }
-        },
-        laborRequirement: {
-          include: { requirementAnalysis: { include: { lead: true } } }
-        }
-      }
-    });
-
-    if (!winningRFQ) return res.status(404).json({ success: false, message: 'RFQ not found' });
-
-    const isMaterial = winningRFQ.type === 'MATERIAL';
-    const requirementId = isMaterial ? winningRFQ.materialRequirementId : winningRFQ.laborRequirementId;
-    const parentLead = isMaterial
-      ? winningRFQ.materialRequirement?.requirementAnalysis?.lead
-      : winningRFQ.laborRequirement?.requirementAnalysis?.lead;
-
-    // 1. Mark this RFQ as ACCEPTED
-    await prisma.rFQ.update({
-      where: { id },
-      data: { status: 'ACCEPTED' }
-    });
-
-    // 2. Mark other RFQs for this requirement as REJECTED
-    const rejectFilter = isMaterial
-      ? { materialRequirementId: requirementId, id: { not: id } }
-      : { laborRequirementId: requirementId, id: { not: id } };
-
-    await prisma.rFQ.updateMany({
-      where: rejectFilter,
-      data: { status: 'REJECTED' }
-    });
-
-    // 3. Assign vendor on the requirement record
-    if (isMaterial) {
-      await prisma.materialRequirement.update({
-        where: { id: requirementId },
-        data: {
-          assignedVendorId: winningRFQ.vendorId,
-          assignedPrice: winningRFQ.quotedPrice,
-          assignedAt: new Date(),
-          status: 'VENDOR_ASSIGNED'
-        }
-      });
-    } else {
-      await prisma.laborRequirement.update({
-        where: { id: requirementId },
-        data: {
-          assignedVendorId: winningRFQ.vendorId,
-          assignedPrice: winningRFQ.quotedPrice,
-          assignedAt: new Date(),
-          status: 'VENDOR_ASSIGNED'
-        }
-      });
-    }
-
-    void require('../services/vendorPush').notifyVendor(winningRFQ.vendorId,'assigned');
-    // 4. Check if all requirements for the lead are now assigned
-    if (parentLead) {
-      const analysis = await prisma.requirementAnalysis.findUnique({
-        where: { leadId: parentLead.id },
-        include: {
-          materialRequirements: true,
-          laborRequirements: true
-        }
-      });
-
-      const unassignedMats = (analysis?.materialRequirements || []).filter(m => m.status !== 'VENDOR_ASSIGNED' && m.status !== 'CANCELLED');
-      const unassignedLabs = (analysis?.laborRequirements || []).filter(l => l.status !== 'VENDOR_ASSIGNED' && l.status !== 'CANCELLED');
-      const allAssigned = unassignedMats.length === 0 && unassignedLabs.length === 0;
-
-      if (allAssigned) {
-        await prisma.lead.update({
-          where: { id: parentLead.id },
-          data: {
-            status: 'VENDORS_ASSIGNED',
-            statusHistory: {
-              create: {
-                fromStatus: parentLead.status,
-                toStatus: 'VENDORS_ASSIGNED',
-                changedBy: req.user.name || 'Purchaser Desk',
-                notes: 'All material suppliers and labor contractors assigned. Project ready to begin.'
-              }
-            }
-          }
-        });
-      }
-
-      // Sync assigned vendor info back onto the originating ServiceRequest so Admin Inspection Request stays updated
-      if (parentLead.originalRequestId) {
-        const assignedVendorName = winningRFQ.vendor.businessName || winningRFQ.vendor.name;
-        const totalAwarded = [
-          ...(analysis?.materialRequirements || []),
-          ...(analysis?.laborRequirements || [])
-        ].reduce((sum, item) => sum + (Number(item.assignedPrice) || 0), 0);
-
-        await prisma.serviceRequest.update({
-          where: { id: parentLead.originalRequestId },
-          data: {
-            vendorId: winningRFQ.vendorId,
-            assignedVendorName,
-            assignedQuotePrice: totalAwarded > 0 ? totalAwarded : (winningRFQ.quotedPrice || null),
-            assignedBy: req.user.name || 'Purchaser Desk',
-            ...(allAssigned ? { status: 'ASSIGNED' } : {})
-          }
-        }).catch(() => {});
-      }
-    }
-
-    // Notify winning vendor
-    try {
-      const io = req.app.get('io');
-      if (io) {
-        io.to(`vendor_${winningRFQ.vendorId}`).emit('rfq_accepted', {
-          rfqId: winningRFQ.id,
-          rfqNumber: winningRFQ.rfqNumber,
-          assignedPrice: winningRFQ.quotedPrice
-        });
-        io.emit('requirement_vendor_assigned', {
-          requirementId,
-          vendorName: winningRFQ.vendor.businessName || winningRFQ.vendor.name
-        });
-      }
-    } catch (e) {}
-
-    return res.status(200).json({
-      success: true,
-      message: `Vendor '${winningRFQ.vendor.businessName || winningRFQ.vendor.name}' assigned at ₹${winningRFQ.quotedPrice?.toLocaleString('en-IN')}`,
-      rfq: winningRFQ
-    });
-  } catch (error) {
-    console.error('Assign vendor RFQ error:', error);
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to assign vendor',
-      error: error.message
-    });
-  }
-}
-
 module.exports = {
+  matchingVendors,
   sendRFQ,
   getVendorRFQs,
   respondToRFQ,

@@ -576,13 +576,19 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
     const socketBase = getSocketUrl();
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
+    const token = typeof window !== 'undefined' ? (localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token')) : null;
     const socket = io(socketBase, {
       transports: ['websocket', 'polling'],
       auth: { token, role: 'vendor', vendorId: vendorProfile.id }
     });
     vendorSocketRef.current = socket;
 
+    for (const event of ['new_rfq', 'rfq_changed', 'rfq_accepted', 'connect']) {
+      socket.on(event, () => {
+        fetchVendorRFQs();
+        if (event === 'rfq_accepted') fetchAssignedJobs();
+      });
+    }
     socket.on('connect', () => {
       socket.emit('join_thread', currentThreadId);
     });
@@ -885,20 +891,24 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
     }
   };
 
+  const inboxVersion = React.useRef(0);
   const fetchVendorRFQs = async () => {
+    const version = ++inboxVersion.current;
     if (!vendorProfile?.id) return;
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
+      const token = typeof window !== 'undefined' ? (localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token')) : null;
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
       const res = await fetch(`${API_BASE}/api/v1/rfq/vendor/inbox?vendorId=${vendorProfile.id}`, { headers });
       const data = await res.json();
+      if (version !== inboxVersion.current) return;
       if (data.success && Array.isArray(data.rfqs)) {
         setVendorRFQs(data.rfqs);
       } else {
         setVendorRFQs([]);
       }
     } catch (e) {
+      if (version !== inboxVersion.current) return;
       console.error('fetchVendorRFQs error:', e);
       setVendorRFQs([]);
     }
@@ -909,7 +919,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
     if (!respondingRFQ || !rfqQuotedPrice) return;
     setSubmittingRFQQuote(true);
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
+      const token = typeof window !== 'undefined' ? (localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token')) : null;
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
       const res = await fetch(`${API_BASE}/api/v1/rfq/${respondingRFQ.id}/respond`, {
@@ -944,7 +954,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   const fetchVendorRequests = async () => {
     if (!vendorProfile) return;
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
+      const token = typeof window !== 'undefined' ? (localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token')) : null;
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
       const res = await fetch(`${API_BASE}/api/v1/vendors/requests?vendorId=${vendorProfile.id}&city=${encodeURIComponent(vendorProfile.city || '')}`, { headers });
@@ -963,7 +973,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
   const fetchVendorQuotes = async () => {
     if (!vendorProfile) return;
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('hipro_auth_token') : null;
+      const token = typeof window !== 'undefined' ? (localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token')) : null;
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
       const res = await fetch(`${API_BASE}/api/v1/vendors/my-quotes?vendorId=${vendorProfile.id}`, { headers });
@@ -2895,7 +2905,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-mono text-xs font-bold text-slate-800">{rfq.rfqNumber || rfq.id}</span>
                               <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${getStatusColor(rfq.status)}`}>
-                                {rfq.status === 'ASSIGNED' ? 'AWARDED' : rfq.status}
+                                {['ACCEPTED','ASSIGNED'].includes(rfq.status) ? 'AWARDED' : rfq.status}
                               </span>
                               <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                                 {isMat ? 'MATERIAL' : 'LABOR'}
@@ -2923,7 +2933,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                               onClick={() => setActiveTab('rfqs')}
                               className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-800"
                             >
-                              {rfq.status === 'SENT' ? t('Quote Now', 'कोटेशन दें') : t('View RFQ', 'RFQ देखें')}
+                              {['SENT','VIEWED'].includes(rfq.status) ? t('Quote Now', 'कोटेशन दें') : t('View RFQ', 'RFQ देखें')}
                             </button>
                           </div>
                         </div>
@@ -2965,7 +2975,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                     const mat = rfq.materialRequirement;
                     const lab = rfq.laborRequirement;
                     const lead = mat?.requirementAnalysis?.lead || lab?.requirementAnalysis?.lead;
-                    const isPending = rfq.status === 'SENT';
+                    const isPending = ['SENT','VIEWED'].includes(rfq.status);
 
                     return (
                       <div
@@ -2993,11 +3003,11 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                               </p>
                             </div>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                              rfq.status === 'ASSIGNED' ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' :
+                              ['ACCEPTED','ASSIGNED'].includes(rfq.status) ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' :
                               rfq.status === 'QUOTED' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
                               'bg-amber-100 text-amber-800 border border-amber-300 animate-pulse'
                             }`}>
-                              {rfq.status === 'ASSIGNED' ? 'AWARDED' : rfq.status}
+                              {['ACCEPTED','ASSIGNED'].includes(rfq.status) ? 'AWARDED' : rfq.status}
                             </span>
                           </div>
 
@@ -3039,7 +3049,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                             )}
                           </div>
 
-                          {rfq.status !== 'SENT' && (
+                          {!['SENT','VIEWED'].includes(rfq.status) && (
                             <div className="bg-emerald-50/60 border border-emerald-200 rounded-lg p-3 text-xs space-y-1">
                               <div className="flex justify-between items-center gap-2">
                                 <span className="text-emerald-700 font-medium">Your Quoted Price:</span>
@@ -3081,7 +3091,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                             </button>
                           ) : (
                             <span className="text-xs font-semibold text-slate-600">
-                              {rfq.status === 'ASSIGNED' ? '🎉 Winning Contract' : 'Quote Submitted'}
+                              {['ACCEPTED','ASSIGNED'].includes(rfq.status) ? '🎉 Winning Contract' : 'Quote Submitted'}
                             </span>
                           )}
                         </div>

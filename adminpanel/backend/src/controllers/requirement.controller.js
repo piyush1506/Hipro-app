@@ -1,3 +1,4 @@
+const { runTransaction, fail, report } = require('../services/procurementTransaction');
 const prisma = require('../prisma');
 const { isAdventureItem } = require('../utils/domainScope');
 const { canonicalCityName } = require('../utils/city');
@@ -122,9 +123,10 @@ async function createRequirementAnalysis(req, res) {
       });
     }
 
+    if (!Array.isArray(materials) || !Array.isArray(labors)) fail(400, 'Invalid BOQ lines.');
     const engineerId = req.user.staffId || req.user.id;
     const engineerName = req.user.name || 'Civil Engineer';
-    const materialCreateRows = materials.map(m => ({
+    const materialCreateRows = materials.map((m) => ({
       materialName: m.materialName || 'Material Item',
       materialCategory: m.materialCategory || 'General',
       specification: m.specification || null,
@@ -134,7 +136,7 @@ async function createRequirementAnalysis(req, res) {
       notes: m.notes || null,
       status: 'PENDING'
     }));
-    const laborCreateRows = labors.map(l => ({
+    const laborCreateRows = labors.map((l) => ({
       laborType: l.laborType || 'Mason',
       laborCategory: l.laborCategory || 'Civil',
       numberOfWorkers: parseInt(l.numberOfWorkers, 10) || 1,
@@ -145,87 +147,127 @@ async function createRequirementAnalysis(req, res) {
       status: 'PENDING'
     }));
 
-    const existingAnalysis = await prisma.requirementAnalysis.findUnique({
-      where: { leadId: lead.id }
-    });
-
-    const analysis = existingAnalysis
-      ? await prisma.$transaction(async (tx) => {
-          await tx.materialRequirement.deleteMany({ where: { requirementAnalysisId: existingAnalysis.id } });
-          await tx.laborRequirement.deleteMany({ where: { requirementAnalysisId: existingAnalysis.id } });
-          return tx.requirementAnalysis.update({
-            where: { id: existingAnalysis.id },
-            data: {
-              engineerId,
-              siteNotes: siteNotes || null,
-              sitePhotos: Array.isArray(sitePhotos) ? sitePhotos : existingAnalysis.sitePhotos,
-              siteVideos: Array.isArray(siteVideos) ? siteVideos : existingAnalysis.siteVideos,
-              inspectionDate: inspectionDate ? new Date(inspectionDate) : new Date(),
-              estimatedBudget: estimatedBudget ? parseFloat(estimatedBudget) : null,
-              estimatedDuration: estimatedDuration || null,
-              materialRequirements: { create: materialCreateRows },
-              laborRequirements: { create: laborCreateRows }
-            },
-            include: {
-              engineer: { select: { id: true, name: true, phone: true } },
-              materialRequirements: true,
-              laborRequirements: true
-            }
-          });
-        })
-      : await prisma.requirementAnalysis.create({
+    const analysis = await runTransaction(async (tx) => {
+      const lines = { include: { _count: { select: { rfqs: true } } } };
+      const existing = await tx.requirementAnalysis.findUnique({
+        where: { leadId: lead.id },
+        include: { materialRequirements: lines, laborRequirements: lines }
+      });
+      const version = req.body.analysisVersion;
+      if (version !== undefined && (existing?.updatedAt.toISOString() ?? null) !== version)
+        fail(409, 'This BOQ has changed. Reload it before saving.');
+      const data = {
+        engineerId,
+        siteNotes: siteNotes || null,
+        sitePhotos: Array.isArray(req.body.sitePhotos) ? sitePhotos : existing?.sitePhotos || [],
+        siteVideos: Array.isArray(req.body.siteVideos) ? siteVideos : existing?.siteVideos || [],
+        inspectionDate: inspectionDate ? new Date(inspectionDate) : existing?.inspectionDate || new Date(),
+        estimatedBudget: estimatedBudget ? Number(estimatedBudget) : null,
+        estimatedDuration: estimatedDuration || null
+      };
+      const include = {
+        engineer: { select: { id: true, name: true, phone: true } },
+        materialRequirements: true,
+        laborRequirements: true
+      };
+      if (!existing) {
+        if (!materials.length && !labors.length) fail(400, 'Enter a material or labour line.');
+        if ([...materials, ...labors].some((row) => row.id))
+          fail(409, 'BOQ lines belong to another lead. Reload the form.');
+        const created = await tx.requirementAnalysis.create({
           data: {
+            ...data,
             leadId: lead.id,
-            engineerId,
-            siteNotes: siteNotes || null,
-            sitePhotos: Array.isArray(sitePhotos) ? sitePhotos : [],
-            siteVideos: Array.isArray(siteVideos) ? siteVideos : [],
-            inspectionDate: inspectionDate ? new Date(inspectionDate) : new Date(),
-            estimatedBudget: estimatedBudget ? parseFloat(estimatedBudget) : null,
-            estimatedDuration: estimatedDuration || null,
             materialRequirements: { create: materialCreateRows },
             laborRequirements: { create: laborCreateRows }
           },
-          include: {
-            engineer: { select: { id: true, name: true, phone: true } },
-            materialRequirements: true,
-            laborRequirements: true
+          include
+        });
+        await tx.lead.update({
+          where: { id: lead.id },
+          data: {
+            status: 'REQUIREMENTS_CREATED',
+            statusHistory: {
+              create: {
+                fromStatus: lead.status,
+                toStatus: 'REQUIREMENTS_CREATED',
+                changedBy: engineerName,
+                notes: 'Created material and labour BOQ'
+              }
+            }
           }
         });
-
-    // Advance Lead status to REQUIREMENTS_CREATED
-    await prisma.lead.update({
-      where: { id: lead.id },
-      data: {
-        status: 'REQUIREMENTS_CREATED',
-        statusHistory: {
-          create: {
-            fromStatus: lead.status,
-            toStatus: 'REQUIREMENTS_CREATED',
-            changedBy: engineerName,
-            notes: `Requirement analysis created by Civil Engineer ${engineerName} (${materials.length} material items, ${labors.length} labor trades)`
+        return created;
+      }
+      const awarded = [...existing.materialRequirements, ...existing.laborRequirements].some(
+        (r) => r.assignedVendorId
+      );
+      async function reconcile(table, previous, submitted, rows) {
+        const remaining = new Map(previous.map((row) => [row.id, row]));
+        const locked = (r) => r._count.rfqs > 0 || r.assignedVendorId || r.status !== 'PENDING';
+        for (const [index, row] of rows.entries()) {
+          const id = submitted[index].id;
+          if (!id) {
+            if (awarded) fail(409, 'Cannot add new lines after a vendor award.');
+            await table.create({ data: { ...row, requirementAnalysisId: existing.id } });
+            continue;
           }
+          const old = remaining.get(id);
+          if (!old) fail(409, 'Unknown or repeated BOQ line. Reload the selected lead.');
+          remaining.delete(id);
+          const changes = { ...row };
+          delete changes.status;
+          if (locked(old)) {
+            const changed = Object.entries(changes).some(([key, value]) => {
+              if (key === 'skillLevel' && !old[key] && !submitted[index].skillLevel) return false;
+              if (key === 'estimatedRate') return Number(old[key] ?? 0) !== Number(value ?? 0);
+              return (old[key] ?? '') !== (value ?? '');
+            });
+            if (changed) fail(409, 'A line with an RFQ or award cannot be changed. Keep its original scope.');
+          } else await table.update({ where: { id }, data: changes });
+        }
+        for (const old of remaining.values()) {
+          if (locked(old) || awarded) fail(409, 'Cannot remove a line with RFQs or from an awarded BOQ.');
+          await table.delete({ where: { id: old.id } });
         }
       }
+      if (
+        !(req.body.materials ?? existing.materialRequirements).length &&
+        !(req.body.labors ?? existing.laborRequirements).length
+      ) {
+        if (
+          existing.materialRequirements.some((r) => r._count.rfqs) ||
+          existing.laborRequirements.some((r) => r._count.rfqs)
+        )
+          fail(409, 'Cannot remove lines with RFQs.');
+        fail(400, 'Keep at least one BOQ line.');
+      }
+      if (Array.isArray(req.body.materials))
+        await reconcile(tx.materialRequirement, existing.materialRequirements, materials, materialCreateRows);
+      if (Array.isArray(req.body.labors))
+        await reconcile(tx.laborRequirement, existing.laborRequirements, labors, laborCreateRows);
+      return tx.requirementAnalysis.update({ where: { id: existing.id }, data, include });
     });
 
     // Sync linked ServiceRequest status if still awaiting estimation
     const targetRequestId = linkedRequest?.id || lead.originalRequestId;
     if (targetRequestId) {
-      await prisma.serviceRequest.updateMany({
-        where: {
-          id: targetRequestId,
-          status: { in: ['SUBMITTED', 'AUDIT_SCHEDULED', 'SITE_AUDIT'] }
-        },
-        data: { status: 'ESTIMATING' }
-      }).catch(() => {});
+      await prisma.serviceRequest
+        .updateMany({
+          where: {
+            id: targetRequestId,
+            status: { in: ['SUBMITTED', 'AUDIT_SCHEDULED', 'SITE_AUDIT'] }
+          },
+          data: { status: 'ESTIMATING' }
+        })
+        .catch(() => {});
     }
 
     // Notify Purchase Person & Super Admin in real-time
     try {
       const io = req.app.get('io');
       if (io) {
-        io.emit('requirements_created', {
+        io.to('procurement').emit('requirements_created', {
           leadId: lead.id,
           leadNumber: lead.leadNumber,
           engineerName,
@@ -241,6 +283,7 @@ async function createRequirementAnalysis(req, res) {
       analysis
     });
   } catch (error) {
+    if (error.httpStatus) return report(res, error);
     console.error('Create requirement analysis error:', error);
     return res.status(500).json({
       success: false,
@@ -297,7 +340,9 @@ async function getRequirementsByLead(req, res) {
                 assignedVendor: { select: { id: true, name: true, businessName: true, phone: true } },
                 rfqs: {
                   include: {
-                    vendor: { select: { id: true, name: true, businessName: true, rating: true, phone: true } }
+                    vendor: {
+                      select: { id: true, name: true, businessName: true, rating: true, phone: true }
+                    }
                   }
                 }
               }
@@ -307,7 +352,9 @@ async function getRequirementsByLead(req, res) {
                 assignedVendor: { select: { id: true, name: true, businessName: true, phone: true } },
                 rfqs: {
                   include: {
-                    vendor: { select: { id: true, name: true, businessName: true, rating: true, phone: true } }
+                    vendor: {
+                      select: { id: true, name: true, businessName: true, rating: true, phone: true }
+                    }
                   }
                 }
               }
@@ -369,7 +416,15 @@ async function addMaterialItem(req, res) {
 async function addLaborItem(req, res) {
   try {
     const { analysisId } = req.params;
-    const { laborType, laborCategory, numberOfWorkers, durationDays, skillLevel, description, estimatedRate } = req.body;
+    const {
+      laborType,
+      laborCategory,
+      numberOfWorkers,
+      durationDays,
+      skillLevel,
+      description,
+      estimatedRate
+    } = req.body;
 
     const item = await prisma.laborRequirement.create({
       data: {
@@ -396,4 +451,3 @@ module.exports = {
   addMaterialItem,
   addLaborItem
 };
-
