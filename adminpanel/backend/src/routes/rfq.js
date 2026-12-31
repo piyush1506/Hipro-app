@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const {
+  receiveRFQs, resendRFQ,
   matchingVendors,
   sendRFQ,
   getVendorRFQs,
@@ -11,7 +12,7 @@ const {
 const {
   authenticate,
   requirePermission,
-  requireVendor
+  requireApprovedVendor, requireVendor
 } = require('../middleware/auth');
 
 // Purchase Person / Civil Engineer sends RFQ to vendors
@@ -35,6 +36,8 @@ function canInvite(req, res, next) {
   });
 }
 router.post('/send', authenticate, canInvite, sendRFQ);
+router.post('/:id/resend', authenticate, canInvite, resendRFQ);
+router.post('/vendor/receipts', authenticate, requireVendor, requireApprovedVendor, receiveRFQs);
 
 // Vendor views their RFQs
 router.get('/vendor/inbox', authenticate, requireVendor, getVendorRFQs);

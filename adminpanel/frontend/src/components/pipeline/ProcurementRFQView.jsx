@@ -1,3 +1,4 @@
+import RfqDelivery from '../purchaser/RfqDelivery';
 import { ProcurementLanguage, useProcurementText } from '../../ProcurementLanguage';
 import React, { useState, useEffect } from 'react';
 import {
@@ -95,14 +96,14 @@ export default function ProcurementRFQView({
   };
 
   const requirementVersion = React.useRef(0);
-  const fetchRequirements = async (leadId) => {
+  const fetchRequirements = async (leadId, silent = false) => {
     const version = ++requirementVersion.current;
     const id = leadId || currentLead?.id || selectedLead?.id;
     if (!id) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const res = await fetch(`${API_BASE}/api/v1/requirements/lead/${id}`, { headers: getAuthHeaders() });
       const data = await res.json();
@@ -113,7 +114,7 @@ export default function ProcurementRFQView({
         setRequirementsData(null);
       }
     } catch (err) {
-      if (version !== requirementVersion.current) return;
+      if (silent || version !== requirementVersion.current) return;
       console.error('Fetch requirements error:', err);
       setRequirementsData(null);
     } finally {
@@ -200,7 +201,7 @@ export default function ProcurementRFQView({
       if (comparingReq && (!detail.requirementId || comparingReq.id === detail.requirementId)) {
         handleOpenCompareModal(comparingReq, comparingReq.type, true);
       }
-      if (currentLead?.id) fetchRequirements(currentLead.id);
+      if (currentLead?.id) fetchRequirements(currentLead.id, true);
     };
     window.addEventListener('hipro:procurement', reload);
     return () => window.removeEventListener('hipro:procurement', reload);
@@ -378,6 +379,8 @@ export default function ProcurementRFQView({
                       }`}>
                         {pt(m.status).replace(/_/g, ' ')}
                       </span>
+                      <RfqDelivery item={m} type="MATERIAL" api={API_BASE} headers={getAuthHeaders}
+                        refresh={()=>fetchRequirements(currentLead?.id,true)} />
                     </td>
                     <td className="py-3 px-4">
                       {m.assignedVendor ? (
@@ -402,7 +405,7 @@ export default function ProcurementRFQView({
                             className="py-1 px-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shadow-2xs transition-all flex items-center gap-1"
                           >
                             <Send className="w-3 h-3" />
-                            <span>{pt("Send RFQ")}</span>
+                            <span>{pt(m.rfqs?.length ? 'Invite more' : 'Send RFQ')}</span>
                           </button>
 
                           {m.status === 'QUOTATIONS_RECEIVED' || (m.rfqs && m.rfqs.length > 0) ? (
@@ -461,6 +464,8 @@ export default function ProcurementRFQView({
                       }`}>
                         {pt(l.status).replace(/_/g, ' ')}
                       </span>
+                      <RfqDelivery item={l} type="LABOR" api={API_BASE} headers={getAuthHeaders}
+                        refresh={()=>fetchRequirements(currentLead?.id,true)} />
                     </td>
                     <td className="py-3 px-4">
                       {l.assignedVendor ? (
@@ -485,7 +490,7 @@ export default function ProcurementRFQView({
                             className="py-1 px-2.5 rounded-lg bg-amber-800 hover:bg-amber-900 text-white font-bold text-xs shadow-2xs transition-all flex items-center gap-1"
                           >
                             <Send className="w-3 h-3" />
-                            <span>{pt("Send RFQ")}</span>
+                            <span>{pt(l.rfqs?.length ? 'Invite more' : 'Send RFQ')}</span>
                           </button>
 
                           {l.status === 'QUOTATIONS_RECEIVED' || (l.rfqs && l.rfqs.length > 0) ? (

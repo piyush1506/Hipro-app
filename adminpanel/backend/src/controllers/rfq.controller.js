@@ -108,6 +108,63 @@ function signal(req, room, event, payload) {
   }
 }
 
+function notifyInbox(req, r) {
+  signal(req, 'vendor_' + r.vendorId, 'new_rfq', {id:r.id});
+  Promise.resolve().then(() => require('../services/vendorPush').notifyVendor(r.vendorId, 'rfqs'))
+    .catch(error => console.warn('RFQ push unavailable', error.message));
+}
+
+// A receipt confirms that the vendor app loaded this send, not that a person read it.
+async function receiveRFQs(req, res) {
+  try {
+    const receipts = req.body?.receipts;
+    if (!req.vendorId || !Array.isArray(receipts) || !receipts.length || receipts.length > 100 ||
+        receipts.some(r => !r || typeof r.id !== 'string' || !r.id || !Number.isSafeInteger(r.version) || r.version < 0))
+      fail(400, 'Invalid RFQ receipts.');
+    const now = new Date();
+    const result = await prisma.rFQ.updateMany({
+      where: {
+        vendorId:req.vendorId, receivedAt:null, status:{in:['SENT','VIEWED']},
+        AND: [
+          {OR:receipts.map(r=>({id:r.id,resendCount:r.version}))},
+          {OR:[{expiresAt:null},{expiresAt:{gt:now}}]}
+        ]
+      },
+      data:{receivedAt:now}
+    });
+    if (result.count) signal(req,'procurement','rfq_changed',{});
+    return res.json({success:true,count:result.count});
+  } catch(error) {return report(res,error);}
+}
+
+async function resendRFQ(req,res) {
+  try {
+    const version = req.body?.version;
+    if (!Number.isSafeInteger(version) || version < 0) fail(400,'Refresh RFQ details.');
+    const updated = await runTransaction(async db => {
+      const r = await db.rFQ.findUnique({where:{id:req.params.id}, include:{vendor:true}});
+      if (!r) fail(404,'RFQ not found.');
+      if (r.type !== req.body.type) fail(400,'Incorrect RFQ type.');
+      const requirementId = r.materialRequirementId || r.laborRequirementId;
+      const {line} = await requirement(db,r.type,requirementId);
+      if (closed(line) || !active(r) || !['SENT','VIEWED'].includes(r.status) ||
+          line.rfqs.some(other=>other.status==='ACCEPTED'))
+        fail(409,'Only pending RFQs can be resent.');
+      if (!eligible(r.vendor,r.type,line)) fail(409,'Vendor is no longer eligible.');
+      if (r.resendCount !== version) fail(409,'Already resent. Refresh RFQ details.');
+      return db.rFQ.update({
+        where:{id:r.id},
+        data:{lastResentAt:new Date(),resendCount:{increment:1},receivedAt:null,status:'SENT'},
+        select:{id:true,rfqNumber:true,vendorId:true,materialRequirementId:true,laborRequirementId:true,
+          lastResentAt:true,resendCount:true,status:true,receivedAt:true}
+      });
+    });
+    notifyInbox(req,updated);
+    signal(req,'procurement','rfq_changed',{requirementId:updated.materialRequirementId || updated.laborRequirementId});
+    return res.json({success:true,rfq:updated});
+  } catch(error) {return report(res,error);}
+}
+
 async function sendRFQ(req, res) {
   try {
     const { type, requirementId, vendorIds, expiresAt } = req.body;
@@ -175,11 +232,7 @@ async function sendRFQ(req, res) {
       }
       return created;
     });
-    for (const r of rfqs) {
-      signal(req, 'vendor_' + r.vendorId, 'new_rfq', { id: r.id });
-      Promise.resolve().then(() => require('../services/vendorPush').notifyVendor(r.vendorId, 'rfqs'))
-        .catch(error => console.warn('RFQ push unavailable', error.message));
-    }
+    for (const r of rfqs) notifyInbox(req, r);
     signal(req, 'procurement', 'rfq_changed', { requirementId });
     const skipped = vendorIds.length - rfqs.length;
     return res
@@ -414,7 +467,8 @@ async function getVendorRFQs(req, res) {
     return res.status(200).json({
       success: true,
       count: rfqs.length,
-      rfqs: rfqs.map((r) => (openStatuses.includes(r.status) && !active(r) ? { ...r, status: 'EXPIRED' } : r))
+      rfqs: rfqs.sort((a,b) => (b.lastResentAt || b.sentAt) - (a.lastResentAt || a.sentAt))
+        .map((r) => (openStatuses.includes(r.status) && !active(r) ? { ...r, status: 'EXPIRED' } : r))
     });
   } catch (error) {
     console.error('Get vendor RFQs error:', error);
@@ -479,6 +533,7 @@ async function compareRFQsForRequirement(req, res) {
 }
 
 module.exports = {
+  receiveRFQs, resendRFQ,
   matchingVendors,
   sendRFQ,
   getVendorRFQs,

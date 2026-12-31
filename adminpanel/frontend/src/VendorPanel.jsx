@@ -247,11 +247,11 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
     }
     for (const rfq of vendorRFQs || []) {
       items.push({
-        id: `rfq_${rfq.id}`,
+        id: `rfq_${rfq.id}${rfq.resendCount ? "_"+rfq.resendCount : ""}`,
         tab: 'rfqs',
         title: t('New RFQ Received', 'नया RFQ प्राप्त हुआ'),
         body: `${rfq.rfqNumber || ''} • ${b(rfq.title || rfq.materialRequirement?.materialName || rfq.laborRequirement?.laborType || 'Procurement RFQ')}${workQuantity(rfq, b) ? ' • ' + workQuantity(rfq, b) : ''}`.trim(),
-        time: rfq.sentAt || rfq.createdAt || null,
+        time: rfq.lastResentAt || rfq.sentAt || rfq.createdAt || null,
         badge: rfq.status || 'OPEN',
       });
     }
@@ -934,6 +934,14 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
       }
       setInboxError('');
       setVendorRFQs(data.rfqs);
+      const receipts = data.rfqs.filter(r => !r.receivedAt && ['SENT','VIEWED'].includes(r.status))
+        .map(r => ({id:r.id,version:r.resendCount || 0}));
+      for (let i=0; i<receipts.length; i+=100) {
+        if (version !== inboxVersion.current) break;
+        await fetch(API_BASE + '/api/v1/rfq/vendor/receipts', {
+          method:'POST',headers,body:JSON.stringify({receipts:receipts.slice(i,i+100)})
+        }).catch(()=>null); // The next inbox sync retries missing receipts.
+      }
     } catch (e) {
       if (version !== inboxVersion.current) return;
       setInboxError(e instanceof SyntaxError ? b("RFQ inbox unavailable. Please retry.") : e.message);
@@ -3132,7 +3140,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
                         <div className="pt-4 mt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[10px] text-slate-400">
-                            {b("Sent:")} {new Date(rfq.sentAt).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                            {b("Sent:")} {new Date(rfq.lastResentAt || rfq.sentAt).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                           </span>
                           {isPending ? (
                             <button

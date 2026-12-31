@@ -829,6 +829,9 @@ model RFQ {
 
     attachments           String[]             @default([])
 
+    receivedAt            DateTime?
+    lastResentAt          DateTime?
+    resendCount           Int                  @default(0)
     sentAt                DateTime             @default(now())
     expiresAt             DateTime?
     updatedAt             DateTime             @updatedAt

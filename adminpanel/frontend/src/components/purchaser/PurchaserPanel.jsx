@@ -1,3 +1,4 @@
+import RfqDelivery from '../purchaser/RfqDelivery';
 import { ProcurementLanguage, useProcurementText } from '../../ProcurementLanguage';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -109,14 +110,14 @@ export default function PurchaserPanel({
   };
 
   const requirementVersion = React.useRef(0);
-  const fetchRequirements = async (leadId) => {
+  const fetchRequirements = async (leadId, silent = false) => {
     const version = ++requirementVersion.current;
     if (!leadId) {
       setMaterials([]);
       setLabors([]);
       return;
     }
-    setLoadingReqs(true);
+    if (!silent) setLoadingReqs(true);
     try {
       const res = await fetch(`${API_BASE}/api/v1/requirements/lead/${leadId}`, {
         headers: authHeaders(),
@@ -137,7 +138,7 @@ export default function PurchaserPanel({
       setMaterials(Array.isArray(mats) ? mats : []);
       setLabors(Array.isArray(labs) ? labs : []);
     } catch {
-      if (version !== requirementVersion.current) return;
+      if (silent || version !== requirementVersion.current) return;
       setMaterials([]);
       setLabors([]);
     } finally {
@@ -149,6 +150,7 @@ export default function PurchaserPanel({
     setLoading(true);
     await Promise.all([
       fetchLeads(),
+      selectedLeadId ? fetchRequirements(selectedLeadId,true) : Promise.resolve(),
       fetchVendors ? fetchVendors() : Promise.resolve(),
       fetchQuotations ? fetchQuotations() : Promise.resolve(),
     ]);
@@ -292,7 +294,7 @@ export default function PurchaserPanel({
       if (compareTarget && (!detail.requirementId || compareTarget.id === detail.requirementId)) {
         openCompareModal(compareTarget, compareTarget.type, true);
       }
-      if (currentLead?.id) fetchRequirements(currentLead.id);
+      if (currentLead?.id) fetchRequirements(currentLead.id, true);
     };
     window.addEventListener('hipro:procurement', reload);
     return () => window.removeEventListener('hipro:procurement', reload);
@@ -363,6 +365,8 @@ export default function PurchaserPanel({
           </span>
         </div>
 
+        <RfqDelivery item={item} type={type} api={API_BASE} headers={authHeaders}
+          refresh={()=>fetchRequirements(selectedLeadId,true)} />
         <div className="flex items-center gap-2 pt-0.5">
           <button
             type="button"
@@ -371,7 +375,7 @@ export default function PurchaserPanel({
             className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#007AFF] text-white text-xs font-medium hover:bg-blue-600"
           >
             <Send className="w-3.5 h-3.5" />
-            {pt("Send RFQ")}
+            {pt(item.rfqs?.length ? 'Invite more' : 'Send RFQ')}
           </button>
           <button
             type="button"
