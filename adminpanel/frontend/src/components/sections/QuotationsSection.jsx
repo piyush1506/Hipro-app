@@ -40,6 +40,17 @@ function getAuthHeaders() {
   return headers;
 }
 
+function getQuotePaidAmount(quote) {
+  if (!quote) return 0;
+  const direct = Number(quote.paidAmount ?? quote.onlinePaidAmount ?? 0);
+  if (Number.isFinite(direct) && direct > 0) return Math.round(direct);
+  const ps = String(quote.paymentStatus || '').toUpperCase();
+  if (ps === 'PAID' || ps === 'PARTIAL' || ps === 'COMPLETED') {
+    return getQuoteAdvanceAmount(quote);
+  }
+  return 0;
+}
+
 function getQuoteAdvanceAmount(quote) {
   if (!quote) return 0;
   const pct = quote.advancePercentage || 50;
@@ -188,6 +199,11 @@ function CustomerQuoteModal({
                     <div className="text-sm font-mono font-semibold text-blue-700">
                       {formatINR(advanceAmt)} ({quote.advancePercentage || 50}%)
                     </div>
+                    {getQuotePaidAmount(quote) > 0 && (
+                      <div className="mt-1 text-xs font-mono font-semibold text-emerald-700">
+                        Paid: {formatINR(getQuotePaidAmount(quote))} • Balance: {formatINR(Math.max(0, (quote.grandtotal || 0) - getQuotePaidAmount(quote)))}
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -652,8 +668,10 @@ export default function QuotationsSection(props) {
                           <div className="text-slate-600 text-[11.5px]">
                             Adv: {formatINR(advanceAmt)} ({q.advancePercentage || 50}%)
                           </div>
-                          {String(q.paymentStatus || '').toUpperCase() === 'PAID' ? (
-                            <div className="text-[10.5px] font-semibold text-emerald-700 mt-0.5">Advance Paid</div>
+                          {getQuotePaidAmount(q) > 0 ? (
+                            <div className="text-[10.5px] font-semibold text-emerald-700 mt-0.5">
+                              Paid: {formatINR(getQuotePaidAmount(q))}{q.grandtotal > getQuotePaidAmount(q) ? ` • Bal: ${formatINR(q.grandtotal - getQuotePaidAmount(q))}` : ''}
+                            </div>
                           ) : (
                             <div className="text-[10.5px] font-medium text-amber-700 mt-0.5">Advance Unpaid</div>
                           )}
