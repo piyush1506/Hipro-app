@@ -615,7 +615,8 @@ model StaffMember {
     verifiedLeads       Lead[]              @relation("LeadVerifiedBy")
     assignedLeads       Lead[]              @relation("LeadAssignedTo")
     requirementAnalyses RequirementAnalysis[]
-    rfqsSent            RFQ[]
+    rfqsSent            RFQ[] @relation("Sender")
+    awards              RFQ[] @relation("Purchaser")
     projectsManaged     Project[]
 
     @@index([email])
@@ -806,8 +807,12 @@ model RFQ {
     laborRequirementId    String?
     laborRequirement      LaborRequirement?    @relation(fields: [laborRequirementId], references: [id], onDelete: Cascade)
 
+    workDueDate           String?
+    workStartedAt         DateTime?
+    purchaserId           String?
+    purchaser             StaffMember? @relation("Purchaser", fields: [purchaserId], references: [id], onDelete: SetNull)
     sentById              String
-    sentBy                StaffMember          @relation(fields: [sentById], references: [id], onDelete: Restrict)
+    sentBy                StaffMember          @relation("Sender", fields: [sentById], references: [id], onDelete: Restrict)
 
     vendorId              String
     vendor                Vendor               @relation(fields: [vendorId], references: [id], onDelete: Cascade)
@@ -899,6 +904,7 @@ model CategoryApiMapping {
 // ==========================================
 model VendorRequirementDispatch {
     id                    String          @id @default(uuid())
+    workStartedAt         DateTime?
     dispatchNumber        String          @unique // e.g. "REQ-DISP-2026-001"
     vendorId              String
     vendor                Vendor          @relation(fields: [vendorId], references: [id], onDelete: Cascade)

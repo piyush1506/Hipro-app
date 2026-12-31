@@ -940,6 +940,25 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
     }
   };
 
+  const [startingWork, setStartingWork] = useState(null);
+  const startAward = async id => {
+    setStartingWork(id);
+    try {
+      const token = localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token');
+      const res = await fetch(API_BASE + '/api/v1/vendors/my-jobs/awards/' + id + '/start', {
+        method: 'PATCH', headers: token ? {Authorization:'Bearer ' + token} : {}
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      alert(t('Could not start work. Check the latest assignment.', 'काम शुरू नहीं हुआ। असाइनमेंट जाँचें।'));
+    } finally {
+      await fetchAssignedJobs();
+      setStartingWork(null);
+    }
+  };
+  const workDate = value => new Date(value).toLocaleDateString('en-IN', {
+    day:'numeric', month:'short', year:'numeric', timeZone:'Asia/Kolkata'
+  });
   const fetchAssignedJobs = async () => {
     if (!vendorProfile) return;
     try {
@@ -2938,10 +2957,42 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                         </div>
                       </div>
                       <div className="space-y-3">
+                        {!job.awardId && <>
                         <div className="flex items-center gap-2"><User className="w-3.5 h-3.5 text-slate-400" /><span className="text-sm text-slate-700">{job.customerName || 'Customer'}</span></div>
                         <div className="flex items-center gap-2"><MapPin className="w-3.5 h-3.5 text-slate-400" /><span className="text-sm text-slate-700 truncate">{job.addressline || 'Address to be confirmed'}</span></div>
                         <div className="flex items-center gap-2"><Phone className="w-3.5 h-3.5 text-slate-400" /><a href={`tel:${job.customerPhone || ''}`} className="text-sm text-slate-700 font-medium">{job.customerPhone || 'N/A'}</a></div>
-                        <div className="flex items-center gap-2"><Calendar className="w-3.5 h-3.5 text-slate-400" /><span className="text-sm text-slate-700">{job.preferredDate || 'TBD'}</span></div>
+                          {!job.dispatchId &&                         <div className="flex items-center gap-2"><Calendar className="w-3.5 h-3.5 text-slate-400" /><span className="text-sm text-slate-700">{job.preferredDate || 'TBD'}</span></div>
+}
+                        </>}
+                        {(job.awardId || job.dispatchId) && (
+                          <div className="rounded-xl bg-blue-50 p-3 space-y-2 text-sm text-slate-700">
+                            <h4 className="font-semibold text-slate-900">{t('Work details','काम की जानकारी')}</h4>
+                            {job.awardId && <>
+                              <div className="flex flex-wrap justify-between gap-1">
+                                <span>{t('Purchaser','खरीदार')}</span><strong>{job.purchaserName || '—'}</strong>
+                              </div>
+                              <div className="flex flex-wrap justify-between gap-1">
+                                <span>{t('Purchaser phone','खरीदार का फोन')}</span>
+                                {job.purchaserPhone ? <a className="font-semibold text-blue-700 underline" href={'tel:' + job.purchaserPhone}>{job.purchaserPhone}</a> : '—'}
+                              </div>
+                            </>}
+                            <div className="flex flex-wrap justify-between gap-1">
+                              <span>{t('Work started','काम शुरू')}</span>
+                              <strong>{job.workStartedAt ? workDate(job.workStartedAt) :
+                                ['IN_PROGRESS','COMPLETED','ACTIVE'].includes(job.status) ? t('Not recorded','दर्ज नहीं') : t('Not started','शुरू नहीं हुआ')}</strong>
+                            </div>
+                            <div className="flex flex-wrap justify-between gap-1">
+                              <span>{t('Complete by','पूरा करने की तारीख')}</span>
+                              <strong>{job.workDueDate ? workDate(job.workDueDate) : t('Not set','तय नहीं')}</strong>
+                            </div>
+                            {job.awardId && job.status === 'VENDOR_ASSIGNED' && !job.workStartedAt && (
+                              <button type="button" disabled={!!startingWork} onClick={() => startAward(job.awardId)}
+                                className="w-full py-3 rounded-xl bg-blue-600 text-white font-semibold disabled:opacity-50">
+                                {startingWork === job.awardId ? '…' : t('Mark Work Started','काम शुरू करें')}
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <div className="mt-5 pt-4 border-t border-slate-100 space-y-2.5">
                         <div className="grid grid-cols-2 gap-2">

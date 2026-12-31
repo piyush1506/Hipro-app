@@ -83,6 +83,14 @@ const { subscription } = require('../services/vendorPush');
 router.get('/push', authenticate, requireVendor, subscription);
 router.post('/push', authenticate, requireVendor, subscription);
 router.delete('/push', authenticate, requireVendor, subscription);
+router.patch('/my-jobs/awards/:id/start', authenticate, requireVendor, requireApprovedVendor, async (req, res, next) => {
+  try {
+    const started = await require('../services/workSchedule').startAward(prisma, req.vendorId, req.params.id);
+    if (!started) return res.status(409).json({message:'Work already started or no longer assigned.'});
+    res.json({success:true});
+  } catch (error) { next(error); }
+});
+
 router.get('/my-jobs', authenticate, requireVendor, preventVendorIDOR, (req, res, next) => {
   if (req.query.sessionOnly === '1') return res.json({ success: true });
   return requireApprovedVendor(req, res, next);

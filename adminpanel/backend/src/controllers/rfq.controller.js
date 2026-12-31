@@ -236,6 +236,10 @@ async function respondToRFQ(req, res) {
 
 async function assignVendorRFQ(req, res) {
   try {
+    const workDueDate = req.body?.workDueDate ?? null;
+    if (!require('../services/workSchedule').validDeadline(workDueDate))
+      fail(400, 'Choose today or a future completion date.');
+    const purchaserId = req.user?.role === 'PURCHASE_PERSON' ? req.user.staffId : undefined;
     const { id } = req.params;
     const result = await runTransaction(async (db) => {
       const r = await db.rFQ.findUnique({ where: { id }, include: { vendor: true } });
@@ -254,7 +258,7 @@ async function assignVendorRFQ(req, res) {
         line.rfqs.some((other) => other.status === 'ACCEPTED')
       )
         fail(409, 'Select a current quotation from an approved vendor.');
-      await db.rFQ.update({ where: { id }, data: { status: 'ACCEPTED' } });
+      await db.rFQ.update({ where: { id }, data: { status: 'ACCEPTED', workDueDate: workDueDate || null, purchaserId } });
       await db.rFQ.updateMany({
         where: { ...where, id: { not: id }, status: { in: openStatuses } },
         data: { status: 'REJECTED' }

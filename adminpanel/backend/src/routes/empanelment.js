@@ -1203,10 +1203,13 @@ router.patch('/requirements/:id/status', authenticate, async (req, res) => {
     const updated = await prisma.vendorRequirementDispatch.update({
       where: {
         id: req.params.id,
+        ...(nextStatus === 'IN_PROGRESS' ? { workStartedAt: null } : {}),
         ...(!isAdmin ? { vendorId: req.user.vendorId || req.user.id, status: { in: allowedFrom[nextStatus] } } : {}),
       },
       data: {
         ...(nextStatus ? { status: nextStatus } : {}),
+        ...(nextStatus === 'IN_PROGRESS' ? { workStartedAt: new Date() } : {}),
+        ...(nextStatus === 'ASSIGNED' ? { workStartedAt: null } : {}),
         ...(budgetAmount !== undefined && budgetAmount !== '' ? { budgetAmount: parseFloat(budgetAmount) } : {}),
         ...(notes !== undefined ? { notes: String(notes) } : {}),
       },

@@ -1,6 +1,7 @@
 // Build the same work list for the authenticated vendor and admin detail page.
 async function listVendorJobs(db, vendorId) {
   if (!vendorId) throw new Error('Vendor identity required');
+  const contact = {select:{name:true, phone:true, isActive:true, role:{select:{name:true}}}};
   const [requests, orders, awards, directBookings] = await Promise.all([
     db.serviceRequest.findMany({
       where: { vendorId },
@@ -18,7 +19,7 @@ async function listVendorJobs(db, vendorId) {
     }),
     db.rFQ.findMany({
       where: { vendorId, status: 'ACCEPTED' },
-      include: { materialRequirement: true, laborRequirement: true },
+      include: { materialRequirement: true, laborRequirement: true, purchaser: contact, sentBy: contact },
     }),
     db.directBooking?.findMany
       ? db.directBooking.findMany({
@@ -44,7 +45,7 @@ async function listVendorJobs(db, vendorId) {
     const request = linked.get(d.serviceRequestId);
     if (request) linked.delete(d.serviceRequestId);
     return {
-      ...request, id: 'dispatch-' + d.id, dispatchId: d.id, requestNumber: d.dispatchNumber,
+      ...request, id: 'dispatch-' + d.id, dispatchId: d.id, workStartedAt: d.workStartedAt, workDueDate: d.targetDate?.toISOString().slice(0,10), requestNumber: d.dispatchNumber,
       serviceName: d.title, scope: d.scopeOfWork, status: d.status,
       preferredDate: d.targetDate?.toISOString().slice(0, 10) || request?.preferredDate, projectName: d.projectName, addressline: d.location || request?.addressline || d.city,
       quotePrice: request?.quotePrice ?? d.budgetAmount, budgetOnly: request?.quotePrice == null,
@@ -76,8 +77,14 @@ async function listVendorJobs(db, vendorId) {
   for (const award of awards) {
     const req = award.materialRequirement || award.laborRequirement;
     if (req?.assignedVendorId !== vendorId || req.status === 'CANCELLED') continue;
+    const buyer = award.purchaser || award.sentBy;
+    const showBuyer = buyer?.isActive && buyer.role?.name === 'PURCHASE_PERSON';
     jobs.push({
-      id: 'rfq-' + award.id, requestNumber: award.rfqNumber, status: req.status,
+      id: 'rfq-' + award.id, requestNumber: award.rfqNumber, awardId: award.id,
+      purchaserName: showBuyer ? buyer.name : null, purchaserPhone: showBuyer ? buyer.phone : null,
+      workDueDate: award.workDueDate, workStartedAt: award.workStartedAt,
+      status: req.status === 'VENDOR_ASSIGNED' && award.workStartedAt ? 'IN_PROGRESS' :
+        ['DELIVERED','COMPLETED'].includes(req.status) ? 'COMPLETED' : req.status,
       serviceName: req.materialName || req.laborType, scope: req.specification || req.description,
       quotePrice: req.assignedPrice ?? award.quotedPrice, createdAt: req.assignedAt || award.sentAt,
       updatedAt: req.updatedAt || award.updatedAt,

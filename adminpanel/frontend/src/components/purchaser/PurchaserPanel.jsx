@@ -58,7 +58,10 @@ export default function PurchaserPanel({
 
   // Compare Quotes Modal
   const [compareTarget, setCompareTarget] = useState(null);
+  const [workDueDate, setWorkDueDate] = useState('');
+  const todayIST = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Kolkata'}).format(new Date());
   const [rfqQuotes, setRfqQuotes] = useState([]);
+  const awardedQuote = rfqQuotes.find(q => q.status === 'ACCEPTED');
   const [loadingCompare, setLoadingCompare] = useState(false);
   const [assigningRfqId, setAssigningRfqId] = useState(null);
 
@@ -261,6 +264,7 @@ export default function PurchaserPanel({
 
   const compareVersion = React.useRef(0);
   const openCompareModal = async (reqItem, type, refresh = false) => {
+    if (!refresh) setWorkDueDate('');
     const version = ++compareVersion.current;
     if (!refresh) setRfqQuotes([]);
     if (!refresh) setCompareTarget({ ...reqItem, type });
@@ -297,6 +301,7 @@ export default function PurchaserPanel({
     try {
       const res = await fetch(`${API_BASE}/api/v1/rfq/${rfqId}/assign`, {
         method: 'PATCH',
+        body: JSON.stringify({workDueDate: workDueDate || null}),
         headers: authHeaders(),
       });
       const data = await res.json();
@@ -654,6 +659,17 @@ export default function PurchaserPanel({
               </button>
             </div>
             <div className="p-4 space-y-2.5 overflow-y-auto flex-1">
+              {awardedQuote ? (
+                <p className="text-sm font-medium text-slate-700">Complete by · {awardedQuote.workDueDate || 'Not set'}</p>
+              ) : (
+                <label className="block text-sm font-semibold text-slate-800">
+                  Complete by <span className="font-normal text-slate-500">(optional)</span>
+                  <input type="date" value={workDueDate} min={todayIST}
+                    onChange={e => setWorkDueDate(e.target.value)}
+                    className="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+                  {workDueDate && workDueDate < todayIST && <span className="text-xs text-red-600">Choose today or a future date.</span>}
+                </label>
+              )}
               {loadingCompare ? (
                 <p className="text-xs text-slate-500 text-center py-6">Loading quotes...</p>
               ) : rfqQuotes.length === 0 ? (
@@ -687,7 +703,7 @@ export default function PurchaserPanel({
                       {amt > 0 && q.status === 'QUOTED' && (
                         <button
                           type="button"
-                          disabled={assigningRfqId === q.id}
+                          disabled={Boolean(assigningRfqId) || Boolean(workDueDate && workDueDate < todayIST)}
                           onClick={() => handleAssignRfq(q.id)}
                           className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 disabled:opacity-50"
                         >

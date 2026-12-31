@@ -49,7 +49,10 @@ export default function ProcurementRFQView({
 
   // Compare modal state
   const [comparingReq, setComparingReq] = useState(null);
+  const [workDueDate, setWorkDueDate] = useState('');
+  const todayIST = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Kolkata'}).format(new Date());
   const [rfqQuotes, setRfqQuotes] = useState([]);
+  const awardedQuote = rfqQuotes.find(q => q.status === 'ACCEPTED');
   const [loadingQuotes, setLoadingQuotes] = useState(false);
   const [assigningId, setAssigningId] = useState(null);
 
@@ -170,6 +173,7 @@ export default function ProcurementRFQView({
 
   const compareVersion = React.useRef(0);
   const handleOpenCompareModal = async (reqItem, type, refresh = false) => {
+    if (!refresh) setWorkDueDate('');
     const version = ++compareVersion.current;
     if (!refresh) setRfqQuotes([]);
     if (!refresh) setComparingReq({ ...reqItem, type });
@@ -206,6 +210,7 @@ export default function ProcurementRFQView({
     try {
       const res = await fetch(`${API_BASE}/api/v1/rfq/${rfqId}/assign`, {
         method: 'PATCH',
+        body: JSON.stringify({workDueDate: workDueDate || null}),
         headers: getAuthHeaders()
       });
       const data = await res.json();
@@ -611,7 +616,18 @@ export default function ProcurementRFQView({
               </button>
             </div>
 
-            {loadingQuotes ? (
+            {awardedQuote ? (
+                <p className="text-sm font-medium text-slate-700">Complete by · {awardedQuote.workDueDate || 'Not set'}</p>
+              ) : (
+                <label className="block text-sm font-semibold text-slate-800">
+                  Complete by <span className="font-normal text-slate-500">(optional)</span>
+                  <input type="date" value={workDueDate} min={todayIST}
+                    onChange={e => setWorkDueDate(e.target.value)}
+                    className="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+                  {workDueDate && workDueDate < todayIST && <span className="text-xs text-red-600">Choose today or a future date.</span>}
+                </label>
+              )}
+              {loadingQuotes ? (
               <div className="py-12 text-center">
                 <RefreshCw className="w-6 h-6 animate-spin text-primary-500 mx-auto mb-2" />
                 <p className="text-xs text-slate-400">Loading quotations...</p>
@@ -678,7 +694,7 @@ export default function ProcurementRFQView({
                         ) : isQuoted ? (
                           <button
                             onClick={() => handleAssignWinner(q.id)}
-                            disabled={assigningId === q.id}
+                            disabled={Boolean(assigningId) || Boolean(workDueDate && workDueDate < todayIST)}
                             className="py-1.5 px-4 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs shadow-2xs transition-all disabled:opacity-50"
                           >
                             {assigningId === q.id ? 'Assigning...' : 'Assign Vendor'}
