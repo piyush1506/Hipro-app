@@ -589,6 +589,10 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
       auth: { token, role: 'vendor', vendorId: vendorProfile.id }
     });
     vendorSocketRef.current = socket;
+    socket.on('vendor_payment_changed', () => {
+      fetchAssignedJobs();
+      window.dispatchEvent(new Event('hipro:payments'));
+    });
     socket.on('job_pin_changed', () => fetchAssignedJobs());
 
     for (const event of ['new_rfq', 'rfq_changed', 'rfq_accepted', 'connect']) {
@@ -3250,6 +3254,11 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                               <span>{t('Complete by','पूरा करने की तारीख')}</span>
                               <strong>{job.workDueDate ? workDate(job.workDueDate) : t('Not set','तय नहीं')}</strong>
                             </div>
+                            {job.awardId && job.workStartedAt && (
+                              <button type="button" onClick={()=>setActiveTab('payments')} className="w-full py-2 text-blue-700 font-semibold">
+                                {t('Invoices & payments','बिल और भुगतान')} →
+                              </button>
+                            )}
                             {job.awardId && job.status === 'VENDOR_ASSIGNED' && !job.workStartedAt && (
                               <button type="button" disabled={!!startingWork} onClick={() => startAward(job.awardId)}
                                 className="w-full py-3 rounded-xl bg-blue-600 text-white font-semibold disabled:opacity-50">

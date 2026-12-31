@@ -23,7 +23,7 @@ export function useVendorMobile({tab, section, navigate, setSection, overlay, cl
   useEffect(()=>{
     if (!id) return;
     const visit = target => {
-      if (['requests','assigned','rfqs'].includes(target)) {
+      if (['requests','assigned','rfqs','payments'].includes(target)) {
         current.current.navigate(target);
         current.current.reload();
       }

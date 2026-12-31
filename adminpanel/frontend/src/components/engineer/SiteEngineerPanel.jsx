@@ -1,3 +1,5 @@
+import {BillReview} from '../sections/PaymentTools';
+import {ReceiptText} from 'lucide-react';
 import { ProcurementLanguage, useProcurementText } from '../../ProcurementLanguage';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -270,7 +272,7 @@ export default function SiteEngineerPanel({
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-base font-semibold text-slate-900 truncate">
-              {tab === 'visits' ? pt("Site Visits") : tab === 'sites' ? pt("Active Sites") : pt("Profile")}
+              {tab === 'bills' ? pt('Invoices') : tab === 'visits' ? pt("Site Visits") : tab === 'sites' ? pt("Active Sites") : pt("Profile")}
             </h1>
             <p className="text-xs text-slate-500 truncate">
               {currentUserStaff?.name || 'Site Engineer'}
@@ -299,6 +301,7 @@ export default function SiteEngineerPanel({
       </header>
 
       <main className="max-w-3xl mx-auto px-4 pt-4 space-y-3">
+        {tab === 'bills' && <BillReview api={API_BASE} pt={pt}/>}
         {tab === 'visits' && (
           <>
             {/* Filter Pills */}
@@ -581,8 +584,9 @@ export default function SiteEngineerPanel({
 
       {/* Clean 3-Tab Bottom Navigation */}
       <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200">
-        <div className="max-w-3xl mx-auto grid grid-cols-3">
+        <div className="max-w-3xl mx-auto grid grid-cols-4">
           {[
+            { id: 'bills', label: 'Invoices', icon: ReceiptText },
             { id: 'visits', label: 'Visits', icon: ClipboardList, badge: needsBoqLeads.length },
             { id: 'sites', label: 'Sites', icon: FolderKanban, badge: projects.length },
             { id: 'account', label: 'Profile', icon: User, badge: 0 },

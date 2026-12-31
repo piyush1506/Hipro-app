@@ -1,3 +1,4 @@
+import {InvoiceForm,requestKey} from './PaymentTools';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   CreditCard, Wallet, ArrowDownToLine, CheckCircle2, Clock,
@@ -33,7 +34,6 @@ export default function VendorPaymentsSection({ API_BASE, showToastMsg, t = (en)
     totalPaidOut: 0,
     pendingPayoutAmount: 0,
     settledBalance: 0,
-    onHoldUntilWeekend: 0,
     availableBalance: 0,
     completedJobsCount: 0,
     totalJobsCount: 0,
@@ -45,10 +45,12 @@ export default function VendorPaymentsSection({ API_BASE, showToastMsg, t = (en)
     ifscCode: '',
     isComplete: false,
   });
-  const [payoutPolicy, setPayoutPolicy] = useState({ isPayoutWindowOpen: false, nextPayoutDate: "" });
+  const [invoice,setInvoice]=useState(null);
+  const withdrawalKey=React.useRef(null);
   const [payouts, setPayouts] = useState([]);
   const [earningsHistory, setEarningsHistory] = useState([]);
 
+  const [confirmAccount,setConfirmAccount]=useState('');
   const [editingBank, setEditingBank] = useState(false);
   const [bankForm, setBankForm] = useState({ bankName: '', accountNumber: '', ifscCode: '' });
   const [savingBank, setSavingBank] = useState(false);
@@ -79,7 +81,6 @@ export default function VendorPaymentsSection({ API_BASE, showToastMsg, t = (en)
         return;
       }
       setSummary(data.summary || {});
-      setPayoutPolicy(data.payoutPolicy || { isPayoutWindowOpen: false, nextPayoutDate: "" });
       const ba = data.bankAccount || {};
       setBankAccount(ba);
       setBankForm({
@@ -98,11 +99,17 @@ export default function VendorPaymentsSection({ API_BASE, showToastMsg, t = (en)
 
   useEffect(() => {
     fetchPayments();
+    window.addEventListener('hipro:payments',fetchPayments);
+    return ()=>window.removeEventListener('hipro:payments',fetchPayments);
   }, [fetchPayments]);
 
   const handleSaveBank = async (e) => {
     e.preventDefault();
     const token = getToken();
+    if (confirmAccount.trim() !== bankForm.accountNumber.trim()) {
+      showToastMsg?.(t('Account numbers do not match','खाता नंबर मेल नहीं खाते'), 'error');
+      return;
+    }
     setSavingBank(true);
     try {
       const res = await fetch(`${API_BASE}/api/v1/vendor-payments/bank`, {
@@ -118,7 +125,7 @@ export default function VendorPaymentsSection({ API_BASE, showToastMsg, t = (en)
         showToastMsg?.(data?.message || t('Failed to save bank details', 'बैंक विवरण सेव नहीं हो सका'), 'error');
         return;
       }
-      setBankAccount(data.bankAccount);
+      await fetchPayments();
       setEditingBank(false);
       showToastMsg?.(t('Bank details saved!', 'बैंक विवरण सेव हो गया!'));
     } catch {
@@ -144,13 +151,14 @@ export default function VendorPaymentsSection({ API_BASE, showToastMsg, t = (en)
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ amount, note: payoutNote }),
+        body: JSON.stringify({ amount, note: payoutNote, requestKey: withdrawalKey.current ||= requestKey() }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) {
         showToastMsg?.(data?.message || t('Could not submit payout request', 'पेआउट अनुरोध नहीं हो सका'), 'error');
         return;
       }
+      withdrawalKey.current=null;
       setPayoutAmount('');
       setPayoutNote('');
       showToastMsg?.(t('Payout request submitted!', 'पेआउट अनुरोध भेज दिया गया!'));
@@ -196,36 +204,19 @@ export default function VendorPaymentsSection({ API_BASE, showToastMsg, t = (en)
         </div>
       )}
 
-      {/* Weekend Settlement Policy Banner */}
-      <div className={`p-3.5 sm:p-4 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
-        payoutPolicy.isPayoutWindowOpen
-          ? "bg-[#EBF4FF] border-[#CBE2FF] text-[#0F294A]"
-          : "bg-amber-50 border-amber-200 text-amber-900"
-      }`}>
-        <div className="flex items-center gap-2 font-semibold">
-          <Clock className="w-4 h-4 shrink-0" />
-          <span>
-            {payoutPolicy.isPayoutWindowOpen
-              ? t("Weekend payout window is OPEN (Sat–Sun). You can request withdrawal now.", "वीकेंड पेआउट विंडो खुली है (शनि–रवि)। आप अभी पेआउट अनुरोध भेज सकते हैं।")
-              : t(`Earnings after OTP completion are held and payable on weekends (Sat–Sun). Next payout: ${payoutPolicy.nextPayoutDate || "Saturday"}`, `OTP पूरा होने के बाद राशि तुरंत नहीं निकलती — भुगतान वीकेंड (शनि–रवि) को होता है। अगला पेआउट: ${payoutPolicy.nextPayoutDate || "शनिवार"}`)}
-          </span>
-        </div>
-        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
-          payoutPolicy.isPayoutWindowOpen
-            ? "bg-white text-[#007AFF] border-[#CBE2FF]"
-            : "bg-white text-amber-800 border-amber-200"
-        }`}>
-          {payoutPolicy.isPayoutWindowOpen ? t("OPEN", "खुला है") : t("WEEKEND ONLY", "सिर्फ वीकेंड")}
-        </span>
+      <div className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-900">
+        {t('Request any part of your available balance at any time. Admin review and bank transfer follow.', 'उपलब्ध राशि का कोई भी हिस्सा कभी भी माँगें। जाँच के बाद बैंक से भुगतान होगा।')}
+        {summary.advanceOutstanding>0&&<p>{t('Advances on open work','चालू काम पर अग्रिम')} · {fmtINR(summary.advanceOutstanding)}</p>}
       </div>
-
+      {invoice&&<InvoiceForm job={invoice} api={API_BASE} t={t} onClose={()=>setInvoice(null)}
+        onSave={()=>{setInvoice(null);fetchPayments();showToastMsg?.(t('Invoice sent for review','बिल जाँच के लिए भेजा गया'))}}/>}
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {[
           {
             label: t('Available Balance', 'उपलब्ध बैलेंस'),
             value: fmtINR(summary.availableBalance),
-            sub: payoutPolicy.isPayoutWindowOpen ? t('Ready to withdraw', 'निकासी के लिए तैयार') : `${fmtINR(summary.onHoldUntilWeekend)} ${t('on hold till weekend', 'वीकेंड तक होल्ड')}`,
+            sub: t('Ready to withdraw','निकासी के लिए उपलब्ध'),
             accent: 'text-[#007AFF]',
             icon: Wallet,
           },
@@ -281,7 +272,7 @@ export default function VendorPaymentsSection({ API_BASE, showToastMsg, t = (en)
             {!editingBank && (
               <button
                 type="button"
-                onClick={() => setEditingBank(true)}
+                onClick={() => { setConfirmAccount('');setEditingBank(true); }}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-bold text-[#1C1C1E]"
               >
                 <Edit3 className="w-3.5 h-3.5" />
@@ -316,6 +307,11 @@ export default function VendorPaymentsSection({ API_BASE, showToastMsg, t = (en)
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-sm text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#007AFF]"
                 />
               </div>
+              <label className="block text-xs font-bold text-slate-600">
+                {t('Confirm account number','खाता नंबर दोबारा भरें')}
+                <input required inputMode="numeric" autoComplete="off" value={confirmAccount} onChange={e=>setConfirmAccount(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"/>
+              </label>
               <div>
                 <label className="block text-[11px] font-bold text-[#6E6E73] mb-1">
                   {t('IFSC Code', 'IFSC कोड')}
@@ -409,17 +405,28 @@ export default function VendorPaymentsSection({ API_BASE, showToastMsg, t = (en)
             </div>
             <button
               type="submit"
-              disabled={requesting || !payoutPolicy.isPayoutWindowOpen || !bankAccount.isComplete || summary.availableBalance <= 0}
+              disabled={requesting || loading || !!error || !bankAccount.isComplete || summary.availableBalance <= 0}
               className="w-full py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] disabled:opacity-50 text-white text-xs font-bold shadow-xs transition-all"
             >
               {requesting
                 ? t('Submitting...', 'भेजा जा रहा है...')
-                : !payoutPolicy.isPayoutWindowOpen ? t('Payable on Weekend (Sat–Sun)', 'वीकेंड (शनि–रवि) को देय') : t('Request Payout', 'पेआउट अनुरोध भेजें')}
+                : t('Request Payout', 'पेआउट अनुरोध भेजें')}
             </button>
           </form>
         </div>
       </div>
 
+      {earningsHistory.some(j=>j.awardId)&&<section className="bg-white rounded-2xl p-4 border border-slate-200 space-y-3">
+        <h3 className="font-bold text-sm">{t('Work invoices','काम के बिल')}</h3>
+        {earningsHistory.filter(j=>j.awardId).map(j=><div key={j.id} className="border-t border-slate-100 pt-3 text-sm space-y-1">
+          <strong>{j.serviceName} · {fmtINR(j.amount)}</strong>
+          <p className="text-xs text-slate-500">{j.requestNumber} · {j.bill?.reference} {j.status.replaceAll('_',' ')}</p>
+          {j.bill?.reviewNote&&<p>{j.bill.reviewNote}</p>}
+          {j.status!=='COMPLETED'&&(!j.bill||j.bill.status==='REJECTED')&&(j.started?
+            <button type="button" className="text-blue-700 font-bold py-2" onClick={()=>setInvoice(j)}>{t('Submit invoice','बिल भेजें')} →</button>:
+            <p>{t('Mark work started in Assigned Jobs first.','पहले सौंपे गए काम में काम शुरू करें।')}</p>)}
+        </div>)}
+      </section>}
       {/* Payout History */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3">
         <div className="flex items-center gap-2">
@@ -441,7 +448,9 @@ export default function VendorPaymentsSection({ API_BASE, showToastMsg, t = (en)
                   <div className="text-[#6E6E73]">
                     {p.bankName || 'Bank'} • {p.maskedAccount} • {fmtDate(p.requestedAt)}
                   </div>
-                  {p.referenceNo && (
+                  {p.awardId&&<small>{t("Advance","अग्रिम")}</small>}
+                    {p.decisionNote&&<p className="text-xs text-slate-600">{p.decisionNote}</p>}
+                    {p.referenceNo && (
                     <div className="text-[11px] font-mono text-slate-500">Ref: {p.referenceNo}</div>
                   )}
                 </div>

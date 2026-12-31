@@ -1,3 +1,4 @@
+import PaymentManagement from './components/sections/PaymentManagement';
 import React, { useState, useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
 import {
@@ -43,6 +44,7 @@ const ROLE_SUBTITLES = {
 };
 
 const TAB_TITLES = {
+  payments: 'Payment Management',
   overview: 'Overview',
   leads: 'Customer Leads',
   procurement: 'Purchaser & Vendor RFQs',
@@ -86,6 +88,7 @@ const INITIAL_TAB_PRIORITY = [
 function hasRoleAccess(roleValue, permissionsValue, tabKey) {
   const role = normalizeRoleName(roleValue);
   if (!role) return false;
+  if (tabKey==='payments') return ['ADMIN','SUPER_ADMIN'].includes(role);
   const perms = Array.isArray(permissionsValue)
     ? permissionsValue.filter((p) => typeof p === 'string' && p)
     : [];
@@ -231,7 +234,8 @@ export default function AdminApp({
   const [roleDisplayName, setRoleDisplayName] = useState(() => getRoleDisplayName(initialStaff) || '');
   const [currentUserStaff, setCurrentUserStaff] = useState(initialStaff || null);
   const [activeTab, setActiveTab] = useState(() =>
-    findInitialTab(normalizeRoleName(propUserRole), initialPermissions)
+    new URLSearchParams(window.location.search).get('tab') === 'payments' && hasRoleAccess(propUserRole, initialPermissions, 'payments')
+      ? 'payments' : findInitialTab(normalizeRoleName(propUserRole), initialPermissions)
   );
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState(null);
@@ -338,7 +342,7 @@ export default function AdminApp({
           setRoleDisplayName(verifiedDisplay);
           setUserPermissions(verifiedPerms);
           setCurrentUserStaff(data.staff);
-          setActiveTab(findInitialTab(verifiedRole, verifiedPerms));
+          setActiveTab(new URLSearchParams(window.location.search).get('tab') === 'payments' && hasRoleAccess(verifiedRole, verifiedPerms, 'payments') ? 'payments' : findInitialTab(verifiedRole, verifiedPerms));
           clearLegacyRoleCache();
           try {
             localStorage.setItem('hipro_user_role', verifiedRole);
@@ -827,6 +831,7 @@ export default function AdminApp({
             { id: 'requests', label: 'Inspection Requests', icon: ClipboardList, badge: requests.length },
             { id: 'procurement', label: 'Purchaser & RFQs', icon: Package },
             { id: 'quotations', label: 'Quotations & BOQ', icon: Receipt, badge: quotations.length },
+            { id: 'payments', label: 'Payment Management', icon: Receipt },
             { id: 'vendors', key: 'vendors-construction', label: 'Vendors & KYC', icon: Users, badge: constructionVendorCount, domainFilter: 'Services' },
           ]
         },
@@ -1130,6 +1135,7 @@ export default function AdminApp({
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-[1680px] w-full mx-auto">
+          {activeTab === 'payments' && canAccess('payments') && <PaymentManagement api={API_BASE}/>}
           {activeTab === 'overview' && (
             <OverviewSection
               API_BASE={API_BASE}

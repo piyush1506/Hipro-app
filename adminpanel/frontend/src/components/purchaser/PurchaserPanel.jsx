@@ -1,3 +1,5 @@
+import {BillReview} from '../sections/PaymentTools';
+import {ReceiptText} from 'lucide-react';
 import RfqDelivery from '../purchaser/RfqDelivery';
 import { ProcurementLanguage, useProcurementText } from '../../ProcurementLanguage';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -396,7 +398,7 @@ export default function PurchaserPanel({
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-base font-semibold text-slate-900 truncate">
-              {tab === 'rfqs' ? pt("Purchase & RFQs") : tab === 'vendors' ? pt("Vendors") : pt("Profile")}
+              {tab === 'bills' ? pt('Invoices') : tab === 'rfqs' ? pt("Purchase & RFQs") : tab === 'vendors' ? pt("Vendors") : pt("Profile")}
             </h1>
             <p className="text-xs text-slate-500 truncate">
               {currentUserStaff?.name || 'Purchase Manager'}
@@ -425,6 +427,7 @@ export default function PurchaserPanel({
       </header>
 
       <main className="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+        {tab === 'bills' && <BillReview api={API_BASE} pt={pt}/>}
         {tab === 'rfqs' && (
           <>
             {/* Simple Lead Selector */}
@@ -729,8 +732,9 @@ export default function PurchaserPanel({
 
       {/* Clean 3-Tab Bottom Navigation */}
       <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200">
-        <div className="max-w-3xl mx-auto grid grid-cols-3">
+        <div className="max-w-3xl mx-auto grid grid-cols-4">
           {[
+            { id: 'bills', label: 'Invoices', icon: ReceiptText },
             { id: 'rfqs', label: 'RFQs', icon: ClipboardList },
             { id: 'vendors', label: 'Vendors', icon: Users },
             { id: 'profile', label: 'Profile', icon: User },

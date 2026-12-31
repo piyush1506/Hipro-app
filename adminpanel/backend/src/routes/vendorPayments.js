@@ -1,330 +1,222 @@
-const express = require('express');
-const crypto = require('crypto');
-const router = express.Router();
+const router = require('express').Router();
 const prisma = require('../prisma');
-const { listVendorJobs } = require('../services/vendorJobs');
-const {
-  authenticate,
-  requireAdmin,
-  requireVendor,
-  preventVendorIDOR,
-} = require('../middleware/auth');
-
-function getWeekendPayoutInfo(now = new Date()) {
-  // Evaluate payout window in IST (Asia/Kolkata)
-  const istOffsetMs = 5.5 * 60 * 60 * 1000;
-  const istNow = new Date(now.getTime() + istOffsetMs);
-  const day = istNow.getUTCDay(); // 0 = Sun, 6 = Sat
-  const isPayoutWindowOpen = day === 0 || day === 6;
-  const daysUntilSat = isPayoutWindowOpen ? 0 : (6 - day);
-  const nextDate = new Date(istNow.getTime() + daysUntilSat * 24 * 60 * 60 * 1000);
-  const nextPayoutDate = nextDate.toISOString().slice(0, 10);
-  return { isPayoutWindowOpen, nextPayoutDate, schedule: "WEEKLY_WEEKEND" };
+const {authenticate,requireAdmin,requireVendor,requireApprovedVendor,isVendorApproved}=require('../middleware/auth');
+const {runTransaction,fail}=require('../services/procurementTransaction');
+const {admin,masked,paise,cents,bankReady,event,publicVendor,includeAward,lineOf,current,cleanPayout,ledgers,validTransition,attendance}=require('../services/vendorLedger');
+const safe = handler => async (req,res)=>{
+  try {
+    const result = await handler(req);
+    res.json({success:true,...result});
+  } catch(error) {
+    if(error.httpStatus) return res.status(error.httpStatus).json({success:false,message:error.message});
+    if(error.code==='P2002') return res.status(409).json({success:false,message:'Duplicate reference or request. Refresh the list.'});
+    console.error('Vendor payments',error.code || error.name);
+    res.status(500).json({success:false,message:'Unable to confirm this operation. Refresh before retrying.'});
+  }
+};
+router.use(authenticate,(req,res,next)=>{res.set('Cache-Control','private, no-store');next()});
+const str=(s,max=300)=>typeof s==='string'?s.trim().slice(0,max):'';
+function notify(req,id){
+  const io=req.app.get('io');
+  io?.to('vendor_'+id).emit('vendor_payment_changed');
+  io?.to('admin_room').emit('vendor_payment_changed');
 }
-
-function maskAccountNumber(num) {
-  const s = String(num || '').trim();
-  if (s.length <= 4) return s;
-  return '•'.repeat(Math.max(0, s.length - 4)) + s.slice(-4);
+async function ledger(db,vendorId) {
+  if(!vendorId)fail(400,'Vendor required.');
+  const [g]=await ledgers(db,vendorId);
+  if(!g)fail(404,'Vendor not found.');
+  return g;
 }
-
-async function computeVendorPaymentSummary(vendorId) {
-  const [vendor, jobs, payouts] = await Promise.all([
-    prisma.vendor.findUnique({
-      where: { id: vendorId },
-      select: {
-        id: true,
-        name: true,
-        businessName: true,
-        phone: true,
-        bankName: true,
-        accountNumber: true,
-        ifscCode: true,
-      },
-    }),
-    listVendorJobs(prisma, vendorId),
-    prisma.$queryRawUnsafe(
-      `SELECT id, "vendorId", amount, status, "bankName", "accountNumber", "ifscCode", "referenceNo", note, "requestedAt", "processedAt"
-       FROM "VendorPayout"
-       WHERE "vendorId" = $1
-       ORDER BY "requestedAt" DESC`,
-      vendorId
-    ).catch(() => []),
-  ]);
-
-  let totalEarnings = 0;
-  let pendingJobsAmount = 0;
-  let completedJobsCount = 0;
-
-  const earningsHistory = jobs.map((j) => {
-    const amount = Number(j.quotePrice) || 0;
-    const status = String(j.status || '').toUpperCase();
-    if (status === 'COMPLETED') {
-      totalEarnings += amount;
-      completedJobsCount += 1;
-    } else if (['ASSIGNED', 'ACCEPTED', 'IN_PROGRESS'].includes(status)) {
-      pendingJobsAmount += amount;
-    }
-    return {
-      id: j.id,
-      requestNumber: j.requestNumber || j.bookingId || j.id,
-      type: j.type || 'JOB',
-      serviceName: j.serviceName || 'Assigned Work',
-      customerName: j.customerName || '',
-      status,
-      amount,
-      date: j.updatedAt || j.createdAt || null,
-    };
+router.get('/me',requireVendor,safe(async req=>{
+  const g=await ledger(prisma,req.vendorId);
+  const v=g.vendor;
+  return {summary:g.summary,earningsHistory:g.jobs,payouts:g.payouts.map(cleanPayout),
+    payoutPolicy:{isPayoutWindowOpen:true,schedule:'ANYTIME'},
+    bankAccount:{bankName:v.bankName,maskedAccount:masked(v.accountNumber),ifscCode:v.ifscCode,isComplete:bankReady(v)}};
+}));
+router.patch('/bank',requireVendor,safe(async req=>{
+  const bank={bankName:str(req.body.bankName,100),accountNumber:str(req.body.accountNumber,40).replace(/\s/g,''),ifscCode:str(req.body.ifscCode,18).toUpperCase()};
+  if(!bankReady(bank))fail(400,'Enter the bank name, 8–22 digit account number and valid IFSC.');
+  await runTransaction(async db=>{
+    if(await db.vendorPayout.count({where:{vendorId:req.vendorId,status:{in:['PENDING','APPROVED']}}}))
+      fail(409,'Finish or cancel open payout requests before changing bank details.');
+    await db.vendor.update({where:{id:req.vendorId},data:bank});
+    await event(db,req.user,'BANK',req.vendorId,'UPDATED',masked(bank.accountNumber));
   });
+  return {message:'Bank details saved.'};
+}));
 
-  const normalizedPayouts = (Array.isArray(payouts) ? payouts : []).map((p) => ({
-    ...p,
-    amount: Number(p.amount) || 0,
-    maskedAccount: maskAccountNumber(p.accountNumber),
-  }));
-
-  const totalPaidOut = normalizedPayouts
-    .filter((p) => String(p.status).toUpperCase() === 'PAID')
-    .reduce((sum, p) => sum + p.amount, 0);
-
-  const pendingPayoutAmount = normalizedPayouts
-    .filter((p) => ['PENDING', 'APPROVED'].includes(String(p.status).toUpperCase()))
-    .reduce((sum, p) => sum + p.amount, 0);
-
-  const payoutInfo = getWeekendPayoutInfo();
-  const settledBalance = Math.max(
-    0,
-    Number((totalEarnings - totalPaidOut - pendingPayoutAmount).toFixed(2))
-  );
-  // Earnings after OTP completion stay held until the weekend payout window (Sat-Sun IST)
-  const onHoldUntilWeekend = payoutInfo.isPayoutWindowOpen ? 0 : settledBalance;
-  const availableBalance = payoutInfo.isPayoutWindowOpen ? settledBalance : 0;
-
-  return {
-    vendor,
-    payoutPolicy: payoutInfo,
-    summary: {
-      totalEarnings: Number(totalEarnings.toFixed(2)),
-      pendingJobsAmount: Number(pendingJobsAmount.toFixed(2)),
-      totalPaidOut: Number(totalPaidOut.toFixed(2)),
-      pendingPayoutAmount: Number(pendingPayoutAmount.toFixed(2)),
-      settledBalance,
-      onHoldUntilWeekend,
-      availableBalance,
-      completedJobsCount,
-      totalJobsCount: jobs.length,
-    },
-    bankAccount: {
-      bankName: vendor?.bankName || '',
-      accountNumber: vendor?.accountNumber || '',
-      maskedAccount: maskAccountNumber(vendor?.accountNumber),
-      ifscCode: vendor?.ifscCode || '',
-      isComplete: Boolean(
-        vendor?.bankName && vendor?.accountNumber && vendor?.ifscCode
-      ),
-    },
-    payouts: normalizedPayouts,
-    earningsHistory,
-  };
+async function createPayout(req,advance) {
+  const vendorId=advance?str(req.body.vendorId,100):req.vendorId;
+  const amount=paise(req.body.amount);
+  const key=str(req.body.requestKey,80);
+  if(!/^[\w-]{12,80}$/.test(key))fail(400,'Refresh and retry this request.');
+  const note=str(req.body.note);
+  const awardId=advance?str(req.body.awardId,100):null;
+  if(advance && (!note || !awardId)) fail(400,'Select work and enter the advance reason.');
+  const result=await runTransaction(async db=>{
+    const requestKey=vendorId+':'+key;
+    const prior=await db.vendorPayout.findUnique({where:{requestKey}});
+    if(prior){
+      if(cents(prior.amount)!==amount||prior.awardId!==awardId)fail(409,'Request changed. Refresh first.');
+      return prior;
+    }
+    const g=await ledger(db,vendorId),v=g.vendor;
+    if(!isVendorApproved(v)||!bankReady(v))fail(409,'An approved vendor with saved bank details is required.');
+    if(advance){
+      const job=g.jobs.find(j=>j.awardId===awardId);
+      if(!job || job.bill || amount>cents(job.amount)-cents(job.advance))fail(409,'Advance exceeds the remaining unbilled award.');
+      if(g.payouts.some(p=>p.awardId===awardId && ['PENDING','APPROVED'].includes(p.status)))fail(409,'An advance is already in progress.');
+    } else {
+      if(amount>cents(g.summary.availableBalance))fail(409,'Amount exceeds available balance.');
+      if(g.payouts.some(p=>!p.awardId && p.status==='PENDING'))fail(409,'A withdrawal is already awaiting review.');
+    }
+    const row=await db.vendorPayout.create({data:{vendorId,amount:amount/100,note,requestKey,awardId,
+      bankName:v.bankName,accountNumber:v.accountNumber,ifscCode:v.ifscCode}});
+    await event(db,req.user,advance?'ADVANCE':'PAYOUT',row.id,'PENDING',note);
+    return row;
+  });
+  notify(req,vendorId);
+  return {payoutId:result.id,status:result.status};
 }
-
-// GET /api/v1/vendor-payments/me — Vendor payment summary, bank details & history
-router.get('/me', authenticate, requireVendor, preventVendorIDOR, async (req, res) => {
-  try {
-    const vendorId = req.vendorId || req.user?.vendorId || req.user?.id;
-    const data = await computeVendorPaymentSummary(vendorId);
-    if (!data.vendor) {
-      return res.status(404).json({ success: false, message: 'Vendor not found' });
+router.post('/payout-request',requireVendor,requireApprovedVendor,safe(req=>createPayout(req,false)));
+router.post('/service-credit',requireAdmin,safe(async req=>{
+  const vendorId=str(req.body.vendorId,100),jobId=str(req.body.jobId,120);
+  const amount=paise(req.body.amount),note=str(req.body.note);
+  if(!note)fail(400,'Provide the verification reference.');
+  await runTransaction(async db=>{
+    const g=await ledger(db,vendorId);
+    const j=g.jobs.find(x=>x.id===jobId && x.status==='ADMIN_REVIEW');
+    if(!j || !isVendorApproved(g.vendor) || amount>cents(j.amount))fail(409,'Check the job status, vendor and agreed amount.');
+    await db.vendorServiceCredit.create({data:{vendorId,jobId,amountPaise:BigInt(amount),name:j.serviceName||'Service',reference:j.requestNumber}});
+    await event(db,req.user,'SERVICE',jobId,'APPROVED',note);
+  });
+  notify(req,vendorId);
+  return {status:'APPROVED'};
+}));
+router.post('/advance',requireAdmin,safe(req=>createPayout(req,true)));
+router.get('/admin',requireAdmin,safe(async req=>{
+  const groups=await ledgers(prisma);
+  const vendors=groups.map(g=>({...publicVendor(g.vendor),...g.summary,jobs:g.jobs}));
+  const data=groups.flatMap(g=>g.payouts.map(p=>({...cleanPayout(p),vendorName:g.vendor.businessName || g.vendor.name,vendorPhone:g.vendor.phone})))
+    .filter(p=>!req.query.status || p.status===req.query.status).sort((a,b)=>b.requestedAt-a.requestedAt);
+  return {vendors,data,total:data.length};
+}));
+router.get('/admin/:id/details',requireAdmin,safe(async req=>{
+  const p=await prisma.vendorPayout.findUnique({where:{id:req.params.id}});
+  if(!p)fail(404,'Payout not found.');
+  const history=await prisma.vendorPaymentEvent.findMany({where:{entityId:p.id},orderBy:{createdAt:'asc'}});
+  const staff=await prisma.staffMember.findMany({where:{id:{in:history.filter(h=>h.actorRole!=='VENDOR').map(h=>h.actorId)}},select:{id:true,name:true}});
+  return {history:history.map(h=>({...h,actor:staff.find(s=>s.id===h.actorId)?.name || h.actorRole})),
+    accountNumber:p.status==='APPROVED'?p.accountNumber:null};
+}));
+router.patch('/admin/:id',requireAdmin,safe(async req=>{
+  const status=str(req.body.status,20),referenceNo=str(req.body.referenceNo,121).toUpperCase();
+  const decisionNote=str(req.body.note);
+  if(status==='PAID' && (!/^[A-Z0-9-]{6,60}$/.test(referenceNo) || req.body.confirmed!==true))
+    fail(400,'Confirm the completed transfer and enter its unique bank reference.');
+  if(status==='REJECTED' && !decisionNote)fail(400,'Enter the rejection reason.');
+  const row=await runTransaction(async db=>{
+    const p=await db.vendorPayout.findUnique({where:{id:req.params.id}});
+    if(!p)fail(404,'Payout not found.');
+    if(!validTransition(p.status,status))fail(409,'This action is no longer available. Refresh the list.');
+    if(status!=='REJECTED'){
+      const g=await ledger(db,p.vendorId),v=g.vendor;
+      if(!isVendorApproved(v)||!bankReady(v)||v.accountNumber!==p.accountNumber||v.ifscCode!==p.ifscCode||v.bankName!==p.bankName)
+        fail(409,'Vendor approval or bank details changed. Review the request.');
+      if(g.summary.shortfall>0)fail(409,'Reserved payouts exceed verified earnings.');
+      if(p.awardId){
+        const job=g.jobs.find(j=>j.awardId===p.awardId);
+        if(!job || cents(job.advance)>cents(job.amount))fail(409,'Recheck the advance against the award.');
+      }
     }
-    return res.json({ success: true, ...data });
-  } catch (err) {
-    console.error('[vendor-payments/me]', err);
-    return res.status(500).json({ success: false, message: 'Failed to load payment details' });
-  }
-});
+    await db.vendorPayout.update({where:{id:p.id},data:{status,decisionNote:decisionNote||null,
+      referenceNo:status==='PAID'?referenceNo:null,processedAt:status==='APPROVED'?null:new Date()}});
+    await event(db,req.user,p.awardId?'ADVANCE':'PAYOUT',p.id,status,decisionNote || referenceNo);
+    return p;
+  });
+  notify(req,row.vendorId);
+  return {status,id:row.id};
+}));
 
-// PATCH /api/v1/vendor-payments/bank — Save or update vendor bank details
-router.patch('/bank', authenticate, requireVendor, preventVendorIDOR, async (req, res) => {
-  try {
-    const vendorId = req.vendorId || req.user?.vendorId || req.user?.id;
-    const bankName = String(req.body?.bankName || '').trim();
-    const accountNumber = String(req.body?.accountNumber || '').replace(/\s+/g, '').trim();
-    const ifscCode = String(req.body?.ifscCode || '').trim().toUpperCase();
-
-    if (!bankName || !accountNumber || !ifscCode) {
-      return res.status(400).json({
-        success: false,
-        message: 'Bank name, account number, and IFSC code are required',
-      });
+function reviewer(r,user) {
+  if(admin(user))return true;
+  if(!user.staffId)return false;
+  if(user.role==='CIVIL_ENGINEER')return r.type==='LABOR' && lineOf(r)?.requirementAnalysis.engineerId===user.staffId;
+  return user.role==='PURCHASE_PERSON' && (r.purchaserId || r.sentById)===user.staffId;
+}
+router.post('/bills',requireVendor,requireApprovedVendor,safe(async req=>{
+  const reference=str(req.body.reference,80),evidence=str(req.body.evidence,800);
+  if(!reference||!evidence)fail(400,'Enter the invoice reference and delivery or work details.');
+  const result=await runTransaction(async db=>{
+    const r=await db.rFQ.findUnique({where:{id:str(req.body.awardId,100)},include:includeAward});
+    if(!current(r)||r.vendorId!==req.vendorId)fail(403,'An assigned job is required.');
+    const l=lineOf(r);
+    if(!['VENDOR_ASSIGNED','ACTIVE'].includes(l.status)||!r.workStartedAt)fail(409,'Mark work started before submitting a bill.');
+    if(r.bills.some(b=>b.status!=='REJECTED'))fail(409,'A bill already exists for this job.');
+    const amount=paise(req.body.amount);
+    if(amount>cents(l.assignedPrice??r.quotedPrice))fail(400,'Invoice exceeds the agreed amount.');
+    const advances=await db.vendorPayout.findMany({where:{awardId:r.id,status:{not:'REJECTED'}}});
+    if(advances.reduce((n,p)=>n+cents(p.amount),0)>amount)fail(409,'Invoice cannot be lower than existing advances.');
+    const labor=r.type==='LABOR';
+    const rows=labor?attendance(req.body.attendance,l,r.workStartedAt):[];
+    if(!labor && Number(req.body.quantity)!==l.quantity)fail(400,'Confirm the full delivered quantity.');
+    const bill=await db.vendorBill.create({data:{awardId:r.id,vendorId:r.vendorId,reference,evidence,amountPaise:BigInt(amount),
+      attendance:rows,status:labor?'ENGINEER_REVIEW':'PURCHASER_REVIEW'}});
+    await event(db,req.user,'BILL',bill.id,bill.status,reference);
+    return bill.id;
+  });
+  notify(req,req.vendorId);
+  return {id:result};
+}));
+router.get('/bills',safe(async req=>{
+  if(!admin(req.user)&&!['CIVIL_ENGINEER','PURCHASE_PERSON'].includes(req.user.role))fail(403,'Staff approval access required.');
+  const rows=await prisma.vendorBill.findMany({orderBy:{createdAt:'desc'},include:{award:{include:{
+    materialRequirement:includeAward.materialRequirement,laborRequirement:includeAward.laborRequirement,
+    vendor:{select:{name:true,businessName:true}}
+  }}}});
+  const visible=rows.filter(b=>reviewer(b.award,req.user));
+  const events=await prisma.vendorPaymentEvent.findMany({
+    where:{kind:'BILL',entityId:{in:visible.map(b=>b.id)}},
+    select:{id:true,entityId:true,actorRole:true,status:true,createdAt:true,note:true},orderBy:{createdAt:'asc'}
+  });
+  const bills=visible.map(b=>{
+    const r=b.award,l=lineOf(r);
+    return {id:b.id,history:events.filter(e=>e.entityId===b.id),reference:b.reference,amount:Number(b.amountPaise)/100,evidence:b.evidence,
+      status:b.status,date:b.createdAt,reviewNote:b.reviewNote,attendance:b.attendance,
+      type:r.type,vendor:r.vendor.businessName||r.vendor.name,number:r.rfqNumber,lead:l.requirementAnalysis.lead.leadNumber,
+      name:l.materialName||l.laborType,quantity:l.quantity,unit:l.unit,workers:l.numberOfWorkers,days:l.durationDays,agreed:l.assignedPrice,
+      canReview:current(r)&&((b.status==='ENGINEER_REVIEW' && (admin(req.user)||req.user.role==='CIVIL_ENGINEER'))||
+        (b.status==='PURCHASER_REVIEW' && (admin(req.user)||req.user.role==='PURCHASE_PERSON')))};
+  });
+  return {bills};
+}));
+router.patch('/bills/:id',safe(async req=>{
+  const note=str(req.body.note), action=req.body.action;
+  if(!['VERIFY','APPROVE','REJECT'].includes(action)||!note)fail(400,'Enter a review note and decision.');
+  const row=await runTransaction(async db=>{
+    const bill=await db.vendorBill.findUnique({where:{id:req.params.id}});
+    if(!bill)fail(404,'Bill not found.');
+    const r=await db.rFQ.findUnique({where:{id:bill.awardId},include:includeAward});
+    if(!current(r)||r.vendorId!==bill.vendorId||!reviewer(r,req.user))fail(403,'Not your assignment.');
+    const engineer=bill.status==='ENGINEER_REVIEW';
+    if(!engineer && bill.status!=='PURCHASER_REVIEW')fail(409,'This decision is final.');
+    if(req.body.expected!==bill.status)fail(409,'Bill changed. Refresh before reviewing.');
+    if(!admin(req.user)&&req.user.role!==(engineer?'CIVIL_ENGINEER':'PURCHASE_PERSON'))fail(403,'Incorrect review role.');
+    if(action!=='REJECT' && action!==(engineer?'VERIFY':'APPROVE'))fail(409,'Invalid review stage.');
+    const status=action==='REJECT'?'REJECTED':engineer?'PURCHASER_REVIEW':'APPROVED';
+    if(status==='APPROVED'){
+      const l=lineOf(r);
+      if(!['VENDOR_ASSIGNED','ACTIVE'].includes(l.status)||Number(bill.amountPaise)>cents(l.assignedPrice??r.quotedPrice))
+        fail(409,'The assignment or agreed price has changed.');
+      const material=r.type==='MATERIAL';
+      await (material?db.materialRequirement:db.laborRequirement).update({where:{id:l.id},data:{status:material?'DELIVERED':'COMPLETED'}});
     }
-    if (accountNumber.length < 8 || accountNumber.length > 22) {
-      return res.status(400).json({
-        success: false,
-        message: 'Enter a valid bank account number',
-      });
-    }
-    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscCode)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Enter a valid 11-character IFSC code (e.g. HDFC0001234)',
-      });
-    }
-
-    const updated = await prisma.vendor.update({
-      where: { id: vendorId },
-      data: { bankName, accountNumber, ifscCode },
-      select: { bankName: true, accountNumber: true, ifscCode: true },
-    });
-
-    return res.json({
-      success: true,
-      message: 'Bank details saved successfully',
-      bankAccount: {
-        ...updated,
-        maskedAccount: maskAccountNumber(updated.accountNumber),
-        isComplete: true,
-      },
-    });
-  } catch (err) {
-    console.error('[vendor-payments/bank]', err);
-    return res.status(500).json({ success: false, message: 'Failed to save bank details' });
-  }
-});
-
-// POST /api/v1/vendor-payments/payout-request — Request payout from available balance
-router.post('/payout-request', authenticate, requireVendor, preventVendorIDOR, async (req, res) => {
-  try {
-    const vendorId = req.vendorId || req.user?.vendorId || req.user?.id;
-    const amount = Number(req.body?.amount);
-    const note = String(req.body?.note || '').trim().slice(0, 300);
-
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return res.status(400).json({ success: false, message: 'Enter a valid payout amount' });
-    }
-
-    const data = await computeVendorPaymentSummary(vendorId);
-    if (!data.vendor) {
-      return res.status(404).json({ success: false, message: 'Vendor not found' });
-    }
-    if (!data.payoutPolicy?.isPayoutWindowOpen) {
-      return res.status(400).json({
-        success: false,
-        code: 'WEEKEND_PAYOUT_ONLY',
-        nextPayoutDate: data.payoutPolicy?.nextPayoutDate,
-        message: `Completed job earnings are not immediately withdrawable. Payouts are released on weekends (Sat–Sun). Next payout date: ${data.payoutPolicy?.nextPayoutDate}.`,
-      });
-    }
-    if (!data.bankAccount.isComplete) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please save your Bank Name, Account Number, and IFSC code first',
-      });
-    }
-    if (amount > data.summary.availableBalance) {
-      return res.status(400).json({
-        success: false,
-        message: `Amount exceeds available balance (₹${data.summary.availableBalance.toLocaleString('en-IN')})`,
-      });
-    }
-
-    const id = 'payout_' + crypto.randomUUID();
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO "VendorPayout" (id, "vendorId", amount, status, "bankName", "accountNumber", "ifscCode", note, "requestedAt")
-       VALUES ($1, $2, $3, 'PENDING', $4, $5, $6, $7, NOW())`,
-      id,
-      vendorId,
-      Number(amount.toFixed(2)),
-      data.bankAccount.bankName,
-      data.bankAccount.accountNumber,
-      data.bankAccount.ifscCode,
-      note || null
-    );
-
-    const io = req.app.get('io');
-    if (io) {
-      io.to('admin_room').emit('vendor_payout_requested', {
-        id,
-        vendorId,
-        vendorName: data.vendor.businessName || data.vendor.name,
-        amount: Number(amount.toFixed(2)),
-      });
-    }
-
-    return res.status(201).json({
-      success: true,
-      message: 'Payout request submitted successfully',
-      payoutId: id,
-    });
-  } catch (err) {
-    console.error('[vendor-payments/payout-request]', err);
-    return res.status(500).json({ success: false, message: 'Failed to submit payout request' });
-  }
-});
-
-// GET /api/v1/vendor-payments/admin — List all vendor payout requests (Admin)
-router.get('/admin', authenticate, requireAdmin, async (req, res) => {
-  try {
-    const statusFilter = String(req.query.status || '').trim().toUpperCase();
-    const rows = await prisma.$queryRawUnsafe(
-      `SELECT p.id, p."vendorId", p.amount, p.status, p."bankName", p."accountNumber", p."ifscCode",
-              p."referenceNo", p.note, p."requestedAt", p."processedAt",
-              v.name AS "vendorName", v."businessName", v.phone AS "vendorPhone"
-       FROM "VendorPayout" p
-       LEFT JOIN "Vendor" v ON v.id = p."vendorId"
-       ORDER BY p."requestedAt" DESC`
-    );
-    const filtered = ['PENDING', 'APPROVED', 'PAID', 'REJECTED'].includes(statusFilter)
-      ? rows.filter((r) => String(r.status).toUpperCase() === statusFilter)
-      : rows;
-    return res.json({
-      success: true,
-      total: filtered.length,
-      data: filtered.map((r) => ({ ...r, amount: Number(r.amount) || 0 })),
-    });
-  } catch (err) {
-    console.error('[vendor-payments/admin]', err);
-    return res.status(500).json({ success: false, message: 'Failed to load payout requests' });
-  }
-});
-
-// PATCH /api/v1/vendor-payments/admin/:id — Approve, mark Paid, or Reject payout
-router.patch('/admin/:id', authenticate, requireAdmin, async (req, res) => {
-  try {
-    const { id } = req.params;
-    const status = String(req.body?.status || '').trim().toUpperCase();
-    const referenceNo = String(req.body?.referenceNo || '').trim().slice(0, 120);
-    const note = String(req.body?.note || '').trim().slice(0, 300);
-
-    if (!['APPROVED', 'PAID', 'REJECTED'].includes(status)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Status must be APPROVED, PAID, or REJECTED',
-      });
-    }
-
-    await prisma.$executeRawUnsafe(
-      `UPDATE "VendorPayout"
-       SET status = $1,
-           "referenceNo" = COALESCE(NULLIF($2, ''), "referenceNo"),
-           note = COALESCE(NULLIF($3, ''), note),
-           "processedAt" = CASE WHEN $1 IN ('PAID', 'REJECTED') THEN NOW() ELSE "processedAt" END
-       WHERE id = $4`,
-      status,
-      referenceNo,
-      note,
-      id
-    );
-
-    return res.json({
-      success: true,
-      message: `Payout marked as ${status}`,
-      id,
-      status,
-    });
-  } catch (err) {
-    console.error('[vendor-payments/admin/:id]', err);
-    return res.status(500).json({ success: false, message: 'Failed to update payout status' });
-  }
-});
-
-module.exports = router;
+    await db.vendorBill.update({where:{id:bill.id},data:{status,reviewNote:note}});
+    await event(db,req.user,'BILL',bill.id,status,note);
+    return {status,vendorId:bill.vendorId};
+  });
+  notify(req,row.vendorId);
+  return {status:row.status};
+}));
+module.exports=router;

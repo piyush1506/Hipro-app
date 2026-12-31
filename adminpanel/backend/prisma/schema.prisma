@@ -438,6 +438,7 @@ enum VendorCapacity {
 }
 
 model Vendor {
+    payouts VendorPayout[]
     id              String   @id @default(uuid())
     name            String
     businessName    String
@@ -799,6 +800,7 @@ model LaborRequirement {
 }
 
 model RFQ {
+    bills VendorBill[]
     id                    String               @id @default(uuid())
     rfqNumber             String               @unique
     type                  String               // "MATERIAL" | "LABOR"
@@ -1135,4 +1137,62 @@ model CouponRedemption {
     redeemedAt    DateTime @default(now())
 
     @@index([couponCode])
+}
+
+model VendorPayout {
+  id String @id @default(uuid())
+  vendorId String
+  vendor Vendor @relation(fields:[vendorId], references:[id], onDelete:Restrict)
+  amount Float
+  status String @default("PENDING")
+  bankName String?
+  accountNumber String?
+  ifscCode String?
+  referenceNo String? @unique
+  note String?
+  requestedAt DateTime @default(now())
+  processedAt DateTime?
+  requestKey String? @unique
+  awardId String?
+  decisionNote String?
+  @@index([vendorId,status])
+}
+
+model VendorBill {
+  id String @id @default(uuid())
+  awardId String
+  award RFQ @relation(fields:[awardId],references:[id],onDelete:Restrict)
+  vendorId String
+  reference String
+  amountPaise BigInt
+  evidence String
+  attendance Json
+  status String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  reviewNote String?
+  @@index([awardId])
+  @@index([vendorId])
+}
+
+model VendorPaymentEvent {
+  id String @id @default(uuid())
+  entityId String
+  kind String
+  status String
+  actorId String
+  actorRole String
+  note String?
+  createdAt DateTime @default(now())
+  @@index([entityId])
+}
+
+model VendorServiceCredit {
+  jobId String @id
+  vendorId String
+  amountPaise BigInt
+  reference String
+  name String
+  approvedAt DateTime @default(now())
+  @@index([vendorId])
 }
