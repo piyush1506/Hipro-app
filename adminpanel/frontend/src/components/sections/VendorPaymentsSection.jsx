@@ -53,6 +53,34 @@ export default function VendorPaymentsSection({ API_BASE, showToastMsg, t = (en)
   const [confirmAccount,setConfirmAccount]=useState('');
   const [editingBank, setEditingBank] = useState(false);
   const [bankForm, setBankForm] = useState({ bankName: '', accountNumber: '', ifscCode: '' });
+  const [ifscStatus, setIfscStatus] = useState({ loading: false, info: null, error: '' });
+
+  const verifyIfsc = async (raw) => {
+    const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11);
+    if (code.length < 11) {
+      setIfscStatus({ loading: false, info: null, error: '' });
+      return;
+    }
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(code)) {
+      setIfscStatus({ loading: false, info: null, error: t('Invalid IFSC format', 'अमान्य IFSC फॉर्मेट') });
+      return;
+    }
+    setIfscStatus({ loading: true, info: null, error: '' });
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/vendor-payments/ifsc/${code}`, { headers: getAuthHeaders() });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.data) {
+        setIfscStatus({ loading: false, info: null, error: data.message || t('IFSC not found', 'IFSC नहीं मिला') });
+        return;
+      }
+      setIfscStatus({ loading: false, info: data.data, error: '' });
+      if (data.data.bank) {
+        setBankForm((prev) => ({ ...prev, bankName: data.data.bank, ifscCode: data.data.ifsc || code }));
+      }
+    } catch {
+      setIfscStatus({ loading: false, info: null, error: '' });
+    }
+  };
   const [savingBank, setSavingBank] = useState(false);
 
   const [payoutAmount, setPayoutAmount] = useState('');
@@ -319,11 +347,26 @@ export default function VendorPaymentsSection({ API_BASE, showToastMsg, t = (en)
                 <input
                   required
                   value={bankForm.ifscCode}
-                  onChange={(e) => setBankForm((p) => ({ ...p, ifscCode: e.target.value.toUpperCase() }))}
+                  onChange={(e) => {
+                    const next = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11);
+                    setBankForm((p) => ({ ...p, ifscCode: next }));
+                    verifyIfsc(next);
+                  }}
                   placeholder="e.g. SBIN0001234"
                   maxLength={11}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono uppercase text-sm text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#007AFF]"
                 />
+                {ifscStatus.loading && (
+                  <p className="mt-1 text-[11px] text-[#007AFF] font-medium">{t('Checking IFSC...', 'IFSC चेक हो रहा है...')}</p>
+                )}
+                {ifscStatus.info && (
+                  <p className="mt-1 text-[11px] text-emerald-700 font-medium">
+                    ✓ {ifscStatus.info.bank}{ifscStatus.info.branch ? ` • ${ifscStatus.info.branch}` : ''}{ifscStatus.info.city ? `, ${ifscStatus.info.city}` : ''}
+                  </p>
+                )}
+                {ifscStatus.error && (
+                  <p className="mt-1 text-[11px] text-red-600 font-medium">{ifscStatus.error}</p>
+                )}
               </div>
               <div className="flex items-center gap-2 pt-1">
                 <button

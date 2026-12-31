@@ -34,16 +34,71 @@ router.get('/me',requireVendor,safe(async req=>{
     payoutPolicy:{isPayoutWindowOpen:true,schedule:'ANYTIME'},
     bankAccount:{bankName:v.bankName,maskedAccount:masked(v.accountNumber),ifscCode:v.ifscCode,isComplete:bankReady(v)}};
 }));
-router.patch('/bank',requireVendor,safe(async req=>{
-  const bank={bankName:str(req.body.bankName,100),accountNumber:str(req.body.accountNumber,40).replace(/\s/g,''),ifscCode:str(req.body.ifscCode,18).toUpperCase()};
-  if(!bankReady(bank))fail(400,'Enter the bank name, 8–22 digit account number and valid IFSC.');
-  await runTransaction(async db=>{
-    if(await db.vendorPayout.count({where:{vendorId:req.vendorId,status:{in:['PENDING','APPROVED']}}}))
-      fail(409,'Finish or cancel open payout requests before changing bank details.');
-    await db.vendor.update({where:{id:req.vendorId},data:bank});
-    await event(db,req.user,'BANK',req.vendorId,'UPDATED',masked(bank.accountNumber));
+const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+async function lookupIfsc(rawCode) {
+  const code = str(rawCode, 18).toUpperCase();
+  if (!IFSC_REGEX.test(code)) fail(400, 'Enter a valid 11-character IFSC code (e.g. SBIN0001234).');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(`https://ifsc.razorpay.com/${encodeURIComponent(code)}`, { signal: controller.signal });
+    if (res.status === 404) return { found: false, ifsc: code };
+    if (!res.ok) return { found: null, ifsc: code };
+    const d = await res.json();
+    return {
+      found: true,
+      ifsc: d.IFSC || code,
+      bank: d.BANK || '',
+      branch: d.BRANCH || '',
+      address: d.ADDRESS || '',
+      city: d.CITY || '',
+      district: d.DISTRICT || '',
+      state: d.STATE || '',
+      micr: d.MICR || null,
+      neft: Boolean(d.NEFT),
+      imps: Boolean(d.IMPS),
+      rtgs: Boolean(d.RTGS),
+      upi: Boolean(d.UPI),
+    };
+  } catch (err) {
+    console.warn('IFSC lookup unavailable:', err?.message || err);
+    return { found: null, ifsc: code };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+router.get('/ifsc/:code', safe(async req => {
+  const info = await lookupIfsc(req.params.code);
+  if (info.found === false) fail(404, 'IFSC code not found. Please check and try again.');
+  if (info.found === null) fail(502, 'IFSC verification service is temporarily unavailable.');
+  return { data: info };
+}));
+
+router.patch('/bank', requireVendor, safe(async req => {
+  const ifscCode = str(req.body.ifscCode, 18).toUpperCase();
+  const accountNumber = str(req.body.accountNumber, 40).replace(/\s/g, '');
+  let bankName = str(req.body.bankName, 100);
+  let ifscDetails = null;
+
+  if (IFSC_REGEX.test(ifscCode)) {
+    const looked = await lookupIfsc(ifscCode);
+    if (looked.found === false) fail(400, 'Invalid IFSC code. Bank branch not found.');
+    if (looked.found === true) {
+      ifscDetails = looked;
+      if (!bankName && looked.bank) bankName = str(looked.bank, 100);
+    }
+  }
+
+  const bank = { bankName, accountNumber, ifscCode };
+  if (!bankReady(bank)) fail(400, 'Enter the bank name, 8–22 digit account number and valid IFSC.');
+  await runTransaction(async db => {
+    if (await db.vendorPayout.count({ where: { vendorId: req.vendorId, status: { in: ['PENDING', 'APPROVED'] } } }))
+      fail(409, 'Finish or cancel open payout requests before changing bank details.');
+    await db.vendor.update({ where: { id: req.vendorId }, data: bank });
+    await event(db, req.user, 'BANK', req.vendorId, 'UPDATED', masked(bank.accountNumber));
   });
-  return {message:'Bank details saved.'};
+  return { message: 'Bank details saved.', ifscDetails };
 }));
 
 async function createPayout(req,advance) {
@@ -95,12 +150,41 @@ router.post('/service-credit',requireAdmin,safe(async req=>{
   return {status:'APPROVED'};
 }));
 router.post('/advance',requireAdmin,safe(req=>createPayout(req,true)));
+// Existing clients may omit paging. Scope all seven source queries to the selected vendor IDs.
+function paging(query){
+  if(query.page==null && query.limit==null)return {};
+  const page=Number(query.page??1),take=Number(query.limit??25);
+  if(!Number.isSafeInteger(page)||page<1||page>1000000||!Number.isInteger(take)||take<1||take>100)
+    fail(400,'Invalid page or limit.');
+  return {skip:(page-1)*take,take};
+}
+
+router.post('/booking-rate',requireAdmin,safe(async req=>{
+  const {bookingId,vendorId}=req.body;
+  const amountPaise=BigInt(paise(req.body.amount));
+  if(!bookingId||!vendorId||!str(req.body.note))fail(400,'Booking, vendor and agreement reference required.');
+  await runTransaction(async db=>{
+    const b=await db.directBooking.findUnique({where:{id:bookingId},include:{agreement:true}});
+    if(!b||b.technicianId!==vendorId||b.status==='CANCELLED'||b.agreement)fail(409,'Check assignment or existing agreement.');
+    await db.bookingAgreement.create({data:{bookingId,vendorId,amountPaise,recordedBy:req.user.staffId||req.user.id}});
+    await event(db,req.user,'SERVICE','booking-'+bookingId,'RATE_CONFIRMED',str(req.body.note));
+  });
+  notify(req,vendorId);
+  return {status:'RATE_CONFIRMED'};
+}));
+router.get('/vendor-statement/:id',requireAdmin,safe(async req=>{
+  const g=await ledger(prisma,req.params.id);
+  return {vendor:{...publicVendor(g.vendor),...g.summary,jobs:g.jobs}};
+}));
 router.get('/admin',requireAdmin,safe(async req=>{
-  const groups=await ledgers(prisma);
+  if(req.query.view)return require('../services/ledgerOverview').overview(prisma,req.query,paging({page:1,...req.query}));
+  const page=paging(req.query);
+  const ids=page.take ? await prisma.vendor.findMany({...page,select:{id:true},orderBy:{id:'asc'}}) : null;
+  const groups=await ledgers(prisma,ids?{in:ids.map(v=>v.id)}:undefined);
   const vendors=groups.map(g=>({...publicVendor(g.vendor),...g.summary,jobs:g.jobs}));
   const data=groups.flatMap(g=>g.payouts.map(p=>({...cleanPayout(p),vendorName:g.vendor.businessName || g.vendor.name,vendorPhone:g.vendor.phone})))
     .filter(p=>!req.query.status || p.status===req.query.status).sort((a,b)=>b.requestedAt-a.requestedAt);
-  return {vendors,data,total:data.length};
+  return {vendors,data,total:data.length,...(ids?{vendorCount:await prisma.vendor.count(),pageSize:page.take}:{})};
 }));
 router.get('/admin/:id/details',requireAdmin,safe(async req=>{
   const p=await prisma.vendorPayout.findUnique({where:{id:req.params.id}});
@@ -171,7 +255,14 @@ router.post('/bills',requireVendor,requireApprovedVendor,safe(async req=>{
 }));
 router.get('/bills',safe(async req=>{
   if(!admin(req.user)&&!['CIVIL_ENGINEER','PURCHASE_PERSON'].includes(req.user.role))fail(403,'Staff approval access required.');
-  const rows=await prisma.vendorBill.findMany({orderBy:{createdAt:'desc'},include:{award:{include:{
+  const {staffId,role}=req.user;
+  if(!admin(req.user)&&!staffId)fail(403,'Staff identity required.');
+  const where=admin(req.user)?{}:{award:role==='CIVIL_ENGINEER'?
+    {type:'LABOR',laborRequirement:{requirementAnalysis:{engineerId:staffId}}}:
+    {OR:[{purchaserId:staffId},{purchaserId:null,sentById:staffId}]}};
+  if(req.query.open==='1')where.status={in:admin(req.user)?['ENGINEER_REVIEW','PURCHASER_REVIEW']:
+    [role==='CIVIL_ENGINEER'?'ENGINEER_REVIEW':'PURCHASER_REVIEW']};
+  const rows=await prisma.vendorBill.findMany({where,...paging(req.query),orderBy:[{createdAt:'desc'},{id:'desc'}],include:{award:{include:{
     materialRequirement:includeAward.materialRequirement,laborRequirement:includeAward.laborRequirement,
     vendor:{select:{name:true,businessName:true}}
   }}}});
@@ -180,16 +271,21 @@ router.get('/bills',safe(async req=>{
     where:{kind:'BILL',entityId:{in:visible.map(b=>b.id)}},
     select:{id:true,entityId:true,actorRole:true,status:true,createdAt:true,note:true},orderBy:{createdAt:'asc'}
   });
+  const histories=new Map();
+  for(const e of events){
+    if(!histories.has(e.entityId)) histories.set(e.entityId,[]);
+    histories.get(e.entityId).push(e);
+  }
   const bills=visible.map(b=>{
     const r=b.award,l=lineOf(r);
-    return {id:b.id,history:events.filter(e=>e.entityId===b.id),reference:b.reference,amount:Number(b.amountPaise)/100,evidence:b.evidence,
+    return {id:b.id,history:histories.get(b.id)||[],reference:b.reference,amount:Number(b.amountPaise)/100,evidence:b.evidence,
       status:b.status,date:b.createdAt,reviewNote:b.reviewNote,attendance:b.attendance,
       type:r.type,vendor:r.vendor.businessName||r.vendor.name,number:r.rfqNumber,lead:l.requirementAnalysis.lead.leadNumber,
       name:l.materialName||l.laborType,quantity:l.quantity,unit:l.unit,workers:l.numberOfWorkers,days:l.durationDays,agreed:l.assignedPrice,
       canReview:current(r)&&((b.status==='ENGINEER_REVIEW' && (admin(req.user)||req.user.role==='CIVIL_ENGINEER'))||
         (b.status==='PURCHASER_REVIEW' && (admin(req.user)||req.user.role==='PURCHASE_PERSON')))};
   });
-  return {bills};
+  return {bills,hasMore:rows.length===paging(req.query).take};
 }));
 router.patch('/bills/:id',safe(async req=>{
   const note=str(req.body.note), action=req.body.action;
