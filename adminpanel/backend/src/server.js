@@ -241,46 +241,19 @@ process.on('unhandledRejection', (reason, promise) => {
   console.error('CRITICAL: Unhandled Rejection at:', promise, 'reason:', reason);
 });
 
-// Safe, idempotent column sync for live DB (never drops columns or data)
-async function ensureMissingColumns() {
-  const prisma = require('./prisma');
-  const statements = [
-    `CREATE TABLE IF NOT EXISTS "VendorPayout" (id TEXT PRIMARY KEY, "vendorId" TEXT NOT NULL REFERENCES "Vendor"(id) ON DELETE CASCADE, amount DOUBLE PRECISION NOT NULL, status TEXT NOT NULL DEFAULT 'PENDING', "bankName" TEXT, "accountNumber" TEXT, "ifscCode" TEXT, "referenceNo" TEXT, note TEXT, "requestedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "processedAt" TIMESTAMP(3))`,
-    `CREATE TABLE IF NOT EXISTS "Announcement" (id TEXT PRIMARY KEY, title TEXT NOT NULL, "titleHi" TEXT, message TEXT NOT NULL, "messageHi" TEXT, type TEXT NOT NULL DEFAULT 'INFO', section TEXT NOT NULL DEFAULT 'all', city TEXT, "ctaLabel" TEXT, "ctaRoute" TEXT, dismissible BOOLEAN NOT NULL DEFAULT true, "isActive" BOOLEAN NOT NULL DEFAULT true, priority INTEGER NOT NULL DEFAULT 0, "startsAt" TIMESTAMP(3), "endsAt" TIMESTAMP(3), "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
-    `CREATE TABLE IF NOT EXISTS "FcmToken" (token TEXT PRIMARY KEY, "userId" TEXT, role TEXT, platform TEXT NOT NULL DEFAULT 'android', "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
-    `ALTER TABLE "FcmToken" ADD COLUMN IF NOT EXISTS "role" TEXT`,
-    `CREATE TABLE IF NOT EXISTS "VendorPush" (endpoint TEXT PRIMARY KEY, "vendorId" TEXT NOT NULL REFERENCES "Vendor"(id) ON DELETE CASCADE, p256dh TEXT NOT NULL, auth TEXT NOT NULL)`,
-    `ALTER TABLE "Vendor" ADD COLUMN IF NOT EXISTS "verificationManagedByAdmin" BOOLEAN NOT NULL DEFAULT false`,
-    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "inspectionFee" DOUBLE PRECISION`,
-    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "razorpayPaymentId" TEXT`,
-    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "razorpayOrderId" TEXT`,
-    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "razorpaySignature" TEXT`,
-    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "paymentVerifiedAt" TIMESTAMP(3)`,
-    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "customerRating" DOUBLE PRECISION`,
-    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "customerReview" TEXT`,
-    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "ratedAt" TIMESTAMP(3)`,
-    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "completionOtp" TEXT`,
-    `ALTER TABLE "ServiceRequest" ADD COLUMN IF NOT EXISTS "completionOtpVerifiedAt" TIMESTAMP(3)`,
-    `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "additionalWorkApproved" BOOLEAN NOT NULL DEFAULT false`,
-    `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "additionalWorkApprovedAt" TIMESTAMP(3)`,
-    `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "additionalWorkApprovedBy" TEXT`,
-    `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "completionOtp" TEXT`,
-    `ALTER TABLE "DirectBooking" ADD COLUMN IF NOT EXISTS "completionOtpVerifiedAt" TIMESTAMP(3)`,
-  ];
-  for (const sql of statements) {
-    try {
-      await prisma.$executeRawUnsafe(sql);
-    } catch (err) {
-      console.warn('ensureMissingColumns notice:', err.message);
-    }
-  }
-  console.log('✅ Schema column check complete');
+// Schema changes belong to versioned migrations. Fail before accepting traffic on a partial rollout.
+async function checkSchema(){
+  const db=require('./prisma');
+  await db.$queryRaw`SELECT q."paymentStatus", q."collectedAmount", q.revision, o."supersededAt", o."paymentId", a."amountPaise", c."costPaise"
+    FROM "Quotation" q, "CheckoutOrder" o, "BookingAgreement" a, "QuoteCost" c, "PricingDraft" d, "CheckoutIssue" i LIMIT 0`;
 }
-
-ensureMissingColumns().then(() => server.listen(PORT, '0.0.0.0', () => {
+checkSchema().then(() => server.listen(PORT, '0.0.0.0', () => {
   console.log(`=========================================`);
   console.log(`🚀 Hipro Backend API running on port ${PORT}`);
   console.log(`💬 Socket.io Real-Time Chat Engine: Active`);
   console.log(`📡 API Base: http://localhost:${PORT}/api/v1`);
   console.log(`=========================================`);
-}));
+})).catch(error=>{
+  console.error('Database readiness failed. Check connectivity and Prisma migrations.',error.code);
+  process.exit(1);
+});

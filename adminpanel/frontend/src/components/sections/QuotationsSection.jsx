@@ -1,3 +1,4 @@
+import {DraftInbox} from '../purchaser/QuoteDrafts.jsx';
 import React, { useState, useEffect } from 'react';
 import {
   Calculator,
@@ -536,6 +537,7 @@ export default function QuotationsSection(props) {
 
   return (
     <div className="space-y-4">
+      {['ADMIN','SUPER_ADMIN'].includes(currentUserRole)&&<DraftInbox base={API_BASE} refresh={fetchQuotations}/>}
       <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-slate-900">Quotations</h2>
 
@@ -647,11 +649,18 @@ export default function QuotationsSection(props) {
                         </td>
                         <td className="py-3 px-4 align-top text-right font-mono">
                           <div className="font-semibold text-slate-900 text-sm">{formatINR(q.grandtotal)}</div>
-                          <div className="text-slate-500">Adv: {formatINR(advanceAmt)}</div>
+                          <div className="text-slate-600 text-[11.5px]">
+                            Adv: {formatINR(advanceAmt)} ({q.advancePercentage || 50}%)
+                          </div>
+                          {String(q.paymentStatus || '').toUpperCase() === 'PAID' ? (
+                            <div className="text-[10.5px] font-semibold text-emerald-700 mt-0.5">Advance Paid</div>
+                          ) : (
+                            <div className="text-[10.5px] font-medium text-amber-700 mt-0.5">Advance Unpaid</div>
+                          )}
                         </td>
-                        <td className="py-3 px-4 align-top">
+                        <td className="py-3 px-4 align-top space-y-1">
                           <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium border ${getStatusBadgeClass(q.status)}`}>
-                            {q.status || 'PENDING'}
+                            {String(q.status || '').toUpperCase() === 'ACCEPTED' ? 'Customer Accepted' : (q.status || 'PENDING')}
                           </span>
                         </td>
                         <td className="py-3 px-4 align-top text-right whitespace-nowrap space-x-1.5" onClick={(e) => e.stopPropagation()}>
