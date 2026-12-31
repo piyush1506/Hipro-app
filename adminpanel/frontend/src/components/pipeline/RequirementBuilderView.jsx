@@ -1,3 +1,4 @@
+import { ProcurementLanguage, useProcurementText } from '../../ProcurementLanguage';
 import React, { useState, useEffect } from 'react';
 import {
   Plus,
@@ -127,6 +128,7 @@ export default function RequirementBuilderView({
   onBack,
   onRequirementCreated
 }) {
+  const pt = useProcurementText();
   const initialOptions = buildCombinedBoqOptions(
     initialLeads,
     initialRequests
@@ -444,11 +446,12 @@ export default function RequirementBuilderView({
             <div className="flex items-center gap-2">
               <HardHat className="w-5 h-5 text-blue-600" />
               <h2 className="font-heading font-bold text-lg text-slate-900">
-                Site Materials & Labor List
+                {pt("Site Materials & Labor List")}
               </h2>
+              <ProcurementLanguage />
             </div>
             <p className="text-xs text-slate-500">
-              Enter required materials and labor for this project.
+              {pt("Enter required materials and labor for this project.")}
             </p>
           </div>
         </div>
@@ -471,7 +474,7 @@ export default function RequirementBuilderView({
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-blue-700" />
             <span className="font-heading font-bold text-sm text-slate-800">
-              Select Site Inspection Project / Lead ({availableLeads.length})
+              {pt("Select Site Inspection Project / Lead (")}{availableLeads.length})
             </span>
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -482,7 +485,7 @@ export default function RequirementBuilderView({
               className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1 disabled:opacity-50"
             >
               <RefreshCw className={`w-3 h-3 ${loadingList ? 'animate-spin' : ''}`} />
-              <span>{loadingList ? 'Loading...' : 'Refresh'}</span>
+              <span>{loadingList ? pt("Loading...") : pt("Refresh")}</span>
             </button>
             {currentLead && (
               <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200">
@@ -494,13 +497,13 @@ export default function RequirementBuilderView({
 
         {listError && (
           <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between gap-2">
-            <span>{listError}</span>
+            <span>{pt(listError)}</span>
             <button
               type="button"
               onClick={fetchLeads}
               className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 font-bold text-[11px] shrink-0"
             >
-              Retry
+              {pt("Retry")}
             </button>
           </div>
         )}
@@ -508,7 +511,7 @@ export default function RequirementBuilderView({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
           <div className="md:col-span-2">
             <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">
-              Choose Inspection Request or Lead *
+              {pt("Choose Inspection Request or Lead *")}
             </label>
             <div className="relative">
               <select
@@ -524,10 +527,10 @@ export default function RequirementBuilderView({
               >
                 <option value="">
                   {loadingList
-                    ? 'Loading inspection requests & leads...'
+                    ? pt("Loading inspection requests & leads...")
                     : availableLeads.length === 0
-                    ? 'No inspection requests or leads found'
-                    : '-- Choose request or site lead --'}
+                    ? pt("No inspection requests or leads found")
+                    : pt("-- Choose request or site lead --")}
                 </option>
                 {availableLeads.map(l => (
                   <option key={l.id} value={l.id}>
@@ -546,7 +549,7 @@ export default function RequirementBuilderView({
             </div>
           ) : (
             <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium">
-              Please select a project to proceed
+              {pt("Please select a project to proceed")}
             </div>
           )}
         </div>
@@ -555,7 +558,7 @@ export default function RequirementBuilderView({
       {errorMsg && (
         <div className="p-3 bg-red-50 text-red-700 rounded-xl border border-red-200 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{errorMsg}</span>
+          <span>{pt(errorMsg)}</span>
         </div>
       )}
 
@@ -572,12 +575,12 @@ export default function RequirementBuilderView({
         <div className="bg-white p-3 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs space-y-3.5 text-xs">
           <h3 className="font-heading font-bold text-sm text-slate-900 flex items-center gap-2">
             <FileText className="w-4 h-4 text-slate-500" />
-            <span>Site Visit Findings & Overall Estimates</span>
+            <span>{pt("Site Visit Findings & Overall Estimates")}</span>
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Inspection Date</label>
+              <label className="block font-bold text-slate-700 mb-1">{pt("Inspection Date")}</label>
               <input
                 type="date"
                 value={inspectionDate}
@@ -586,17 +589,17 @@ export default function RequirementBuilderView({
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Estimated Project Timeline</label>
+              <label className="block font-bold text-slate-700 mb-1">{pt("Estimated Project Timeline")}</label>
               <input
                 type="text"
                 value={estimatedDuration}
                 onChange={(e) => setEstimatedDuration(e.target.value)}
-                placeholder="e.g. 10 Working Days, 3 Weeks"
+                placeholder={pt("e.g. 10 Working Days, 3 Weeks")}
                 className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Estimated Budget (₹)</label>
+              <label className="block font-bold text-slate-700 mb-1">{pt("Estimated Budget (₹)")}</label>
               <div className="p-2 bg-slate-100 rounded-xl font-mono font-bold text-sm text-slate-800">
                 ₹{grandTotal.toLocaleString('en-IN')}
               </div>
@@ -604,12 +607,12 @@ export default function RequirementBuilderView({
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Civil Engineer Site Notes & Scope Summary</label>
+            <label className="block font-bold text-slate-700 mb-1">{pt("Civil Engineer Site Notes & Scope Summary")}</label>
             <textarea
               rows={3}
               value={siteNotes}
               onChange={(e) => setSiteNotes(e.target.value)}
-              placeholder="e.g. Inspection of 2nd floor roof slab. Shuttering needed with 18mm ply, 12mm TMT reinforcement, M-25 grade concrete mix..."
+              placeholder={pt("e.g. Inspection of 2nd floor roof slab. Shuttering needed with 18mm ply, 12mm TMT reinforcement, M-25 grade concrete mix...")}
               className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20"
             />
           </div>
@@ -624,7 +627,7 @@ export default function RequirementBuilderView({
               </span>
               <div className="min-w-0">
                 <h3 className="font-heading font-bold text-sm text-slate-900 truncate">
-                  1. Materials Needed (सामग्री)
+                  {pt("1. Materials Needed (सामग्री)")}
                 </h3>
               </div>
             </div>
@@ -635,7 +638,7 @@ export default function RequirementBuilderView({
               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-cyan-700 bg-cyan-50 hover:bg-cyan-100 rounded-lg border border-cyan-200 transition-all shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Material</span>
+              <span>{pt("Add Material")}</span>
             </button>
           </div>
 
@@ -647,7 +650,7 @@ export default function RequirementBuilderView({
                 <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                      Material #{idx + 1}
+                      {pt("Material #")}{idx + 1}
                     </span>
                     <button
                       type="button"
@@ -659,43 +662,43 @@ export default function RequirementBuilderView({
                     </button>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Material Name *</label>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{pt("Material Name *")}</label>
                     <input
                       type="text"
                       required
                       value={m.materialName}
                       onChange={(e) => updateMaterialRow(idx, 'materialName', e.target.value)}
-                      placeholder="e.g. TMT Steel Bar 12mm"
+                      placeholder={pt("e.g. TMT Steel Bar 12mm")}
                       className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Category</label>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{pt("Category")}</label>
                       <select
                         value={m.materialCategory}
                         onChange={(e) => updateMaterialRow(idx, 'materialCategory', e.target.value)}
                         className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
                       >
                         {MATERIAL_CATEGORIES.map(cat => (
-                          <option key={cat} value={cat}>{cat}</option>
+                          <option key={cat} value={cat}>{pt(cat)}</option>
                         ))}
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Specification</label>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{pt("Specification")}</label>
                       <input
                         type="text"
                         value={m.specification}
                         onChange={(e) => updateMaterialRow(idx, 'specification', e.target.value)}
-                        placeholder="e.g. Fe-550D ISI"
+                        placeholder={pt("e.g. Fe-550D ISI")}
                         className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
                       />
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Qty</label>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{pt("Qty")}</label>
                       <input
                         type="number"
                         step="any"
@@ -705,19 +708,19 @@ export default function RequirementBuilderView({
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Unit</label>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{pt("Unit")}</label>
                       <select
                         value={m.unit}
                         onChange={(e) => updateMaterialRow(idx, 'unit', e.target.value)}
                         className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
                       >
                         {UNIT_OPTIONS.map(u => (
-                          <option key={u} value={u}>{u}</option>
+                          <option key={u} value={u}>{pt(u)}</option>
                         ))}
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Rate (₹)</label>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{pt("Rate (₹)")}</label>
                       <input
                         type="number"
                         value={m.estimatedRate}
@@ -727,7 +730,7 @@ export default function RequirementBuilderView({
                     </div>
                   </div>
                   <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/80">
-                    <span className="text-[11px] font-semibold text-slate-500">Line Amount</span>
+                    <span className="text-[11px] font-semibold text-slate-500">{pt("Line Amount")}</span>
                     <span className="font-mono font-bold text-xs text-slate-900">
                       ₹{lineTotal.toLocaleString('en-IN')}
                     </span>
@@ -741,13 +744,13 @@ export default function RequirementBuilderView({
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
                 <tr>
-                  <th className="py-2.5 px-3">Material Name *</th>
-                  <th className="py-2.5 px-3">Product Category</th>
-                  <th className="py-2.5 px-3">Specification</th>
-                  <th className="py-2.5 px-2 w-20">Qty</th>
-                  <th className="py-2.5 px-2 w-28">Unit</th>
-                  <th className="py-2.5 px-2 w-24">Est. Rate (₹)</th>
-                  <th className="py-2.5 px-3 text-right">Amount (₹)</th>
+                  <th className="py-2.5 px-3">{pt("Material Name *")}</th>
+                  <th className="py-2.5 px-3">{pt("Product Category")}</th>
+                  <th className="py-2.5 px-3">{pt("Specification")}</th>
+                  <th className="py-2.5 px-2 w-20">{pt("Qty")}</th>
+                  <th className="py-2.5 px-2 w-28">{pt("Unit")}</th>
+                  <th className="py-2.5 px-2 w-24">{pt("Est. Rate (₹)")}</th>
+                  <th className="py-2.5 px-3 text-right">{pt("Amount (₹)")}</th>
                   <th className="py-2.5 px-2 w-10 text-center"></th>
                 </tr>
               </thead>
@@ -762,7 +765,7 @@ export default function RequirementBuilderView({
                           required
                           value={m.materialName}
                           onChange={(e) => updateMaterialRow(idx, 'materialName', e.target.value)}
-                          placeholder="e.g. TMT Steel Bar 12mm"
+                          placeholder={pt("e.g. TMT Steel Bar 12mm")}
                           className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs"
                         />
                       </td>
@@ -773,7 +776,7 @@ export default function RequirementBuilderView({
                           className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs"
                         >
                           {MATERIAL_CATEGORIES.map(cat => (
-                            <option key={cat} value={cat}>{cat}</option>
+                            <option key={cat} value={cat}>{pt(cat)}</option>
                           ))}
                         </select>
                       </td>
@@ -782,7 +785,7 @@ export default function RequirementBuilderView({
                           type="text"
                           value={m.specification}
                           onChange={(e) => updateMaterialRow(idx, 'specification', e.target.value)}
-                          placeholder="e.g. Fe-550D Grade ISI"
+                          placeholder={pt("e.g. Fe-550D Grade ISI")}
                           className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs"
                         />
                       </td>
@@ -802,7 +805,7 @@ export default function RequirementBuilderView({
                           className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs"
                         >
                           {UNIT_OPTIONS.map(u => (
-                            <option key={u} value={u}>{u}</option>
+                            <option key={u} value={u}>{pt(u)}</option>
                           ))}
                         </select>
                       </td>
@@ -834,7 +837,7 @@ export default function RequirementBuilderView({
           </div>
 
           <div className="flex justify-end font-bold text-xs text-slate-700">
-            <span>Material Subtotal: <span className="font-mono text-cyan-700">₹{materialTotal.toLocaleString('en-IN')}</span></span>
+            <span>{pt("Material Subtotal:")} <span className="font-mono text-cyan-700">₹{materialTotal.toLocaleString('en-IN')}</span></span>
           </div>
         </div>
 
@@ -847,7 +850,7 @@ export default function RequirementBuilderView({
               </span>
               <div className="min-w-0">
                 <h3 className="font-heading font-bold text-sm text-slate-900 truncate">
-                  2. Labor Needed (कारीगर / मजदूर)
+                  {pt("2. Labor Needed (कारीगर / मजदूर)")}
                 </h3>
               </div>
             </div>
@@ -858,7 +861,7 @@ export default function RequirementBuilderView({
               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg border border-amber-200 transition-all shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Labor</span>
+              <span>{pt("Add Labor")}</span>
             </button>
           </div>
 
@@ -870,7 +873,7 @@ export default function RequirementBuilderView({
                 <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                      Labor #{idx + 1}
+                      {pt("Labor #")}{idx + 1}
                     </span>
                     <button
                       type="button"
@@ -883,33 +886,33 @@ export default function RequirementBuilderView({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Labor Trade *</label>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{pt("Labor Trade *")}</label>
                       <select
                         value={l.laborType}
                         onChange={(e) => updateLaborRow(idx, 'laborType', e.target.value)}
                         className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold"
                       >
                         {LABOR_TYPES.map(trade => (
-                          <option key={trade} value={trade}>{trade}</option>
+                          <option key={trade} value={trade}>{pt(trade)}</option>
                         ))}
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Skill Level</label>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{pt("Skill Level")}</label>
                       <select
                         value={l.skillLevel}
                         onChange={(e) => updateLaborRow(idx, 'skillLevel', e.target.value)}
                         className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
                       >
-                        <option value="Skilled">Skilled</option>
-                        <option value="Semi-Skilled">Semi-Skilled</option>
-                        <option value="Unskilled">Unskilled</option>
+                        <option value="Skilled">{pt("Skilled")}</option>
+                        <option value="Semi-Skilled">{pt("Semi-Skilled")}</option>
+                        <option value="Unskilled">{pt("Unskilled")}</option>
                       </select>
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Workers</label>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{pt("Workers")}</label>
                       <input
                         type="number"
                         min="1"
@@ -919,7 +922,7 @@ export default function RequirementBuilderView({
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Days</label>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{pt("Days")}</label>
                       <input
                         type="number"
                         min="1"
@@ -929,7 +932,7 @@ export default function RequirementBuilderView({
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Rate/Day (₹)</label>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{pt("Rate/Day (₹)")}</label>
                       <input
                         type="number"
                         value={l.estimatedRate}
@@ -939,7 +942,7 @@ export default function RequirementBuilderView({
                     </div>
                   </div>
                   <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/80">
-                    <span className="text-[11px] font-semibold text-slate-500">Estimated Cost</span>
+                    <span className="text-[11px] font-semibold text-slate-500">{pt("Estimated Cost")}</span>
                     <span className="font-mono font-bold text-xs text-slate-900">
                       ₹{lineTotal.toLocaleString('en-IN')}
                     </span>
@@ -953,12 +956,12 @@ export default function RequirementBuilderView({
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
                 <tr>
-                  <th className="py-2.5 px-3">Labor Trade *</th>
-                  <th className="py-2.5 px-3">Skill Level</th>
-                  <th className="py-2.5 px-2 w-24 text-center">Workers</th>
-                  <th className="py-2.5 px-2 w-24 text-center">Days</th>
-                  <th className="py-2.5 px-2 w-28">Rate / Day (₹)</th>
-                  <th className="py-2.5 px-3 text-right">Estimated Cost (₹)</th>
+                  <th className="py-2.5 px-3">{pt("Labor Trade *")}</th>
+                  <th className="py-2.5 px-3">{pt("Skill Level")}</th>
+                  <th className="py-2.5 px-2 w-24 text-center">{pt("Workers")}</th>
+                  <th className="py-2.5 px-2 w-24 text-center">{pt("Days")}</th>
+                  <th className="py-2.5 px-2 w-28">{pt("Rate / Day (₹)")}</th>
+                  <th className="py-2.5 px-3 text-right">{pt("Estimated Cost (₹)")}</th>
                   <th className="py-2.5 px-2 w-10 text-center"></th>
                 </tr>
               </thead>
@@ -974,7 +977,7 @@ export default function RequirementBuilderView({
                           className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold"
                         >
                           {LABOR_TYPES.map(trade => (
-                            <option key={trade} value={trade}>{trade}</option>
+                            <option key={trade} value={trade}>{pt(trade)}</option>
                           ))}
                         </select>
                       </td>
@@ -984,9 +987,9 @@ export default function RequirementBuilderView({
                           onChange={(e) => updateLaborRow(idx, 'skillLevel', e.target.value)}
                           className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs"
                         >
-                          <option value="Skilled">Skilled</option>
-                          <option value="Semi-Skilled">Semi-Skilled</option>
-                          <option value="Unskilled">Unskilled</option>
+                          <option value="Skilled">{pt("Skilled")}</option>
+                          <option value="Semi-Skilled">{pt("Semi-Skilled")}</option>
+                          <option value="Unskilled">{pt("Unskilled")}</option>
                         </select>
                       </td>
                       <td className="p-2">
@@ -1035,7 +1038,7 @@ export default function RequirementBuilderView({
           </div>
 
           <div className="flex justify-end font-bold text-xs text-slate-700">
-            <span>Labor Subtotal: <span className="font-mono text-amber-800">₹{laborTotal.toLocaleString('en-IN')}</span></span>
+            <span>{pt("Labor Subtotal:")} <span className="font-mono text-amber-800">₹{laborTotal.toLocaleString('en-IN')}</span></span>
           </div>
         </div>
 
@@ -1043,13 +1046,13 @@ export default function RequirementBuilderView({
         <div className="bg-blue-700 text-white p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
             <span className="text-[11px] font-semibold text-blue-100 uppercase tracking-wider">
-              Total Project Estimated Budget
+              {pt("Total Project Estimated Budget")}
             </span>
             <div className="font-heading font-extrabold text-2xl text-white mt-0.5">
               ₹{grandTotal.toLocaleString('en-IN')}
             </div>
             <p className="text-[11px] text-blue-100">
-              {materials.length} material lines + {labors.length} labor trades
+              {materials.length} {pt("material lines +")} {labors.length} {pt("labor trades")}
             </p>
           </div>
 
@@ -1060,7 +1063,7 @@ export default function RequirementBuilderView({
                 onClick={onBack}
                 className="py-2.5 px-4 text-xs font-bold text-white rounded-xl bg-blue-800 hover:bg-blue-900"
               >
-                Back
+                {pt("Back")}
               </button>
             )}
 
@@ -1070,7 +1073,7 @@ export default function RequirementBuilderView({
               className="flex-1 sm:flex-none py-2.5 px-5 rounded-xl bg-white text-blue-700 hover:bg-blue-50 font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-2"
             >
               <Send className="w-4 h-4" />
-              <span>{submitting ? 'Sending...' : 'Send to Purchase Team →'}</span>
+              <span>{submitting ? pt("Sending...") : pt("Send to Purchase Team →")}</span>
             </button>
           </div>
         </div>

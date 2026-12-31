@@ -1,3 +1,4 @@
+import { ProcurementLanguage, useProcurementText } from '../../ProcurementLanguage';
 import React, { useState, useEffect } from 'react';
 import {
   Package,
@@ -36,6 +37,7 @@ export default function ProcurementRFQView({
   onBack,
   onVendorsAssigned
 }) {
+  const pt = useProcurementText();
   const [activeTab, setActiveTab] = useState('materials'); // 'materials' | 'labors'
   const [requirementsData, setRequirementsData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -205,7 +207,7 @@ export default function ProcurementRFQView({
   }, [currentLead?.id, comparingReq]);
 
   const handleAssignWinner = async (rfqId) => {
-    if (!confirm('Confirm assignment of this vendor quotation? This will lock in the budget and notify the vendor.')) return;
+    if (!confirm(pt("Confirm assignment of this vendor quotation? This will lock in the budget and notify the vendor."))) return;
     setAssigningId(rfqId);
     try {
       const res = await fetch(`${API_BASE}/api/v1/rfq/${rfqId}/assign`, {
@@ -248,21 +250,22 @@ export default function ProcurementRFQView({
         <div>
           <div className="flex items-center gap-2">
             <h2 className="font-heading font-extrabold text-xl text-slate-900 tracking-tight">
-              Vendor Quotes & Purchase Desk
+              {pt("Vendor Quotes & Purchase Desk")}
             </h2>
+              <ProcurementLanguage />
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-cyan-50 text-cyan-700 border border-cyan-200">
-              Role: {currentUserRole}
+              {pt("Role:")} {currentUserRole}
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Send quote requests to suppliers and labor contractors, compare rates, and award work.
+            {pt("Send quote requests to suppliers and labor contractors, compare rates, and award work.")}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           {availableLeads.length > 0 && (
             <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
-              <span className="text-[10px] text-slate-500 pl-1 uppercase">Project:</span>
+              <span className="text-[10px] text-slate-500 pl-1 uppercase">{pt("Project:")}</span>
               <select
                 value={currentLead?.id || ''}
                 onChange={(e) => {
@@ -293,7 +296,7 @@ export default function ProcurementRFQView({
           )}
           {onBack && (
             <button onClick={onBack} className="px-3 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200">
-              Back
+              {pt("Back")}
             </button>
           )}
         </div>
@@ -310,7 +313,7 @@ export default function ProcurementRFQView({
           }`}
         >
           <Package className="w-4 h-4" />
-          <span>Material Procurement ({materials.length})</span>
+          <span>{pt("Material Procurement (")}{materials.length})</span>
         </button>
 
         <button
@@ -322,7 +325,7 @@ export default function ProcurementRFQView({
           }`}
         >
           <Users className="w-4 h-4" />
-          <span>Labor Contracts ({labors.length})</span>
+          <span>{pt("Labor Contracts (")}{labors.length})</span>
         </button>
       </div>
 
@@ -330,7 +333,7 @@ export default function ProcurementRFQView({
       {loading ? (
         <div className="py-20 text-center bg-white rounded-2xl border border-slate-200">
           <RefreshCw className="w-8 h-8 text-cyan-600 animate-spin mx-auto mb-2" />
-          <p className="text-xs text-slate-400">Loading requirements scope...</p>
+          <p className="text-xs text-slate-400">{pt("Loading requirements scope...")}</p>
         </div>
       ) : activeTab === 'materials' ? (
         /* Materials Table */
@@ -338,33 +341,33 @@ export default function ProcurementRFQView({
           <table className="w-full text-left text-xs border-collapse">
             <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
               <tr>
-                <th className="py-3 px-4">Material Item & Category</th>
-                <th className="py-3 px-4">Specification</th>
-                <th className="py-3 px-3">Quantity</th>
-                <th className="py-3 px-3">Est. Rate</th>
-                <th className="py-3 px-4">Procurement Status</th>
-                <th className="py-3 px-4">Assigned Vendor</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{pt("Material Item & Category")}</th>
+                <th className="py-3 px-4">{pt("Specification")}</th>
+                <th className="py-3 px-3">{pt("Quantity")}</th>
+                <th className="py-3 px-3">{pt("Est. Rate")}</th>
+                <th className="py-3 px-4">{pt("Procurement Status")}</th>
+                <th className="py-3 px-4">{pt("Assigned Vendor")}</th>
+                <th className="py-3 px-4 text-right">{pt("Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {materials.length === 0 ? (
                 <tr>
                   <td colSpan="7" className="py-12 text-center text-slate-400">
-                    No material requirements generated yet for this project.
+                    {pt("No material requirements generated yet for this project.")}
                   </td>
                 </tr>
               ) : (
                 materials.map(m => (
                   <tr key={m.id} className="hover:bg-slate-50/50">
                     <td className="py-3 px-4">
-                      <div className="font-bold text-slate-900">{m.materialName}</div>
+                      <div className="font-bold text-slate-900">{pt(m.materialName)}</div>
                       <span className="text-[10px] font-semibold text-cyan-700 bg-cyan-50 px-1.5 py-0.2 rounded border border-cyan-100">
-                        {m.materialCategory}
+                        {pt(m.materialCategory)}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-slate-600">{m.specification || 'Standard Grade'}</td>
-                    <td className="py-3 px-3 font-semibold text-slate-800">{m.quantity} {m.unit}</td>
+                    <td className="py-3 px-4 text-slate-600">{m.specification || pt('Standard Grade')}</td>
+                    <td className="py-3 px-3 font-semibold text-slate-800">{m.quantity} {pt(m.unit)}</td>
                     <td className="py-3 px-3 font-mono font-medium text-slate-700">₹{m.estimatedRate || '–'}</td>
                     <td className="py-3 px-4">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
@@ -373,7 +376,7 @@ export default function ProcurementRFQView({
                         m.status === 'RFQ_SENT' ? 'bg-purple-50 text-purple-700 border-purple-200' :
                         'bg-amber-50 text-amber-700 border-amber-200'
                       }`}>
-                        {m.status.replace('_', ' ')}
+                        {pt(m.status).replace(/_/g, ' ')}
                       </span>
                     </td>
                     <td className="py-3 px-4">
@@ -386,12 +389,12 @@ export default function ProcurementRFQView({
                           <div className="text-[10px] font-mono text-slate-500">₹{m.assignedPrice?.toLocaleString('en-IN')}</div>
                         </div>
                       ) : (
-                        <span className="text-slate-400">Not Assigned</span>
+                        <span className="text-slate-400">{pt("Not Assigned")}</span>
                       )}
                     </td>
                     <td className="py-3 px-4 text-right">
                       {m.status === 'VENDOR_ASSIGNED' ? (
-                        <span className="text-xs font-bold text-emerald-600">Locked</span>
+                        <span className="text-xs font-bold text-emerald-600">{pt("Locked")}</span>
                       ) : (
                         <div className="flex items-center justify-end gap-1.5">
                           <button
@@ -399,7 +402,7 @@ export default function ProcurementRFQView({
                             className="py-1 px-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shadow-2xs transition-all flex items-center gap-1"
                           >
                             <Send className="w-3 h-3" />
-                            <span>Send RFQ</span>
+                            <span>{pt("Send RFQ")}</span>
                           </button>
 
                           {m.status === 'QUOTATIONS_RECEIVED' || (m.rfqs && m.rfqs.length > 0) ? (
@@ -408,7 +411,7 @@ export default function ProcurementRFQView({
                               className="py-1 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-2xs transition-all flex items-center gap-1"
                             >
                               <Award className="w-3 h-3 text-amber-400" />
-                              <span>Compare ({m.rfqs?.length || 0})</span>
+                              <span>{pt("Compare (")}{m.rfqs?.length || 0})</span>
                             </button>
                           ) : null}
                         </div>
@@ -426,29 +429,29 @@ export default function ProcurementRFQView({
           <table className="w-full text-left text-xs border-collapse">
             <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
               <tr>
-                <th className="py-3 px-4">Labor Trade</th>
-                <th className="py-3 px-3">Skill Level</th>
-                <th className="py-3 px-3">Workers</th>
-                <th className="py-3 px-3">Duration</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Assigned Vendor</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{pt("Labor Trade")}</th>
+                <th className="py-3 px-3">{pt("Skill Level")}</th>
+                <th className="py-3 px-3">{pt("Workers")}</th>
+                <th className="py-3 px-3">{pt("Duration")}</th>
+                <th className="py-3 px-4">{pt("Status")}</th>
+                <th className="py-3 px-4">{pt("Assigned Vendor")}</th>
+                <th className="py-3 px-4 text-right">{pt("Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {labors.length === 0 ? (
                 <tr>
                   <td colSpan="7" className="py-12 text-center text-slate-400">
-                    No labor requirements generated for this project.
+                    {pt("No labor requirements generated for this project.")}
                   </td>
                 </tr>
               ) : (
                 labors.map(l => (
                   <tr key={l.id} className="hover:bg-slate-50/50">
-                    <td className="py-3 px-4 font-bold text-slate-900">{l.laborType}</td>
-                    <td className="py-3 px-3 text-slate-600">{l.skillLevel}</td>
-                    <td className="py-3 px-3 font-semibold text-slate-800">{l.numberOfWorkers} workers</td>
-                    <td className="py-3 px-3 font-semibold text-slate-800">{l.durationDays} days</td>
+                    <td className="py-3 px-4 font-bold text-slate-900">{pt(l.laborType)}</td>
+                    <td className="py-3 px-3 text-slate-600">{pt(l.skillLevel)}</td>
+                    <td className="py-3 px-3 font-semibold text-slate-800">{l.numberOfWorkers} {pt("workers")}</td>
+                    <td className="py-3 px-3 font-semibold text-slate-800">{l.durationDays} {pt("days")}</td>
                     <td className="py-3 px-4">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                         l.status === 'VENDOR_ASSIGNED' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
@@ -456,7 +459,7 @@ export default function ProcurementRFQView({
                         l.status === 'RFQ_SENT' ? 'bg-purple-50 text-purple-700 border-purple-200' :
                         'bg-amber-50 text-amber-700 border-amber-200'
                       }`}>
-                        {l.status.replace('_', ' ')}
+                        {pt(l.status).replace(/_/g, ' ')}
                       </span>
                     </td>
                     <td className="py-3 px-4">
@@ -469,12 +472,12 @@ export default function ProcurementRFQView({
                           <div className="text-[10px] font-mono text-slate-500">₹{l.assignedPrice?.toLocaleString('en-IN')}</div>
                         </div>
                       ) : (
-                        <span className="text-slate-400">Not Assigned</span>
+                        <span className="text-slate-400">{pt("Not Assigned")}</span>
                       )}
                     </td>
                     <td className="py-3 px-4 text-right">
                       {l.status === 'VENDOR_ASSIGNED' ? (
-                        <span className="text-xs font-bold text-emerald-600">Locked</span>
+                        <span className="text-xs font-bold text-emerald-600">{pt("Locked")}</span>
                       ) : (
                         <div className="flex items-center justify-end gap-1.5">
                           <button
@@ -482,7 +485,7 @@ export default function ProcurementRFQView({
                             className="py-1 px-2.5 rounded-lg bg-amber-800 hover:bg-amber-900 text-white font-bold text-xs shadow-2xs transition-all flex items-center gap-1"
                           >
                             <Send className="w-3 h-3" />
-                            <span>Send RFQ</span>
+                            <span>{pt("Send RFQ")}</span>
                           </button>
 
                           {l.status === 'QUOTATIONS_RECEIVED' || (l.rfqs && l.rfqs.length > 0) ? (
@@ -491,7 +494,7 @@ export default function ProcurementRFQView({
                               className="py-1 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-2xs transition-all flex items-center gap-1"
                             >
                               <Award className="w-3 h-3 text-amber-400" />
-                              <span>Compare ({l.rfqs?.length || 0})</span>
+                              <span>{pt("Compare (")}{l.rfqs?.length || 0})</span>
                             </button>
                           ) : null}
                         </div>
@@ -512,10 +515,10 @@ export default function ProcurementRFQView({
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-heading font-bold text-base text-slate-900">
-                  Send RFQ for {selectedReq.materialName || selectedReq.laborType}
+                  {pt("Send RFQ for")} {pt(selectedReq.materialName || selectedReq.laborType)}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Select {selectedReq.type === 'MATERIAL' ? 'Material Suppliers' : 'Labor Contractors'} to receive this quotation request.
+                  {pt("Select")} {selectedReq.type === 'MATERIAL' ? pt("Material Suppliers") : pt("Labor Contractors")} {pt("to receive this quotation request.")}
                 </p>
               </div>
               <button onClick={() => setSelectedReq(null)} className="text-slate-400 hover:text-slate-600">
@@ -531,13 +534,13 @@ export default function ProcurementRFQView({
 
             <div className="space-y-2">
               <label className="block text-xs font-bold text-slate-700">
-                Matching Active Vendors ({matchingVendors.length} found)
+                {pt("Matching Active Vendors (")}{matchingVendors.length} {pt("found)")}
               </label>
 
               <div className="max-h-60 overflow-y-auto space-y-1.5 border border-slate-200 rounded-xl p-2">
                 {matchingVendors.length === 0 ? (
                   <p className="py-6 text-center text-xs text-slate-400">
-                    No new approved {selectedReq.type} vendors match this category.
+                    {pt("No new approved")} {selectedReq.type} {pt("vendors match this category.")}
                   </p>
                 ) : (
                   matchingVendors.map(v => {
@@ -560,7 +563,7 @@ export default function ProcurementRFQView({
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-500">
-                            {v.city} • Exp: {v.experience || '3+ Yrs'} • Type: {v.vendorType}
+                            {v.city} {pt("• Exp:")} {v.experience || '3+ Yrs'} {pt("• Type:")} {v.vendorType}
                           </p>
                         </div>
 
@@ -582,7 +585,7 @@ export default function ProcurementRFQView({
                 onClick={() => setSelectedReq(null)}
                 className="flex-1 py-2 text-slate-600 bg-slate-100 rounded-xl font-bold text-xs"
               >
-                Cancel
+                {pt("Cancel")}
               </button>
               <button
                 type="button"
@@ -590,7 +593,7 @@ export default function ProcurementRFQView({
                 onClick={handleSendRFQ}
                 className="flex-1 py-2 text-white bg-primary-600 hover:bg-primary-700 rounded-xl font-bold text-xs shadow-xs disabled:opacity-50"
               >
-                {sendingRFQ ? 'Sending...' : `Send RFQ to (${selectedVendorIds.length}) Vendors`}
+                {sendingRFQ ? pt("Sending...") : `${pt('Send RFQ to')} (${selectedVendorIds.length}) ${pt('Vendors')}`}
               </button>
             </div>
           </div>
@@ -605,10 +608,10 @@ export default function ProcurementRFQView({
               <div>
                 <h3 className="font-heading font-bold text-base text-slate-900 flex items-center gap-2">
                   <Award className="w-5 h-5 text-amber-500" />
-                  <span>Vendor Quotation Matrix: {comparingReq.materialName || comparingReq.laborType}</span>
+                  <span>{pt("Vendor Quotation Matrix:")} {pt(comparingReq.materialName || comparingReq.laborType)}</span>
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Compare vendor price quotes, delivery timelines, and quality specifications to award the contract.
+                  {pt("Compare vendor price quotes, delivery timelines, and quality specifications to award the contract.")}
                 </p>
               </div>
               <button onClick={() => setComparingReq(null)} className="text-slate-400 hover:text-slate-600">
@@ -617,24 +620,24 @@ export default function ProcurementRFQView({
             </div>
 
             {awardedQuote ? (
-                <p className="text-sm font-medium text-slate-700">Complete by · {awardedQuote.workDueDate || 'Not set'}</p>
+                <p className="text-sm font-medium text-slate-700">{pt("Complete by ·")} {awardedQuote.workDueDate || pt('Not set')}</p>
               ) : (
                 <label className="block text-sm font-semibold text-slate-800">
-                  Complete by <span className="font-normal text-slate-500">(optional)</span>
+                  {pt("Complete by")} <span className="font-normal text-slate-500">{pt("(optional)")}</span>
                   <input type="date" value={workDueDate} min={todayIST}
                     onChange={e => setWorkDueDate(e.target.value)}
                     className="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 bg-white" />
-                  {workDueDate && workDueDate < todayIST && <span className="text-xs text-red-600">Choose today or a future date.</span>}
+                  {workDueDate && workDueDate < todayIST && <span className="text-xs text-red-600">{pt("Choose today or a future date.")}</span>}
                 </label>
               )}
               {loadingQuotes ? (
               <div className="py-12 text-center">
                 <RefreshCw className="w-6 h-6 animate-spin text-primary-500 mx-auto mb-2" />
-                <p className="text-xs text-slate-400">Loading quotations...</p>
+                <p className="text-xs text-slate-400">{pt("Loading quotations...")}</p>
               </div>
             ) : rfqQuotes.length === 0 ? (
               <div className="py-12 text-center text-slate-400 text-xs">
-                No vendor quotations received yet. RFQs are still pending vendor response.
+                {pt("No vendor quotations received yet. RFQs are still pending vendor response.")}
               </div>
             ) : (
               <div className="space-y-3 max-h-96 overflow-y-auto">
@@ -663,15 +666,15 @@ export default function ProcurementRFQView({
                           </span>
                           {idx === 0 && isQuoted && (
                             <span className="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase bg-amber-100 text-amber-800 border border-amber-300">
-                              Lowest Price
+                              {pt("Lowest Price")}
                             </span>
                           )}
                         </div>
 
                         <div className="text-slate-600 text-[11px] space-x-3">
-                          <span>Timeline: <strong>{q.quotedTimeline || 'Immediate'}</strong></span>
+                          <span>{pt("Timeline:")} <strong>{q.quotedTimeline || 'Immediate'}</strong></span>
                           <span>•</span>
-                          <span>Quality: <strong>{q.qualityDetails || 'Standard Grade Verified'}</strong></span>
+                          <span>{pt("Quality:")} <strong>{q.qualityDetails || 'Standard Grade Verified'}</strong></span>
                         </div>
 
                         {q.quotedNotes && (
@@ -682,14 +685,14 @@ export default function ProcurementRFQView({
                       <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
                         <div className="text-right">
                           <div className="font-mono font-extrabold text-base text-slate-900">
-                            {q.quotedPrice ? `₹${q.quotedPrice.toLocaleString('en-IN')}` : 'Pending Quote'}
+                            {q.quotedPrice ? `₹${q.quotedPrice.toLocaleString('en-IN')}` : pt("Pending Quote")}
                           </div>
-                          <span className="text-[10px] text-slate-400 uppercase font-semibold">Quoted Amount</span>
+                          <span className="text-[10px] text-slate-400 uppercase font-semibold">{pt("Quoted Amount")}</span>
                         </div>
 
                         {isAccepted ? (
                           <span className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center gap-1 shadow-2xs">
-                            <Check className="w-3.5 h-3.5" /> Awarded
+                            <Check className="w-3.5 h-3.5" /> {pt("Awarded")}
                           </span>
                         ) : isQuoted ? (
                           <button
@@ -697,10 +700,10 @@ export default function ProcurementRFQView({
                             disabled={Boolean(assigningId) || Boolean(workDueDate && workDueDate < todayIST)}
                             className="py-1.5 px-4 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs shadow-2xs transition-all disabled:opacity-50"
                           >
-                            {assigningId === q.id ? 'Assigning...' : 'Assign Vendor'}
+                            {assigningId === q.id ? pt("Assigning...") : pt("Assign Vendor")}
                           </button>
                         ) : (
-                          <span className="text-slate-400 text-xs italic">Awaiting Response</span>
+                          <span className="text-slate-400 text-xs italic">{pt("Awaiting Response")}</span>
                         )}
                       </div>
                     </div>

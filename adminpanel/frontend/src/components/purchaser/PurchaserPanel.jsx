@@ -1,3 +1,4 @@
+import { ProcurementLanguage, useProcurementText } from '../../ProcurementLanguage';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
@@ -38,6 +39,7 @@ export default function PurchaserPanel({
   fetchVendors,
   fetchQuotations,
 }) {
+  const pt = useProcurementText();
   const [tab, setTab] = useState('rfqs'); // 'rfqs' | 'vendors' | 'profile'
   const [loading, setLoading] = useState(true);
 
@@ -81,7 +83,7 @@ export default function PurchaserPanel({
     };
   };
 
-  const notify = (msg, type = 'success') => showToastMsg?.(msg, type);
+  const notify = (msg, type = 'success') => showToastMsg?.(pt(msg), type);
 
   const constructionVendors = useMemo(
     () => (Array.isArray(vendors) ? vendors.filter((v) => !isAdventureVendor(v)) : []),
@@ -102,7 +104,7 @@ export default function PurchaserPanel({
         }
       }
     } catch {
-      notify('Failed to load sourcing leads', 'error');
+      notify(pt("Failed to load sourcing leads"), 'error');
     }
   };
 
@@ -244,7 +246,7 @@ export default function PurchaserPanel({
       }
       const receipts = Array.isArray(data.rfqs) ? data.rfqs : [];
       if (!receipts.length || !receipts.every(r => r.id && r.rfqNumber && selectedVendorIds.includes(r.vendorId))) {
-        notify('No RFQ receipt returned. Open Compare to verify before retrying.', 'error');
+        notify(pt("No RFQ receipt returned. Open Compare to verify before retrying."), 'error');
         return;
       }
       notify(data.message + ' ' + receipts.map(r => r.rfqNumber).join(', '), 'success');
@@ -332,14 +334,14 @@ export default function PurchaserPanel({
     const meta =
       type === 'MATERIAL'
         ? [
-            item.quantity ? `${item.quantity} ${item.unit || ''}`.trim() : '',
-            item.specification || item.materialCategory || '',
+            item.quantity ? `${item.quantity} ${pt(item.unit) || ''}`.trim() : '',
+            item.specification || pt(item.materialCategory) || '',
           ]
             .filter(Boolean)
             .join(' • ')
         : [
-            item.numberOfWorkers ? `${item.numberOfWorkers} worker(s)` : '',
-            item.durationDays ? `${item.durationDays} day(s)` : '',
+            item.numberOfWorkers ? `${item.numberOfWorkers} ${pt('worker(s)')}` : '',
+            item.durationDays ? `${item.durationDays} ${pt('day(s)')}` : '',
           ]
             .filter(Boolean)
             .join(' • ');
@@ -352,12 +354,12 @@ export default function PurchaserPanel({
               {type === 'MATERIAL' ? <Package className="w-4 h-4" /> : <HardHat className="w-4 h-4" />}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-900 truncate">{title}</p>
+              <p className="text-sm font-semibold text-slate-900 truncate">{pt(title)}</p>
               {meta && <p className="text-xs text-slate-500 mt-0.5 truncate">{meta}</p>}
             </div>
           </div>
           <span className={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${badgeCls(item.status)}`}>
-            {String(item.status || 'PENDING').replace(/_/g, ' ')}
+            {pt(item.status || 'PENDING').replace(/_/g, ' ')}
           </span>
         </div>
 
@@ -369,7 +371,7 @@ export default function PurchaserPanel({
             className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#007AFF] text-white text-xs font-medium hover:bg-blue-600"
           >
             <Send className="w-3.5 h-3.5" />
-            Send RFQ
+            {pt("Send RFQ")}
           </button>
           <button
             type="button"
@@ -377,7 +379,7 @@ export default function PurchaserPanel({
             className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50"
           >
             <Award className="w-3.5 h-3.5" />
-            Compare Quotes
+            {pt("Compare Quotes")}
           </button>
         </div>
       </div>
@@ -390,18 +392,19 @@ export default function PurchaserPanel({
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-base font-semibold text-slate-900 truncate">
-              {tab === 'rfqs' ? 'Purchase & RFQs' : tab === 'vendors' ? 'Vendors' : 'Profile'}
+              {tab === 'rfqs' ? pt("Purchase & RFQs") : tab === 'vendors' ? pt("Vendors") : pt("Profile")}
             </h1>
             <p className="text-xs text-slate-500 truncate">
               {currentUserStaff?.name || 'Purchase Manager'}
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <ProcurementLanguage />
             <button
               type="button"
               onClick={refreshAll}
               className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
-              title="Refresh"
+              title={pt("Refresh")}
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -409,7 +412,7 @@ export default function PurchaserPanel({
               type="button"
               onClick={onLogout}
               className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-red-50 hover:text-red-600"
-              title="Sign out"
+              title={pt("Sign out")}
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -423,15 +426,15 @@ export default function PurchaserPanel({
             {/* Simple Lead Selector */}
             <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-medium text-slate-600">Select Site / Lead</label>
-                <span className="text-[11px] text-slate-400">{filteredLeads.length} leads</span>
+                <label className="text-xs font-medium text-slate-600">{pt("Select Site / Lead")}</label>
+                <span className="text-[11px] text-slate-400">{filteredLeads.length} {pt("leads")}</span>
               </div>
               <div className="relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   value={leadSearch}
                   onChange={(e) => setLeadSearch(e.target.value)}
-                  placeholder="Filter leads by customer or service..."
+                  placeholder={pt("Filter leads by customer or service...")}
                   className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#007AFF]/20"
                 />
               </div>
@@ -440,7 +443,7 @@ export default function PurchaserPanel({
                 onChange={(e) => setSelectedLeadId(e.target.value)}
                 className="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#007AFF]/20"
               >
-                {filteredLeads.length === 0 && <option value="">No leads found</option>}
+                {filteredLeads.length === 0 && <option value="">{pt("No leads found")}</option>}
                 {filteredLeads.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.serviceName || 'Site Work'} — {l.customerName || 'Customer'} ({l.city || '—'})
@@ -452,20 +455,20 @@ export default function PurchaserPanel({
             {/* Requirements List */}
             {loadingReqs ? (
               <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">
-                Loading BOQ requirements...
+                {pt("Loading BOQ requirements...")}
               </div>
             ) : materials.length === 0 && labors.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-1">
                 <ClipboardList className="w-8 h-8 text-slate-300 mx-auto" />
-                <p className="text-sm font-medium text-slate-700">No BOQ requirements yet</p>
-                <p className="text-xs text-slate-500">Once the site engineer adds Material or Labor items, they will appear here.</p>
+                <p className="text-sm font-medium text-slate-700">{pt("No BOQ requirements yet")}</p>
+                <p className="text-xs text-slate-500">{pt("Once the site engineer adds Material or Labor items, they will appear here.")}</p>
               </div>
             ) : (
               <div className="space-y-4">
                 {materials.length > 0 && (
                   <div className="space-y-2.5">
                     <h2 className="text-xs font-semibold text-slate-600 uppercase tracking-wide px-1">
-                      Materials ({materials.length})
+                      {pt("Materials (")}{materials.length})
                     </h2>
                     {materials.map((m) => renderRequirementCard(m, 'MATERIAL'))}
                   </div>
@@ -474,7 +477,7 @@ export default function PurchaserPanel({
                 {labors.length > 0 && (
                   <div className="space-y-2.5">
                     <h2 className="text-xs font-semibold text-slate-600 uppercase tracking-wide px-1">
-                      Labor ({labors.length})
+                      {pt("Labor (")}{labors.length})
                     </h2>
                     {labors.map((l) => renderRequirementCard(l, 'LABOR'))}
                   </div>
@@ -500,7 +503,7 @@ export default function PurchaserPanel({
                         : 'bg-white text-slate-700 border-slate-200'
                     }`}
                   >
-                    {t === 'ALL' ? 'All' : t === 'MATERIAL' ? 'Material' : 'Labor'}
+                    {t === 'ALL' ? pt("All") : t === 'MATERIAL' ? pt("Material") : pt("Labor")}
                   </button>
                 );
               })}
@@ -511,14 +514,14 @@ export default function PurchaserPanel({
               <input
                 value={vendorSearch}
                 onChange={(e) => setVendorSearch(e.target.value)}
-                placeholder="Search vendor name, city or specialty..."
+                placeholder={pt("Search vendor name, city or specialty...")}
                 className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#007AFF]/20"
               />
             </div>
 
             {filteredVendors.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">
-                No matching vendors found.
+                {pt("No matching vendors found.")}
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -538,7 +541,7 @@ export default function PurchaserPanel({
                         className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <Phone className="w-3.5 h-3.5" />
-                        Call
+                        {pt("Call")}
                       </a>
                     )}
                   </div>
@@ -558,22 +561,22 @@ export default function PurchaserPanel({
                 <p className="text-sm font-semibold text-slate-900 truncate">{currentUserStaff?.name || 'Purchase Manager'}</p>
                 <p className="text-xs text-slate-500 truncate">{currentUserStaff?.phone || currentUserStaff?.email || ''}</p>
                 <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-[#007AFF]">
-                  PURCHASE TEAM
+                  {pt("PURCHASE TEAM")}
                 </span>
               </div>
             </div>
             <div className="grid grid-cols-3 gap-2.5">
               <div className="bg-slate-50 rounded-xl p-3 text-center">
                 <p className="text-lg font-semibold text-slate-900">{leads.length}</p>
-                <p className="text-[11px] text-slate-500">Leads</p>
+                <p className="text-[11px] text-slate-500">{pt("Leads")}</p>
               </div>
               <div className="bg-slate-50 rounded-xl p-3 text-center">
                 <p className="text-lg font-semibold text-slate-900">{constructionVendors.length}</p>
-                <p className="text-[11px] text-slate-500">Vendors</p>
+                <p className="text-[11px] text-slate-500">{pt("Vendors")}</p>
               </div>
               <div className="bg-slate-50 rounded-xl p-3 text-center">
                 <p className="text-lg font-semibold text-slate-900">{quotations.length}</p>
-                <p className="text-[11px] text-slate-500">Quotes</p>
+                <p className="text-[11px] text-slate-500">{pt("Quotes")}</p>
               </div>
             </div>
             <button
@@ -582,7 +585,7 @@ export default function PurchaserPanel({
               className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-red-50 text-red-600 text-sm font-medium hover:bg-red-100"
             >
               <LogOut className="w-4 h-4" />
-              Sign Out
+              {pt("Sign Out")}
             </button>
           </div>
         )}
@@ -593,16 +596,16 @@ export default function PurchaserPanel({
         <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-xl overflow-hidden max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200">
-              <h3 className="text-sm font-semibold text-slate-900">Select Vendors for RFQ</h3>
+              <h3 className="text-sm font-semibold text-slate-900">{pt("Select Vendors for RFQ")}</h3>
               <button type="button" onClick={() => setRfqTarget(null)} className="p-1 text-slate-500">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-4 space-y-2 overflow-y-auto flex-1">
               {loadingMatching ? (
-                <p className="text-xs text-slate-500 text-center py-6">Finding matching vendors...</p>
+                <p className="text-xs text-slate-500 text-center py-6">{pt("Finding matching vendors...")}</p>
               ) : matchingVendors.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-6">No new approved vendors match this category.</p>
+                <p className="text-xs text-slate-500 text-center py-6">{pt("No new approved vendors match this category.")}</p>
               ) : (
                 matchingVendors.map((v) => {
                   const checked = selectedVendorIds.includes(v.id);
@@ -621,7 +624,7 @@ export default function PurchaserPanel({
                       />
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-slate-900 truncate">{v.businessName || v.name}</p>
-                        <p className="text-[11px] text-slate-500 truncate">{[v.city, v.matchLabel || v.specialization || v.vendorType].filter(Boolean).join(' • ')}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{[v.city, pt(v.matchLabel || v.specialization || v.vendorType)].filter(Boolean).join(' • ')}</p>
                       </div>
                     </label>
                   );
@@ -629,10 +632,10 @@ export default function PurchaserPanel({
               )}
             </div>
             <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 bg-slate-50">
-              <span className="text-xs text-slate-600">{selectedVendorIds.length} selected</span>
+              <span className="text-xs text-slate-600">{selectedVendorIds.length} {pt("selected")}</span>
               <div className="flex gap-2">
                 <button type="button" onClick={() => setRfqTarget(null)} className="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white">
-                  Cancel
+                  {pt("Cancel")}
                 </button>
                 <button
                   type="button"
@@ -640,7 +643,7 @@ export default function PurchaserPanel({
                   onClick={handleSendRfq}
                   className="px-4 py-2 text-xs font-medium rounded-xl bg-[#007AFF] text-white disabled:opacity-50"
                 >
-                  {sendingRfq ? 'Sending...' : 'Send RFQ'}
+                  {sendingRfq ? pt("Sending...") : pt("Send RFQ")}
                 </button>
               </div>
             </div>
@@ -653,27 +656,27 @@ export default function PurchaserPanel({
         <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-xl overflow-hidden max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200">
-              <h3 className="text-sm font-semibold text-slate-900">Compare Vendor Quotes</h3>
+              <h3 className="text-sm font-semibold text-slate-900">{pt("Compare Vendor Quotes")}</h3>
               <button type="button" onClick={() => setCompareTarget(null)} className="p-1 text-slate-500">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-4 space-y-2.5 overflow-y-auto flex-1">
               {awardedQuote ? (
-                <p className="text-sm font-medium text-slate-700">Complete by · {awardedQuote.workDueDate || 'Not set'}</p>
+                <p className="text-sm font-medium text-slate-700">{pt("Complete by ·")} {awardedQuote.workDueDate || pt('Not set')}</p>
               ) : (
                 <label className="block text-sm font-semibold text-slate-800">
-                  Complete by <span className="font-normal text-slate-500">(optional)</span>
+                  {pt("Complete by")} <span className="font-normal text-slate-500">{pt("(optional)")}</span>
                   <input type="date" value={workDueDate} min={todayIST}
                     onChange={e => setWorkDueDate(e.target.value)}
                     className="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 bg-white" />
-                  {workDueDate && workDueDate < todayIST && <span className="text-xs text-red-600">Choose today or a future date.</span>}
+                  {workDueDate && workDueDate < todayIST && <span className="text-xs text-red-600">{pt("Choose today or a future date.")}</span>}
                 </label>
               )}
               {loadingCompare ? (
-                <p className="text-xs text-slate-500 text-center py-6">Loading quotes...</p>
+                <p className="text-xs text-slate-500 text-center py-6">{pt("Loading quotes...")}</p>
               ) : rfqQuotes.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-6">No quotes received yet for this item.</p>
+                <p className="text-xs text-slate-500 text-center py-6">{pt("No quotes received yet for this item.")}</p>
               ) : (
                 rfqQuotes.map((q) => {
                   const amt = Number(q.quotedPrice || q.quotedAmount || q.totalAmount || q.amount || 0);
@@ -691,13 +694,13 @@ export default function PurchaserPanel({
                           <p className="text-xs font-semibold text-slate-900 truncate">
                             {q.vendor?.businessName || q.vendor?.name || 'Vendor'}
                           </p>
-                          <p className="text-[11px] text-slate-500">{q.rfqNumber} · {String(q.status || 'PENDING').replace(/_/g, ' ')}</p>
+                          <p className="text-[11px] text-slate-500">{q.rfqNumber} · {pt(q.status || 'PENDING').replace(/_/g, ' ')}</p>
                         </div>
                         <div className="text-right shrink-0">
                           <p className="text-sm font-semibold text-slate-900">
-                            {amt > 0 ? `₹${amt.toLocaleString('en-IN')}` : 'Awaiting'}
+                            {amt > 0 ? `₹${amt.toLocaleString('en-IN')}` : pt("Awaiting")}
                           </p>
-                          {isBest && <span className="text-[10px] font-medium text-emerald-700">Lowest Quote</span>}
+                          {isBest && <span className="text-[10px] font-medium text-emerald-700">{pt("Lowest Quote")}</span>}
                         </div>
                       </div>
                       {amt > 0 && q.status === 'QUOTED' && (
@@ -708,7 +711,7 @@ export default function PurchaserPanel({
                           className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 disabled:opacity-50"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          {assigningRfqId === q.id ? 'Assigning...' : 'Assign This Vendor'}
+                          {assigningRfqId === q.id ? pt("Assigning...") : pt("Assign This Vendor")}
                         </button>
                       )}
                     </div>
@@ -740,7 +743,7 @@ export default function PurchaserPanel({
                 }`}
               >
                 <Icon className="w-5 h-5" />
-                <span>{item.label}</span>
+                <span>{pt(item.label)}</span>
               </button>
             );
           })}

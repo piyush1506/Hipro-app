@@ -1,3 +1,4 @@
+import { ProcurementLanguage, useProcurementText } from '../../ProcurementLanguage';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
@@ -56,6 +57,7 @@ export default function SiteEngineerPanel({
   showToastMsg,
   refreshRequests,
 }) {
+  const pt = useProcurementText();
   const [tab, setTab] = useState('visits'); // 'visits' | 'sites' | 'account'
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'SCHEDULED' | 'NEEDS_BOQ'
   const [search, setSearch] = useState('');
@@ -81,7 +83,7 @@ export default function SiteEngineerPanel({
     };
   };
 
-  const notify = (msg, type = 'success') => showToastMsg?.(msg, type);
+  const notify = (msg, type = 'success') => showToastMsg?.(pt(msg), type);
 
   const fetchLeads = async () => {
     try {
@@ -235,11 +237,11 @@ export default function SiteEngineerPanel({
             className="inline-flex items-center gap-1.5 text-sm font-medium text-[#007AFF]"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back
+            {pt("Back")}
           </button>
           <div className="min-w-0">
             <p className="text-sm font-semibold text-slate-900 truncate">
-              BOQ — {boqLead.serviceName || boqLead.customerName || 'Site Survey'}
+              {pt("BOQ —")} {boqLead.serviceName || boqLead.customerName || 'Site Survey'}
             </p>
             <p className="text-xs text-slate-500 truncate">{boqLead.address || boqLead.city || ''}</p>
           </div>
@@ -251,7 +253,7 @@ export default function SiteEngineerPanel({
             initialLead={boqLead}
             showToastMsg={notify}
             onSaved={async () => {
-              notify('BOQ saved & sent for review', 'success');
+              notify(pt("BOQ saved & sent for review"), 'success');
               setBoqLead(null);
               await fetchLeads();
             }}
@@ -268,18 +270,19 @@ export default function SiteEngineerPanel({
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-base font-semibold text-slate-900 truncate">
-              {tab === 'visits' ? 'Site Visits' : tab === 'sites' ? 'Active Sites' : 'Profile'}
+              {tab === 'visits' ? pt("Site Visits") : tab === 'sites' ? pt("Active Sites") : pt("Profile")}
             </h1>
             <p className="text-xs text-slate-500 truncate">
               {currentUserStaff?.name || 'Site Engineer'}
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <ProcurementLanguage />
             <button
               type="button"
               onClick={refreshAll}
               className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
-              title="Refresh"
+              title={pt("Refresh")}
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -287,7 +290,7 @@ export default function SiteEngineerPanel({
               type="button"
               onClick={onLogout}
               className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-red-50 hover:text-red-600"
-              title="Sign out"
+              title={pt("Sign out")}
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -329,7 +332,7 @@ export default function SiteEngineerPanel({
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search customer, service or city..."
+                placeholder={pt("Search customer, service or city...")}
                 className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#007AFF]/25"
               />
             </div>
@@ -337,13 +340,13 @@ export default function SiteEngineerPanel({
             {/* Visits List */}
             {loading ? (
               <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">
-                Loading site visits...
+                {pt("Loading site visits...")}
               </div>
             ) : visibleLeads.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-1">
                 <ClipboardList className="w-8 h-8 text-slate-300 mx-auto" />
-                <p className="text-sm font-medium text-slate-700">No visits found</p>
-                <p className="text-xs text-slate-500">New assigned site visits will show up here.</p>
+                <p className="text-sm font-medium text-slate-700">{pt("No visits found")}</p>
+                <p className="text-xs text-slate-500">{pt("New assigned site visits will show up here.")}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -388,7 +391,7 @@ export default function SiteEngineerPanel({
                             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
                             <Phone className="w-3.5 h-3.5" />
-                            Call
+                            {pt("Call")}
                           </a>
                         )}
                         <button
@@ -401,7 +404,7 @@ export default function SiteEngineerPanel({
                           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
                         >
                           <Calendar className="w-3.5 h-3.5" />
-                          Schedule
+                          {pt("Schedule")}
                         </button>
                         <button
                           type="button"
@@ -409,7 +412,7 @@ export default function SiteEngineerPanel({
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#007AFF] text-white text-xs font-medium hover:bg-blue-600"
                         >
                           <Calculator className="w-3.5 h-3.5" />
-                          {lead.requirementAnalysis ? 'Edit BOQ' : 'Create BOQ'}
+                          {lead.requirementAnalysis ? pt("Edit BOQ") : pt("Create BOQ")}
                         </button>
                         {canStart && (
                           <button
@@ -419,7 +422,7 @@ export default function SiteEngineerPanel({
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 disabled:opacity-50"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            {startingLeadId === lead.id ? 'Starting...' : 'Start Site'}
+                            {startingLeadId === lead.id ? pt("Starting...") : pt("Start Site")}
                           </button>
                         )}
                       </div>
@@ -435,13 +438,13 @@ export default function SiteEngineerPanel({
           <>
             {loading ? (
               <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">
-                Loading active sites...
+                {pt("Loading active sites...")}
               </div>
             ) : projects.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-1">
                 <FolderKanban className="w-8 h-8 text-slate-300 mx-auto" />
-                <p className="text-sm font-medium text-slate-700">No active sites yet</p>
-                <p className="text-xs text-slate-500">Approved & assigned projects appear here for stage updates.</p>
+                <p className="text-sm font-medium text-slate-700">{pt("No active sites yet")}</p>
+                <p className="text-xs text-slate-500">{pt("Approved & assigned projects appear here for stage updates.")}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -501,17 +504,17 @@ export default function SiteEngineerPanel({
                 <p className="text-sm font-semibold text-slate-900 truncate">{currentUserStaff?.name || 'Site Engineer'}</p>
                 <p className="text-xs text-slate-500 truncate">{currentUserStaff?.email || currentUserStaff?.phone || ''}</p>
                 <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-[#007AFF]">
-                  CIVIL ENGINEER
+                  {pt("CIVIL ENGINEER")}
                 </span>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="bg-slate-50 rounded-xl p-3">
-                <p className="text-[11px] text-slate-500">Total Visits</p>
+                <p className="text-[11px] text-slate-500">{pt("Total Visits")}</p>
                 <p className="text-lg font-semibold text-slate-900">{leads.length}</p>
               </div>
               <div className="bg-slate-50 rounded-xl p-3">
-                <p className="text-[11px] text-slate-500">Active Sites</p>
+                <p className="text-[11px] text-slate-500">{pt("Active Sites")}</p>
                 <p className="text-lg font-semibold text-slate-900">{projects.length}</p>
               </div>
             </div>
@@ -521,7 +524,7 @@ export default function SiteEngineerPanel({
               className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-red-50 text-red-600 text-sm font-medium hover:bg-red-100"
             >
               <LogOut className="w-4 h-4" />
-              Sign Out
+              {pt("Sign Out")}
             </button>
           </div>
         )}
@@ -532,14 +535,14 @@ export default function SiteEngineerPanel({
         <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
           <form onSubmit={handleSaveSchedule} className="bg-white rounded-2xl w-full max-w-sm border border-slate-200 shadow-xl overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200">
-              <h3 className="text-sm font-semibold text-slate-900">Schedule Site Visit</h3>
+              <h3 className="text-sm font-semibold text-slate-900">{pt("Schedule Site Visit")}</h3>
               <button type="button" onClick={() => setScheduleLead(null)} className="p-1 text-slate-500">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-4 space-y-3">
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Date</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">{pt("Date")}</label>
                 <input
                   type="date"
                   value={scheduleDate}
@@ -549,7 +552,7 @@ export default function SiteEngineerPanel({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Time Slot</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">{pt("Time Slot")}</label>
                 <select
                   value={scheduleTime}
                   onChange={(e) => setScheduleTime(e.target.value)}
@@ -566,10 +569,10 @@ export default function SiteEngineerPanel({
             </div>
             <div className="flex justify-end gap-2 px-4 py-3 bg-slate-50 border-t border-slate-200">
               <button type="button" onClick={() => setScheduleLead(null)} className="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white">
-                Cancel
+                {pt("Cancel")}
               </button>
               <button type="submit" disabled={savingSchedule} className="px-4 py-2 text-xs font-medium rounded-xl bg-[#007AFF] text-white disabled:opacity-50">
-                {savingSchedule ? 'Saving...' : 'Save'}
+                {savingSchedule ? pt("Saving...") : pt("Save")}
               </button>
             </div>
           </form>
@@ -596,7 +599,7 @@ export default function SiteEngineerPanel({
                 }`}
               >
                 <Icon className="w-5 h-5" />
-                <span>{item.label}</span>
+                <span>{pt(item.label)}</span>
               </button>
             );
           })}

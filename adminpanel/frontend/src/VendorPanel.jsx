@@ -230,7 +230,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
         title: job.type === 'DIRECT_BOOKING'
           ? t('New Direct Job Assigned', 'नया सीधा कार्य सौंपा गया')
           : t('New Job Assigned', 'नया कार्य सौंपा गया'),
-        body: `${job.requestNumber || ''} • ${job.serviceName || 'Assigned Work'}${workQuantity(job) ? ' • ' + workQuantity(job) : ''}${job.customerName ? ` (${job.customerName})` : ''}`.trim(),
+        body: `${job.requestNumber || ''} • ${b(job.serviceName) || b('Assigned Work')}${workQuantity(job, b) ? ' • ' + workQuantity(job, b) : ''}${job.customerName ? ` (${job.customerName})` : ''}`.trim(),
         time: job.updatedAt || job.createdAt || null,
         badge: job.status || 'ASSIGNED',
       });
@@ -250,7 +250,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
         id: `rfq_${rfq.id}`,
         tab: 'rfqs',
         title: t('New RFQ Received', 'नया RFQ प्राप्त हुआ'),
-        body: `${rfq.rfqNumber || ''} • ${rfq.title || rfq.materialRequirement?.materialName || rfq.laborRequirement?.laborType || 'Procurement RFQ'}${workQuantity(rfq) ? ' • ' + workQuantity(rfq) : ''}`.trim(),
+        body: `${rfq.rfqNumber || ''} • ${b(rfq.title || rfq.materialRequirement?.materialName || rfq.laborRequirement?.laborType || 'Procurement RFQ')}${workQuantity(rfq, b) ? ' • ' + workQuantity(rfq, b) : ''}`.trim(),
         time: rfq.sentAt || rfq.createdAt || null,
         badge: rfq.status || 'OPEN',
       });
@@ -923,13 +923,13 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
       if (version !== inboxVersion.current) return;
       if (!res.ok || !data.success || data.approvalRequired || !Array.isArray(data.rfqs)) {
         if (res.status === 403 || res.status === 401 || data.approvalRequired) setVendorRFQs([]);
-        throw new Error(data.message || 'RFQ inbox unavailable. Please retry.');
+        throw new Error(data.message || b('RFQ inbox unavailable. Please retry.'));
       }
       setInboxError('');
       setVendorRFQs(data.rfqs);
     } catch (e) {
       if (version !== inboxVersion.current) return;
-      setInboxError(e instanceof SyntaxError ? 'RFQ inbox unavailable. Please retry.' : e.message);
+      setInboxError(e instanceof SyntaxError ? b("RFQ inbox unavailable. Please retry.") : e.message);
     }
   };
 
@@ -953,7 +953,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
       });
       const data = await res.json();
       if (data.success) {
-        showToastMsg('Quotation successfully submitted to Hipro Procurement Desk!', 'success');
+        showToastMsg(b("Quotation successfully submitted to Hipro Procurement Desk!"), 'success');
         setRfqModalOpen(false);
         setRespondingRFQ(null);
         setRfqQuotedPrice('');
@@ -1515,7 +1515,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               >
                 <div className="flex items-center gap-3">
                   <Package className="w-4 h-4 shrink-0" />
-                  <span>{t('Material & Labor RFQs', 'सामग्री व लेबर RFQ')}</span>
+                  <span>{t('Material & Labor RFQs', 'सामग्री और श्रम के दर अनुरोध')}</span>
                 </div>
                 {!isVendorApproved ? (
                   <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
@@ -1526,7 +1526,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   </span>
                 ) : vendorRFQs.filter(r => r.status === 'SENT').length > 0 ? (
                   <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white animate-pulse">
-                    {vendorRFQs.filter(r => r.status === 'SENT').length} New
+                    {vendorRFQs.filter(r => r.status === 'SENT').length} {b("New")}
                   </span>
                 ) : (
                   <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
@@ -1671,7 +1671,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                     activeTab === 'requests' ? t('Bookings & Requests', 'बुकिंग और अनुरोध') :
                     activeTab === 'builder' ? t('Create Quotation', 'कोटेशन बनाएं') :
                     activeTab === 'quotes' ? t('My Quotations', 'मेरे कोटेशन') :
-                    activeTab === 'rfqs' ? t('Material & Labor RFQs', 'सामग्री व लेबर RFQ') :
+                    activeTab === 'rfqs' ? t('Material & Labor RFQs', 'सामग्री और श्रम के दर अनुरोध') :
                     activeTab === 'assigned' ? t('Assigned Jobs', 'सौंपे गए कार्य') :
                     activeTab === 'payments' ? t('Payments & Payouts', 'भुगतान और पेआउट') :
                     activeTab === 'experiences' ? t('Activity Catalog & Slots', 'एक्टिविटी कैटलॉग और स्लॉट') :
@@ -1815,8 +1815,8 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               {['dashboard','requests'].includes(activeTab) && (
                 <button type="button" onClick={() => setActiveTab('rfqs')}
                   className="flex items-center justify-between w-full rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm font-semibold text-blue-800">
-                  <span>Material &amp; Labor RFQs</span>
-                  <span>{vendorRFQs.filter(r => ['SENT','VIEWED'].includes(r.status)).length} pending →</span>
+                  <span>{b("Material & Labor RFQs")}</span>
+                  <span>{vendorRFQs.filter(r => ['SENT','VIEWED'].includes(r.status)).length} {b("pending →")}</span>
                 </button>
               )}
             </div>
@@ -2054,7 +2054,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                               onClick={() => handleStartBuildingQuote(req)}
                               className="flex-1 py-2.5 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5"
                             >
-                              <Calculator className="w-3.5 h-3.5" /> Build BOQ Quote
+                              <Calculator className="w-3.5 h-3.5" /> {b("Build BOQ Quote")}
                             </button>
                             <button
                               onClick={() => handleOpenQuote(req)}
@@ -2930,14 +2930,14 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                 <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
                   <h3 className="font-bold text-xs uppercase tracking-wider text-slate-700">
-                    {t('3. Material & Labor RFQs', '3. सामग्री व लेबर RFQ')} ({vendorRFQs.length})
+                    {t('3. Material & Labor RFQs', '3. सामग्री और श्रम के दर अनुरोध')} ({vendorRFQs.length})
                   </h3>
                   <button
                     type="button"
                     onClick={() => setActiveTab('rfqs')}
                     className="text-xs font-bold text-[#007AFF] hover:underline"
                   >
-                    {t('View All RFQs →', 'सभी RFQ देखें →')}
+                    {t('View All RFQs →', 'सभी दर अनुरोध देखें →')}
                   </button>
                 </div>
                 {vendorRFQs.length === 0 && inboxError ? null : vendorRFQs.length === 0 ? (
@@ -2956,17 +2956,17 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-mono text-xs font-bold text-slate-800">{rfq.rfqNumber || rfq.id}</span>
                               <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${getStatusColor(rfq.status)}`}>
-                                {['ACCEPTED','ASSIGNED'].includes(rfq.status) ? 'AWARDED' : rfq.status}
+                                {b(['ACCEPTED','ASSIGNED'].includes(rfq.status) ? 'AWARDED' : rfq.status)}
                               </span>
                               <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                                {isMat ? 'MATERIAL' : 'LABOR'}
+                                {b(isMat ? 'MATERIAL' : 'LABOR')}
                               </span>
                             </div>
                             <p className="font-bold text-sm text-slate-900">
-                              {isMat ? (mat?.materialName || 'Material Requirement') : (lab?.laborType || 'Labor Contract')}
+                              {isMat ? (b(mat?.materialName) || 'Material Requirement') : (b(lab?.laborType) || 'Labor Contract')}
                             </p>
                             <p className="text-xs text-slate-500">
-                              {workQuantity(rfq) || t('Quantity not specified', 'मात्रा दर्ज नहीं')}
+                              {workQuantity(rfq, b) || t('Quantity not specified', 'मात्रा दर्ज नहीं')}
                               {isMat && mat?.specification && ' • ' + mat.specification}
                             </p>
                           </div>
@@ -2999,12 +2999,12 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           {isVendorApproved && activeTab === 'rfqs' && (
             <div className="space-y-5">
               <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <h2 className="font-heading font-semibold text-base text-slate-800">Material &amp; Labor RFQs</h2>
+                  <h2 className="font-heading font-semibold text-base text-slate-800">{b("Material & Labor RFQs")}</h2>
                 <button
                   onClick={fetchVendorRFQs}
                   className="px-3.5 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 transition-all inline-flex items-center gap-1.5 shadow-xs"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" /> Refresh
+                  <RefreshCw className="w-3.5 h-3.5" /> {b("Refresh")}
                 </button>
               </div>
 
@@ -3013,9 +3013,9 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-400">
                     <Package className="w-6 h-6" />
                   </div>
-                  <h3 className="font-bold text-slate-700 text-sm">No RFQs right now</h3>
+                  <h3 className="font-bold text-slate-700 text-sm">{b("No RFQs right now")}</h3>
                   <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                    Material or labor requirements matching your work category will appear here.
+                    {b("Material or labor requirements matching your work category will appear here.")}
                   </p>
                 </div>
               ) : (
@@ -3041,15 +3041,15 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                                   isMaterial ? 'bg-cyan-50 text-cyan-700 border border-cyan-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                 }`}>
-                                  {isMaterial ? 'MATERIAL' : 'LABOR'}
+                                  {b(isMaterial ? 'MATERIAL' : 'LABOR')}
                                 </span>
                                 <span className="font-mono text-xs font-bold text-slate-800">{rfq.rfqNumber}</span>
                               </div>
                               <h3 className="font-bold text-sm text-slate-800 mt-1">
-                                {isMaterial ? mat?.materialName : lab?.laborType}
+                                {isMaterial ? b(mat?.materialName) : b(lab?.laborType)}
                               </h3>
                               <p className="text-[11px] text-slate-500">
-                                Category: {isMaterial ? mat?.materialCategory : lab?.laborCategory}
+                                {b("Category:")} {b(isMaterial ? mat?.materialCategory : lab?.laborCategory)}
                               </p>
                             </div>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
@@ -3057,7 +3057,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                               rfq.status === 'QUOTED' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
                               'bg-amber-100 text-amber-800 border border-amber-300 animate-pulse'
                             }`}>
-                              {['ACCEPTED','ASSIGNED'].includes(rfq.status) ? 'AWARDED' : rfq.status}
+                              {b(['ACCEPTED','ASSIGNED'].includes(rfq.status) ? 'AWARDED' : rfq.status)}
                             </span>
                           </div>
 
@@ -3065,12 +3065,12 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                             {isMaterial ? (
                               <>
                                 <div className="flex justify-between gap-2">
-                                  <span className="text-slate-500 shrink-0">Requested Quantity:</span>
-                                  <span className="font-bold text-slate-800 text-right">{mat?.quantity} {mat?.unit}</span>
+                                  <span className="text-slate-500 shrink-0">{b("Requested Quantity:")}</span>
+                                  <span className="font-bold text-slate-800 text-right">{mat?.quantity} {b(mat?.unit)}</span>
                                 </div>
                                 {mat?.specification && (
                                   <div className="flex justify-between gap-2">
-                                    <span className="text-slate-500 shrink-0">Specifications:</span>
+                                    <span className="text-slate-500 shrink-0">{b("Specifications:")}</span>
                                     <span className="font-medium text-slate-700 text-right break-words">{mat?.specification}</span>
                                   </div>
                                 )}
@@ -3078,22 +3078,22 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                             ) : (
                               <>
                                 <div className="flex justify-between gap-2">
-                                  <span className="text-slate-500 shrink-0">Required Workers:</span>
-                                  <span className="font-bold text-slate-800 text-right">{lab?.numberOfWorkers} workers</span>
+                                  <span className="text-slate-500 shrink-0">{b("Required Workers:")}</span>
+                                  <span className="font-bold text-slate-800 text-right">{lab?.numberOfWorkers} {b("workers")}</span>
                                 </div>
                                 <div className="flex justify-between gap-2">
-                                  <span className="text-slate-500 shrink-0">Duration:</span>
-                                  <span className="font-medium text-slate-700 text-right">{lab?.durationDays == null ? '—' : lab.durationDays + (lab.durationDays === 1 ? ' day' : ' days')}</span>
+                                  <span className="text-slate-500 shrink-0">{b("Duration:")}</span>
+                                  <span className="font-medium text-slate-700 text-right">{lab?.durationDays == null ? '—' : lab.durationDays + ' ' + b(lab.durationDays === 1 ? 'day' : 'days')}</span>
                                 </div>
                                 <div className="flex justify-between gap-2">
-                                  <span className="text-slate-500 shrink-0">Skill Level:</span>
-                                  <span className="font-medium text-slate-700 text-right">{lab?.skillLevel}</span>
+                                  <span className="text-slate-500 shrink-0">{b("Skill Level:")}</span>
+                                  <span className="font-medium text-slate-700 text-right">{b(lab?.skillLevel)}</span>
                                 </div>
                               </>
                             )}
                             {lead && (
                               <div className="flex justify-between gap-2 pt-1 border-t border-slate-200/60">
-                                <span className="text-slate-500 shrink-0">Project / City:</span>
+                                <span className="text-slate-500 shrink-0">{b("Project / City:")}</span>
                                 <span className="font-medium text-slate-700 text-right">{lead.city || 'Standard Hub'}</span>
                               </div>
                             )}
@@ -3102,20 +3102,20 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                           {!['SENT','VIEWED'].includes(rfq.status) && (
                             <div className="bg-emerald-50/60 border border-emerald-200 rounded-lg p-3 text-xs space-y-1">
                               <div className="flex justify-between items-center gap-2">
-                                <span className="text-emerald-700 font-medium">Your Quoted Price:</span>
+                                <span className="text-emerald-700 font-medium">{b("Your Quoted Price:")}</span>
                                 <span className="font-bold text-emerald-900 font-mono text-sm">
                                   ₹{rfq.quotedPrice?.toLocaleString('en-IN')}
                                 </span>
                               </div>
                               {rfq.quotedTimeline && (
                                 <div className="flex justify-between gap-2 text-[11px] text-emerald-700">
-                                  <span>Timeline:</span>
+                                  <span>{b("Timeline:")}</span>
                                   <span className="font-medium text-right">{rfq.quotedTimeline}</span>
                                 </div>
                               )}
                               {rfq.qualityDetails && (
                                 <div className="text-[11px] text-emerald-700 pt-1 border-t border-emerald-200/60">
-                                  <span className="font-semibold">Quality Details:</span> {rfq.qualityDetails}
+                                  <span className="font-semibold">{b("Quality Details:")}</span> {rfq.qualityDetails}
                                 </div>
                               )}
                             </div>
@@ -3124,7 +3124,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
                         <div className="pt-4 mt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[10px] text-slate-400">
-                            Sent: {new Date(rfq.sentAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                            {b("Sent:")} {new Date(rfq.sentAt).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                           </span>
                           {isPending ? (
                             <button
@@ -3137,11 +3137,11 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                               }}
                               className="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-all inline-flex items-center gap-1.5"
                             >
-                              <Send className="w-3.5 h-3.5" /> Submit Quotation
+                              <Send className="w-3.5 h-3.5" /> {b("Submit Quotation")}
                             </button>
                           ) : (
                             <span className="text-xs font-semibold text-slate-600">
-                              {['ACCEPTED','ASSIGNED'].includes(rfq.status) ? '🎉 Winning Contract' : 'Quote Submitted'}
+                              {['ACCEPTED','ASSIGNED'].includes(rfq.status) ? b("🎉 Winning Contract") : b("Quote Submitted")}
                             </span>
                           )}
                         </div>
@@ -3158,23 +3158,23 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             <div className="space-y-5">
               <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-heading font-semibold text-base text-slate-800">Assigned Jobs</h2>
-                  <p className="text-[11px] text-slate-400">Jobs confirmed and assigned to you.</p>
+                  <h2 className="font-heading font-semibold text-base text-slate-800">{b("Assigned Jobs")}</h2>
+                  <p className="text-[11px] text-slate-400">{b("Jobs confirmed and assigned to you.")}</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {jobsError ? (
                   <div role="alert" className="col-span-full p-5 bg-white rounded-xl">
-                    Could not load assigned jobs. <button className="font-bold underline" onClick={fetchAssignedJobs}>Retry</button>
+                    {b("Could not load assigned jobs.")} <button className="font-bold underline" onClick={fetchAssignedJobs}>{b("Retry")}</button>
                   </div>
                 ) : jobsLoading && !assignedJobs.length ? (
-                  <p className="col-span-full text-sm text-slate-500">Loading assignments…</p>
+                  <p className="col-span-full text-sm text-slate-500">{b("Loading assignments…")}</p>
                 ) : assignedJobs.length === 0 ? (
                   <div className="col-span-full py-16 text-center bg-white rounded-xl border border-slate-200/80 shadow-xs">
                     <Award className="w-12 h-12 mx-auto text-slate-300 mb-4" />
-                    <p className="font-semibold text-sm text-slate-600">No assigned jobs yet</p>
-                    <p className="text-xs text-slate-400">When a job is assigned to you, it will appear here.</p>
+                    <p className="font-semibold text-sm text-slate-600">{b("No assigned jobs yet")}</p>
+                    <p className="text-xs text-slate-400">{b("When a job is assigned to you, it will appear here.")}</p>
                   </div>
                 ) : (
                   assignedJobs.map(job => (
@@ -3191,18 +3191,18 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                             const label = st === 'COMPLETED' ? t('Completed', 'पूरा हुआ') : st === 'IN_PROGRESS' ? t('Work Started', 'काम चालू') : t('Assigned', 'असाइन किया गया');
                             return <span className={`px-2 py-1 rounded-full text-[10px] font-bold border mb-2 inline-block ${cls}`}>{label}</span>;
                           })()}
-                          <h3 className="font-heading font-bold text-base text-slate-900 break-words">{job.serviceName || 'Repair Job'}</h3>
+                          <h3 className="font-heading font-bold text-base text-slate-900 break-words">{b(job.serviceName) || 'Repair Job'}</h3>
                           {job.awardId && (
                             <div className="mt-2 mb-1 inline-flex flex-wrap items-center gap-x-2 rounded-lg bg-blue-50 px-3 py-2 text-blue-800">
                               <span className="text-xs font-medium">{job.numberOfWorkers != null ? t('Crew required','ज़रूरी कारीगर') : t('Quantity','मात्रा')}</span>
-                              <strong className="text-sm tabular-nums break-words">{workQuantity(job) || t('Not specified','दर्ज नहीं')}</strong>
+                              <strong className="text-sm tabular-nums break-words">{workQuantity(job, b) || t('Not specified','दर्ज नहीं')}</strong>
                             </div>
                           )}
-                          <div className="text-xs sm:text-sm text-slate-500 font-mono mt-0.5 truncate">Request #{job.requestNumber || job.requestId}</div>
+                          <div className="text-xs sm:text-sm text-slate-500 font-mono mt-0.5 truncate">{b("Request #")}{job.requestNumber || job.requestId}</div>
                         </div>
                         <div className="text-right shrink-0">
                           <div className="tabular-nums font-bold text-lg sm:text-xl text-[#1C1C1E]">{job.quotePrice == null ? '—' : '₹' + job.quotePrice.toLocaleString('en-IN')}</div>
-                          <div className="text-[10px] text-success-600 font-medium">{job.budgetOnly ? 'Budget' : 'Assigned Price'}</div>
+                          <div className="text-[10px] text-success-600 font-medium">{job.budgetOnly ? b("Budget") : b("Assigned Price")}</div>
                         </div>
                       </div>
                       <div className="space-y-3">
@@ -3935,10 +3935,10 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-brand-600">
-                  {respondingRFQ.type === 'MATERIAL' ? 'Material Supply Quotation' : 'Labor Contract Quotation'}
+                  {respondingRFQ.type === 'MATERIAL' ? b("Material Supply Quotation") : b("Labor Contract Quotation")}
                 </span>
                 <h3 className="font-heading font-bold text-slate-800 text-base mt-0.5">
-                  Submit Quotation for {respondingRFQ.rfqNumber}
+                  {b("Submit Quotation for")} {respondingRFQ.rfqNumber}
                 </h3>
               </div>
               <button
@@ -3953,21 +3953,21 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               <div className="bg-slate-50 rounded-xl p-3 text-xs border border-slate-100 space-y-1">
                 <div className="font-bold text-slate-800">
                   {respondingRFQ.type === 'MATERIAL'
-                    ? respondingRFQ.materialRequirement?.materialName
-                    : respondingRFQ.laborRequirement?.laborType}
+                    ? b(respondingRFQ.materialRequirement?.materialName)
+                    : b(respondingRFQ.laborRequirement?.laborType)}
                 </div>
                 <div className="text-slate-500 text-[11px]">
                   {respondingRFQ.type === 'MATERIAL' ? (
-                    <>Quantity Needed: <strong>{respondingRFQ.materialRequirement?.quantity} {respondingRFQ.materialRequirement?.unit}</strong></>
+                    <>{b("Quantity Needed:")} <strong>{respondingRFQ.materialRequirement?.quantity} {b(respondingRFQ.materialRequirement?.unit)}</strong></>
                   ) : (
-                    <>Crew: <strong>{workQuantity(respondingRFQ) || '—'}</strong></>
+                    <>{b("Crew:")} <strong>{workQuantity(respondingRFQ, b) || '—'}</strong></>
                   )}
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Total Quoted Price (₹) *
+                  {b("Total Quoted Price (₹) *")}
                 </label>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-mono">₹</span>
@@ -3978,7 +3978,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                     step="0.01"
                     value={rfqQuotedPrice}
                     onChange={(e) => setRfqQuotedPrice(e.target.value)}
-                    placeholder="Enter total competitive price"
+                    placeholder={b("Enter total competitive price")}
                     className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
                   />
                 </div>
@@ -3986,7 +3986,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Quality & Specification Details *
+                  {b("Quality & Specification Details *")}
                 </label>
                 <textarea
                   rows={2}
@@ -3994,34 +3994,34 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   value={rfqQualityDetails}
                   onChange={(e) => setRfqQualityDetails(e.target.value)}
                   placeholder={respondingRFQ.type === 'MATERIAL'
-                    ? "e.g., ISI marked Grade-A plywood, waterproof 19mm, Greenply / Century with 10 yr warranty"
-                    : "e.g., Certified skilled masons with minimum 6 yrs experience, safety PPE included"}
+                    ? b("e.g., ISI marked Grade-A plywood, waterproof 19mm, Greenply / Century with 10 yr warranty")
+                    : b("e.g., Certified skilled masons with minimum 6 yrs experience, safety PPE included")}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Delivery / Mobilization Timeline
+                  {b("Delivery / Mobilization Timeline")}
                 </label>
                 <input
                   type="text"
                   value={rfqQuotedTimeline}
                   onChange={(e) => setRfqQuotedTimeline(e.target.value)}
-                  placeholder="e.g. 2-3 Days or Immediate"
+                  placeholder={b("e.g. 2-3 Days or Immediate")}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Additional Notes (Optional)
+                  {b("Additional Notes (Optional)")}
                 </label>
                 <textarea
                   rows={2}
                   value={rfqQuotedNotes}
                   onChange={(e) => setRfqQuotedNotes(e.target.value)}
-                  placeholder="Any terms, unloading details, or notes for the purchase manager..."
+                  placeholder={b("Any terms, unloading details, or notes for the purchase manager...")}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
                 />
               </div>
@@ -4032,14 +4032,14 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   onClick={() => setRfqModalOpen(false)}
                   className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-all"
                 >
-                  Cancel
+                  {b("Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={submittingRFQQuote}
                   className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition-all disabled:opacity-50"
                 >
-                  {submittingRFQQuote ? 'Submitting...' : 'Submit Quotation'}
+                  {submittingRFQQuote ? b("Submitting...") : b("Submit Quotation")}
                 </button>
               </div>
             </form>
