@@ -86,6 +86,7 @@ io.on('connection', (socket) => {
   const identity = socket.user;
   if (identity.role === 'VENDOR' && identity.vendorId) {
     socket.join('vendor_' + identity.vendorId);
+    socket.join('vendor_job_updates');
   } else if (['ADMIN','SUPER_ADMIN','PURCHASE_PERSON'].includes(identity.role) || identity.canCompare) {
     socket.join('procurement');
   }
@@ -164,6 +165,8 @@ app.use('/uploads', (req, res, next) => {
 app.use('/uploads', express.static(uploadDir));
 
 // API Routes
+app.use('/api', require('./services/vendorPin').vendorPrivacy);
+app.use('/api/v1/admin/vendor-pin', require('./routes/vendorPin'));
 app.use('/api/v1/cities', require('./routes/cities'));
 app.use('/api/v1/locations', require('./routes/locations'));
 app.use('/api/v1/services', require('./routes/services'));

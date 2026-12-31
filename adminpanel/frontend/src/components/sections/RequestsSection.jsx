@@ -1,3 +1,4 @@
+import VendorPinToggle from './VendorPinToggle';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   ArrowLeft, Calculator, Calendar, Camera, Check, CheckCircle2, ClipboardList, Clock,
@@ -180,6 +181,7 @@ function getInspectionStage(req) {
 }
 
 function RequestDetailView({
+  currentUserRole, API_BASE,
   req, detailTab, setDetailTab, onBack, quotations, vendors, engineerOptions = [], assignedEngineers,
   isAwarding, onUpdateStatus, onToggleSiteAudit, onScheduleSiteAudit, onAssignEngineer,
   onAwardQuote, onOpenShare, onOpenPurchaser, onOpenPhoto, onGoChat, onGoBuilder, onGoVendor,
@@ -292,7 +294,8 @@ function RequestDetailView({
               <div className="py-2 space-y-1">
                 <dt className="text-slate-500">Site Address</dt>
                 <dd className="text-slate-900 font-medium">{req.addressline || req.location || 'Not provided'}{req.city && !(req.addressline || req.location || '').toLowerCase().includes(String(req.city).toLowerCase()) ? `, ${req.city}` : ''}</dd>
-                {(req.latitude && req.longitude) ? (
+                <VendorPinToggle role={currentUserRole} kind="inspection" id={req.id} api={API_BASE} />
+                {(req.latitude != null && req.longitude != null) ? (
                   <div className="flex flex-wrap items-center gap-3 pt-0.5">
                     <a href={`https://www.google.com/maps?q=${req.latitude},${req.longitude}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium"><ExternalLink className="w-3.5 h-3.5" /> Open GPS Location</a>
                     <span className="text-xs font-mono text-slate-500">{Number(req.latitude).toFixed(5)}, {Number(req.longitude).toFixed(5)}</span>
@@ -857,7 +860,7 @@ export default function RequestsSection(props) {
   return (
     <div className="space-y-4" data-role={currentUserRole || undefined}>
       {selectedRequest ? (
-        <RequestDetailView
+        <RequestDetailView currentUserRole={currentUserRole} API_BASE={API_BASE}
           req={selectedRequest} detailTab={detailTab} setDetailTab={setDetailTab} onBack={() => setSelectedRequest(null)}
           quotations={quotations} vendors={vendors} engineerOptions={engineerOptions} assignedEngineers={assignedEngineers}
           isAwarding={isAwarding} onUpdateStatus={handleUpdateStatus} onToggleSiteAudit={handleToggleSiteAudit} onScheduleSiteAudit={openSiteAuditModal}

@@ -368,14 +368,20 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
     }
   };
 
-  const getGoogleMapsUrl = (job) => {
-    if (job?.latitude != null && job?.longitude != null) {
-      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${job.latitude},${job.longitude}`)}`;
+  const openJobPin = async job => {
+    try {
+      const token = localStorage.getItem('hipro_auth_token') || localStorage.getItem('vendor_token');
+      const response = await fetch(API_BASE + '/api/v1/vendors/my-jobs/' + encodeURIComponent(job.id) + '/pin', {
+        headers: token ? {Authorization:'Bearer ' + token} : {}, cache:'no-store'
+      });
+      if (!response.ok) throw new Error();
+      const {pin} = await response.json();
+      if (!Number.isFinite(pin?.lat) || !Number.isFinite(pin?.lng)) throw new Error();
+      window.location.assign('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(pin.lat + ',' + pin.lng));
+    } catch {
+      showToastMsg(t('GPS pin unavailable. Refreshing jobs.', 'जीपीएस पिन उपलब्ध नहीं है।'), 'error');
+      fetchAssignedJobs();
     }
-    if (job?.addressline) {
-      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.addressline)}`;
-    }
-    return null;
   };
 
   // Register native FCM push token when running inside the Capacitor Android APK
@@ -583,6 +589,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
       auth: { token, role: 'vendor', vendorId: vendorProfile.id }
     });
     vendorSocketRef.current = socket;
+    socket.on('job_pin_changed', () => fetchAssignedJobs());
 
     for (const event of ['new_rfq', 'rfq_changed', 'rfq_accepted', 'connect']) {
       socket.on(event, () => {
@@ -1921,11 +1928,12 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                                 ) : (
                                   <button type="button" onClick={() => setActiveTab('support')} className="py-2 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-1.5"><MessageCircle className="w-3.5 h-3.5" /><span>{t('Support', 'सपोर्ट')}</span></button>
                                 )}
-                                {getGoogleMapsUrl(job) ? (
-                                  <a href={getGoogleMapsUrl(job)} target="_blank" rel="noopener noreferrer" className="py-2 rounded-xl bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1C1C1E] border border-slate-200/80 text-xs font-bold flex items-center justify-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-[#007AFF]" /><span>{t('Open Map', 'मैप खोलें')}</span></a>
-                                ) : (
-                                  <span className="py-2 rounded-xl bg-slate-50 text-slate-400 border border-slate-200/70 text-xs font-semibold flex items-center justify-center gap-1.5"><MapPin className="w-3.5 h-3.5" /><span>{t('No Map', 'मैप नहीं')}</span></span>
-                                )}
+                                {job.sitePinAvailable && job.status !== 'COMPLETED' ? (
+                            <button type="button" onClick={() => openJobPin(job)}
+                              className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs font-bold text-blue-700 flex items-center justify-center gap-1.5">
+                              <MapPin className="w-4 h-4" />{t('Open GPS pin', 'जीपीएस पिन खोलें')}
+                            </button>
+                          ) : null}
                               </div>
                               {st === 'ASSIGNED' && job.bookingId && (
                                 <button type="button" disabled={jobActionBusyId === job.bookingId} onClick={() => handleStartDirectBookingWork(job.bookingId)} className="w-full py-2.5 rounded-xl bg-[#1C1C1E] hover:bg-black disabled:opacity-60 text-white text-xs font-bold">{jobActionBusyId === job.bookingId ? t('Starting...', 'शुरू हो रहा है...') : t('Start Work', 'काम शुरू करें')}</button>
@@ -3270,22 +3278,12 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                               <span>{t('Support', 'सपोर्ट')}</span>
                             </button>
                           )}
-                          {getGoogleMapsUrl(job) ? (
-                            <a
-                              href={getGoogleMapsUrl(job)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="py-2.5 px-3 rounded-xl bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1C1C1E] border border-slate-200/80 text-xs font-bold transition-all flex items-center justify-center gap-1.5"
-                            >
-                              <MapPin className="w-3.5 h-3.5 text-[#007AFF]" />
-                              <span>{t('Open Map', 'मैप खोलें')}</span>
-                            </a>
-                          ) : (
-                            <span className="py-2.5 px-3 rounded-xl bg-slate-50 text-slate-400 border border-slate-200/70 text-xs font-semibold flex items-center justify-center gap-1.5">
-                              <MapPin className="w-3.5 h-3.5" />
-                              <span>{t('No Map', 'मैप नहीं')}</span>
-                            </span>
-                          )}
+                          {job.sitePinAvailable && job.status !== 'COMPLETED' ? (
+                            <button type="button" onClick={() => openJobPin(job)}
+                              className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs font-bold text-blue-700 flex items-center justify-center gap-1.5">
+                              <MapPin className="w-4 h-4" />{t('Open GPS pin', 'जीपीएस पिन खोलें')}
+                            </button>
+                          ) : null}
                         </div>
 
                         {job.type === 'DIRECT_BOOKING' && job.bookingId && String(job.status || '').toUpperCase() === 'ASSIGNED' && (

@@ -1645,7 +1645,7 @@ router.post('/:id/cancel', authenticate, async (req, res) => {
       if (io) {
         io.to('admin_room').emit('direct_booking_updated', { action: 'CANCELLED', booking: updated });
         if (updated.technicianId) {
-          io.to(`vendor_${updated.technicianId}`).emit('direct_booking_updated', { action: 'CANCELLED', booking: updated });
+          io.to(`vendor_${updated.technicianId}`).emit('direct_booking_updated', { action: 'CANCELLED', booking: {id:updated.id, status:updated.status} });
         }
       }
     } catch (_) {}

@@ -1,3 +1,4 @@
+import VendorPinToggle from './VendorPinToggle';
 import React, { useState, useEffect } from 'react';
 import {
   ClipboardList, Zap, FileCheck2, Users, CreditCard, MapPin, Plus, PlusCircle,
@@ -919,7 +920,8 @@ export default function OverviewSection(props) {
                 {bookingDrawer.city ? `, ${bookingDrawer.city}` : ''}
                 {bookingDrawer.pincode ? ` - ${bookingDrawer.pincode}` : ''}
               </div>
-              {bookingDrawer.latitude && bookingDrawer.longitude && (
+              <VendorPinToggle role={props.currentUserRole} kind="booking" id={bookingDrawer.id} api={API_BASE} />
+              {bookingDrawer.latitude != null && bookingDrawer.longitude != null && (
                 <div className="flex flex-wrap items-center gap-3 pt-0.5">
                   <a href={`https://www.google.com/maps?q=${bookingDrawer.latitude},${bookingDrawer.longitude}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold"><ExternalLink className="w-3.5 h-3.5" /> Open GPS Location</a>
                   <span className="text-xs font-mono text-slate-500">{Number(bookingDrawer.latitude).toFixed(5)}, {Number(bookingDrawer.longitude).toFixed(5)}</span>

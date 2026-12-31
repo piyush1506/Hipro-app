@@ -1908,7 +1908,7 @@ router.post('/:id/rate', optionalAuth, async (req, res) => {
 
     const io = req.app.get('io');
     if (io) {
-      io.emit('request_updated', updatedRequest);
+      io.emit('request_updated', {id: updatedRequest.id, status: updatedRequest.status});
       if (vendor) {
         io.emit('vendor_rating_updated', {
           vendorId: vendor.id,

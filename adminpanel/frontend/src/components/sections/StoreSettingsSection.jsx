@@ -1,3 +1,4 @@
+import VendorPinToggle from './VendorPinToggle';
 import ToggleSwitch from '../ui/ToggleSwitch';
 import React, { useState, useEffect } from 'react';
 import {
@@ -1117,7 +1118,8 @@ export default function StoreSettingsSection(props) {
               <div>
                 <div className="font-semibold text-slate-900">{bookingDrawer.customerName} ({bookingDrawer.customerPhone})</div>
                 <div className="text-slate-600">{bookingDrawer.customerAddress}{bookingDrawer.landmark ? `, ${bookingDrawer.landmark}` : ''}, {bookingDrawer.city}</div>
-                {bookingDrawer.latitude && bookingDrawer.longitude && <a href={`https://www.google.com/maps?q=${bookingDrawer.latitude},${bookingDrawer.longitude}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline inline-flex items-center gap-1 mt-1"><ExternalLink className="w-3 h-3" />Google Maps Pin</a>}
+                <VendorPinToggle role={props.currentUserRole} kind="booking" id={bookingDrawer.id} api={API_BASE} />
+              {bookingDrawer.latitude != null && bookingDrawer.longitude != null && <a href={`https://www.google.com/maps?q=${bookingDrawer.latitude},${bookingDrawer.longitude}`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline inline-flex items-center gap-1 mt-1"><ExternalLink className="w-3 h-3" />Google Maps Pin</a>}
               </div>
               <div className="flex gap-1.5 items-start">
                 <button onClick={() => { goChat(bookingDrawer); setBookingDrawer(null); }} className={btnSec}><MessageCircle className="w-3.5 h-3.5" />Chat</button>

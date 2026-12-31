@@ -78,6 +78,7 @@ model UserAddress {
 
 // Service Damage Request Model (Robust with Foreign Keys & Unique Constraints)
 model ServiceRequest {
+    shareVendorPin Boolean @default(false)
     id               String       @id @default(uuid()) 
     requestNumber    String       @unique
     userId           String
@@ -173,6 +174,7 @@ model Quotation {
 
 // Direct Maintenance Booking Model (Pre-paid Instant Visits & On-Demand Service)
 model DirectBooking {
+    shareVendorPin Boolean @default(false)
     id                   String      @id @default(uuid())
     bookingNumber        String      @unique // e.g. HIP-1001
     userId               String?

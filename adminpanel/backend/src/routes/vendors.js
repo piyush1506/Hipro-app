@@ -91,6 +91,16 @@ router.patch('/my-jobs/awards/:id/start', authenticate, requireVendor, requireAp
   } catch (error) { next(error); }
 });
 
+router.get('/my-jobs/:jobId/pin', authenticate, requireVendor, requireApprovedVendor, async (req,res,next) => {
+  try {
+    res.set('Cache-Control','private, no-store');
+    const jobs = await require('../services/vendorJobs').listVendorJobs(prisma,req.vendorId,req.params.jobId);
+    const pin = jobs.find(job=>job.id === req.params.jobId)?.sitePin;
+    if (!pin) return res.status(404).json({message:'GPS pin unavailable.'});
+    return res.json({pin});
+  } catch(error) {next(error);}
+});
+
 router.get('/my-jobs', authenticate, requireVendor, preventVendorIDOR, (req, res, next) => {
   if (req.query.sessionOnly === '1') return res.json({ success: true });
   return requireApprovedVendor(req, res, next);
