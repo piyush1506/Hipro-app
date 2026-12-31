@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import RequirementBuilderView from '../pipeline/RequirementBuilderView.jsx';
 import { isAdventureItem } from '../../utils/domainScope.js';
+import { getStoredAuthHeaders } from '../../utils/fastFetch.js';
+import { PanelHeader, BottomTabBar, FilterPillGroup, SearchInput, LoadingCard, EmptyStateCard } from '../ui/PanelShell.jsx';
 
 const PROJECT_STAGES = [
   { key: 'PLANNING', label: 'Plan' },
@@ -77,13 +79,7 @@ export default function SiteEngineerPanel({
   const [scheduleTime, setScheduleTime] = useState('10:00 AM');
   const [savingSchedule, setSavingSchedule] = useState(false);
 
-  const authHeaders = () => {
-    const token = localStorage.getItem('hipro_admin_token') || localStorage.getItem('token') || '';
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
+  const authHeaders = () => getStoredAuthHeaders();
 
   const notify = (msg, type = 'success') => showToastMsg?.(pt(msg), type);
 
@@ -267,38 +263,13 @@ export default function SiteEngineerPanel({
 
   return (
     <div className="min-h-screen bg-[#F5F7FA] pb-24">
-      {/* Simple Top Bar */}
-      <header className="sticky top-0 z-20 bg-white border-b border-slate-200 px-4 py-3">
-        <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-base font-semibold text-slate-900 truncate">
-              {tab === 'bills' ? pt('Invoices') : tab === 'visits' ? pt("Site Visits") : tab === 'sites' ? pt("Active Sites") : pt("Profile")}
-            </h1>
-            <p className="text-xs text-slate-500 truncate">
-              {currentUserStaff?.name || 'Site Engineer'}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <ProcurementLanguage />
-            <button
-              type="button"
-              onClick={refreshAll}
-              className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
-              title={pt("Refresh")}
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-red-50 hover:text-red-600"
-              title={pt("Sign out")}
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </header>
+      <PanelHeader
+        title={tab === 'visits' ? 'Site Visits' : tab === 'sites' ? 'Active Sites' : 'Profile'}
+        subtitle={currentUserStaff?.name || 'Site Engineer'}
+        loading={loading}
+        onRefresh={refreshAll}
+        onLogout={onLogout}
+      />
 
       <main className="max-w-3xl mx-auto px-4 pt-4 space-y-3">
         {tab === 'bills' && <BillReview api={API_BASE} pt={pt}/>}
@@ -582,33 +553,15 @@ export default function SiteEngineerPanel({
         </div>
       )}
 
-      {/* Clean 3-Tab Bottom Navigation */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200">
-        <div className="max-w-3xl mx-auto grid grid-cols-4">
-          {[
-            { id: 'bills', label: 'Invoices', icon: ReceiptText },
-            { id: 'visits', label: 'Visits', icon: ClipboardList, badge: needsBoqLeads.length },
-            { id: 'sites', label: 'Sites', icon: FolderKanban, badge: projects.length },
-            { id: 'account', label: 'Profile', icon: User, badge: 0 },
-          ].map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`relative flex flex-col items-center justify-center py-2.5 gap-0.5 text-[11px] font-medium ${
-                  active ? 'text-[#007AFF]' : 'text-slate-500'
-                }`}
-              >
-                <Icon className="w-5 h-5" />
-                <span>{pt(item.label)}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      <BottomTabBar
+        activeTab={tab}
+        onChange={setTab}
+        items={[
+          { id: 'visits', label: 'Visits', icon: ClipboardList },
+          { id: 'sites', label: 'Sites', icon: FolderKanban },
+          { id: 'account', label: 'Profile', icon: User },
+        ]}
+      />
     </div>
   );
 }

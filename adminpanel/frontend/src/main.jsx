@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import ReactDOM from 'react-dom/client';
-import AdminApp from './AdminApp.jsx';
-import VendorPanel from './VendorPanel.jsx';
+const AdminApp=React.lazy(()=>import('./AdminApp.jsx'));
+const VendorPanel=React.lazy(()=>import('./VendorPanel.jsx'));
 import LoginPage from './LoginPage.jsx';
 import AdminLoginPage from './AdminLoginPage.jsx';
-import VendorRegisterPage from './VendorRegisterPage.jsx';
+const VendorRegisterPage=React.lazy(()=>import('./VendorRegisterPage.jsx'));
 import {
   clearLegacyRoleCache,
   clearStoredSession,
@@ -17,25 +17,70 @@ import {
 import { API_BASE } from './utils/apiConfig.js';
 import './index.css';
 
-// Intercept all API calls to attach JWT Bearer authorization header automatically
+// Intercept all API calls: attach JWT, deduplicate simultaneous GETs, and cache briefly for faster UI loads.
 if (typeof window !== 'undefined' && !window.__hipro_fetch_intercepted__) {
   window.__hipro_fetch_intercepted__ = true;
   const originalFetch = window.fetch;
+  const inflightGets = new Map();
+  const responseCache = new Map();
+  const CACHE_TTL_MS = 8000;
+
   window.fetch = async function (url, options = {}) {
-    const token = localStorage.getItem('hipro_auth_token') || localStorage.getItem('hipro_vendor_token') || localStorage.getItem('vendor_token');
-    if (typeof url === 'string') {
-      const resolvedUrl = url.startsWith('/api') && API_BASE ? `${API_BASE}${url}` : url;
-      const isApiCall = resolvedUrl.includes('/api/') || resolvedUrl.startsWith('/api');
-      if (token && isApiCall) {
-        const headers = new Headers(options.headers || {});
-        if (!headers.has('Authorization')) {
-          headers.set('Authorization', `Bearer ${token}`);
-        }
-        options = { ...options, headers };
+    const token =
+      localStorage.getItem('hipro_auth_token') ||
+      localStorage.getItem('hipro_vendor_token') ||
+      localStorage.getItem('vendor_token');
+
+    if (typeof url !== 'string') return originalFetch(url, options);
+
+    const resolvedUrl = url.startsWith('/api') && API_BASE ? `${API_BASE}${url}` : url;
+    const isApiCall = resolvedUrl.includes('/api/') || resolvedUrl.startsWith('/api');
+    const method = String(options.method || 'GET').toUpperCase();
+
+    if (token && isApiCall) {
+      const headers = new Headers(options.headers || {});
+      if (!headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${token}`);
       }
+      options = { ...options, headers };
+    }
+
+    if (!isApiCall) return originalFetch(resolvedUrl, options);
+
+    // Clear short-lived GET cache on any data mutation so UI stays fresh.
+    if (method !== 'GET') {
+      responseCache.clear();
       return originalFetch(resolvedUrl, options);
     }
-    return originalFetch(url, options);
+
+    const skipCache = options.cache === 'no-store' || Boolean(options.signal);
+    if (skipCache) return originalFetch(resolvedUrl, options);
+
+    const cacheKey = `${resolvedUrl}::${token ? token.slice(-12) : 'anon'}`;
+    const cached = responseCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
+      return cached.response.clone();
+    }
+
+    if (inflightGets.has(cacheKey)) {
+      const shared = await inflightGets.get(cacheKey);
+      return shared.clone();
+    }
+
+    const pending = originalFetch(resolvedUrl, options)
+      .then((res) => {
+        if (res.ok) {
+          responseCache.set(cacheKey, { at: Date.now(), response: res.clone() });
+        }
+        return res;
+      })
+      .finally(() => {
+        inflightGets.delete(cacheKey);
+      });
+
+    inflightGets.set(cacheKey, pending);
+    const res = await pending;
+    return res.clone();
   };
 }
 
@@ -460,6 +505,6 @@ function AppRoot() {
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <AppRoot />
+    <React.Suspense fallback={<div role="status" className="p-6 text-slate-500">Loading panel…</div>}><AppRoot /></React.Suspense>
   </React.StrictMode>
 );

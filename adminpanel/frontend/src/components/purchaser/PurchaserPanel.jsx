@@ -1,3 +1,4 @@
+import {QuoteDraft} from './QuoteDrafts.jsx';
 import {BillReview} from '../sections/PaymentTools';
 import {ReceiptText} from 'lucide-react';
 import RfqDelivery from '../purchaser/RfqDelivery';
@@ -19,6 +20,8 @@ import {
   X,
 } from 'lucide-react';
 import { isAdventureItem, isAdventureVendor } from '../../utils/domainScope.js';
+import { getStoredAuthHeaders } from '../../utils/fastFetch.js';
+import { PanelHeader, BottomTabBar } from '../ui/PanelShell.jsx';
 
 const REQ_STATUS_BADGE = {
   PENDING: 'bg-amber-50 text-amber-700',
@@ -74,17 +77,7 @@ export default function PurchaserPanel({
   const [vendorTypeFilter, setVendorTypeFilter] = useState('ALL'); // 'ALL' | 'MATERIAL' | 'LABOR'
   const [vendorSearch, setVendorSearch] = useState('');
 
-  const authHeaders = () => {
-    const token =
-      localStorage.getItem('hipro_auth_token') ||
-      localStorage.getItem('hipro_admin_token') ||
-      localStorage.getItem('token') ||
-      '';
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
+  const authHeaders = () => getStoredAuthHeaders();
 
   const notify = (msg, type = 'success') => showToastMsg?.(pt(msg), type);
 
@@ -459,6 +452,7 @@ export default function PurchaserPanel({
               </select>
             </div>
 
+            {!loadingReqs&&currentLead&&<QuoteDraft key={selectedLeadId} base={API_BASE} lead={currentLead} items={[...materials,...labors]}/>}
             {/* Requirements List */}
             {loadingReqs ? (
               <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">
