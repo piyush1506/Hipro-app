@@ -159,6 +159,59 @@ function paging(query){
   return {skip:(page-1)*take,take};
 }
 
+// Real-world weekly/direct payout: Admin records a bank transfer (NEFT/IMPS/UPI) directly
+// without requiring the vendor to raise a manual withdrawal request first.
+router.post('/admin/record-payout', requireAdmin, safe(async req => {
+  const vendorId = str(req.body.vendorId, 100);
+  const amount = paise(req.body.amount);
+  const referenceNo = str(req.body.referenceNo, 121).toUpperCase();
+  const note = str(req.body.note) || 'Direct bank settlement';
+  const key = str(req.body.requestKey, 80) || `direct-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+  if (!vendorId) fail(400, 'Select a vendor.');
+  if (!/^[A-Z0-9-]{6,60}$/.test(referenceNo)) {
+    fail(400, 'Enter a valid bank UTR / Reference number (6–60 letters/digits).');
+  }
+
+  const row = await runTransaction(async db => {
+    const requestKey = vendorId + ':' + key;
+    const prior = await db.vendorPayout.findUnique({ where: { requestKey } });
+    if (prior) {
+      if (cents(prior.amount) !== amount) fail(409, 'Request changed. Refresh first.');
+      return prior;
+    }
+
+    const g = await ledger(db, vendorId);
+    const v = g.vendor;
+    if (!isVendorApproved(v) || !bankReady(v)) {
+      fail(409, 'Approved vendor with saved bank details is required.');
+    }
+    if (amount > cents(g.summary.availableBalance)) {
+      fail(409, `Amount exceeds available balance (₹${g.summary.availableBalance}).`);
+    }
+
+    const created = await db.vendorPayout.create({
+      data: {
+        vendorId,
+        amount: amount / 100,
+        status: 'PAID',
+        referenceNo,
+        note,
+        requestKey,
+        processedAt: new Date(),
+        bankName: v.bankName,
+        accountNumber: v.accountNumber,
+        ifscCode: v.ifscCode,
+      },
+    });
+    await event(db, req.user, 'PAYOUT', created.id, 'PAID', `Direct settlement ref ${referenceNo}`);
+    return created;
+  });
+
+  notify(req, vendorId);
+  return { message: 'Direct payout recorded as PAID.', payout: cleanPayout(row) };
+}));
+
 router.post('/booking-rate',requireAdmin,safe(async req=>{
   const {bookingId,vendorId}=req.body;
   const amountPaise=BigInt(paise(req.body.amount));
