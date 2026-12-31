@@ -26,6 +26,7 @@ import {
   Compass,
   Package,
   Building2,
+  X,
 } from 'lucide-react';
 
 import { API_BASE as LOCAL_API_BASE, HIPRO_WEB_API_BASE } from './utils/apiConfig.js';
@@ -373,6 +374,12 @@ export default function VendorRegisterPage({
   const [lang, setLang] = useState('en');
   const [step, setStep] = useState(1);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!error) return;
+    const timer = setTimeout(() => setError(''), 4500);
+    return () => clearTimeout(timer);
+  }, [error]);
   const [submitting, setSubmitting] = useState(false);
   const [successData, setSuccessData] = useState(null);
   const [copiedId, setCopiedId] = useState(false);
@@ -1408,9 +1415,21 @@ export default function VendorRegisterPage({
         </div>
 
         {error && (
-          <div className="p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-blue-800 flex items-center gap-2.5 text-xs font-medium">
-            <AlertCircle className="w-4 h-4 text-blue-600 shrink-0" />
-            <span>{error}</span>
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-2rem)] max-w-md px-4 py-3 rounded-2xl bg-red-600 text-white shadow-xl flex items-start gap-2.5 text-xs font-medium"
+          >
+            <AlertCircle className="w-4 h-4 text-white shrink-0 mt-0.5" />
+            <span className="flex-1 leading-relaxed">{error}</span>
+            <button
+              type="button"
+              onClick={() => setError('')}
+              aria-label="Close error message"
+              className="shrink-0 p-0.5 -mr-1 -mt-0.5 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
 
