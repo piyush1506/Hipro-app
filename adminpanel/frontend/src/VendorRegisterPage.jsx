@@ -439,6 +439,26 @@ export default function VendorRegisterPage({
   const [address, setAddress] = useState('');
   const [pincode, setPincode] = useState('');
   const [district, setDistrict] = useState('');
+  const [apiCities, setApiCities] = useState([]);
+  const [loadingCities, setLoadingCities] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      setLoadingCities(true);
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/cities`);
+        const data = await res.json().catch(() => ({}));
+        const list = Array.isArray(data.data) ? data.data : (Array.isArray(data.cities) ? data.cities : []);
+        if (alive) setApiCities(list.filter((c) => c && c.name && c.isActive !== false));
+      } catch (_) {
+        // leave empty so text input fallback stays usable
+      } finally {
+        if (alive) setLoadingCities(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
   const [stateName, setStateName] = useState('');
   const [stateTouched, setStateTouched] = useState(false);
 
@@ -1619,7 +1639,27 @@ export default function VendorRegisterPage({
 
                   <div className="space-y-1">
                     <label className="block text-xs font-bold text-slate-700">{t.district} <span className="text-blue-600">*</span></label>
+                    {apiCities.length > 0 ? (
+                    <select
+                      value={district}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setDistrict(val);
+                        const matched = apiCities.find((c) => String(c.name).toLowerCase() === String(val).toLowerCase());
+                        if (matched?.state && typeof setStateName === 'function') setStateName(matched.state);
+                      }}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-base sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+                    >
+                      <option value="">{loadingCities ? (lang === 'hi' ? 'शहर लोड हो रहे हैं...' : 'Loading cities...') : (lang === 'hi' ? 'शहर चुनें' : 'Select city')}</option>
+                      {apiCities.map((c) => (
+                        <option key={c.id || c.name} value={c.name}>
+                          {c.name}{c.state ? ` (${c.state})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
                     <input type="text" value={district} onChange={(e) => setDistrict(e.target.value)} placeholder={lang === 'hi' ? 'जैसे: भीलवाड़ा' : 'e.g. Bhilwara'} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm text-slate-900 focus:outline-none focus:border-slate-900" />
+                  )}
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
