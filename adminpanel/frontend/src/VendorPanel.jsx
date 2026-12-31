@@ -1,3 +1,4 @@
+import { workQuantity } from './workQuantity';
 import { useVendorMobile, LoadingRows, PushSwitch } from './VendorMobile';
 import { ChevronLeft } from 'lucide-react';
 import { boqText } from './boqText';
@@ -229,7 +230,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
         title: job.type === 'DIRECT_BOOKING'
           ? t('New Direct Job Assigned', 'नया सीधा कार्य सौंपा गया')
           : t('New Job Assigned', 'नया कार्य सौंपा गया'),
-        body: `${job.requestNumber || ''} • ${job.serviceName || 'Assigned Work'}${job.customerName ? ` (${job.customerName})` : ''}`.trim(),
+        body: `${job.requestNumber || ''} • ${job.serviceName || 'Assigned Work'}${workQuantity(job) ? ' • ' + workQuantity(job) : ''}${job.customerName ? ` (${job.customerName})` : ''}`.trim(),
         time: job.updatedAt || job.createdAt || null,
         badge: job.status || 'ASSIGNED',
       });
@@ -249,7 +250,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
         id: `rfq_${rfq.id}`,
         tab: 'rfqs',
         title: t('New RFQ Received', 'नया RFQ प्राप्त हुआ'),
-        body: `${rfq.rfqNumber || ''} • ${rfq.title || rfq.materialRequirement?.materialName || rfq.laborRequirement?.laborType || 'Procurement RFQ'}`.trim(),
+        body: `${rfq.rfqNumber || ''} • ${rfq.title || rfq.materialRequirement?.materialName || rfq.laborRequirement?.laborType || 'Procurement RFQ'}${workQuantity(rfq) ? ' • ' + workQuantity(rfq) : ''}`.trim(),
         time: rfq.sentAt || rfq.createdAt || null,
         badge: rfq.status || 'OPEN',
       });
@@ -2965,9 +2966,8 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                               {isMat ? (mat?.materialName || 'Material Requirement') : (lab?.laborType || 'Labor Contract')}
                             </p>
                             <p className="text-xs text-slate-500">
-                              {isMat
-                                ? `${mat?.quantity || 0} ${mat?.unit || ''}${mat?.specification ? ` • ${mat.specification}` : ''}`
-                                : `${lab?.workerCount || 0} Workers • ${lab?.durationDays || 0} Days`}
+                              {workQuantity(rfq) || t('Quantity not specified', 'मात्रा दर्ज नहीं')}
+                              {isMat && mat?.specification && ' • ' + mat.specification}
                             </p>
                           </div>
 
@@ -3083,7 +3083,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                                 </div>
                                 <div className="flex justify-between gap-2">
                                   <span className="text-slate-500 shrink-0">Duration:</span>
-                                  <span className="font-medium text-slate-700 text-right">{lab?.durationDays} days</span>
+                                  <span className="font-medium text-slate-700 text-right">{lab?.durationDays == null ? '—' : lab.durationDays + (lab.durationDays === 1 ? ' day' : ' days')}</span>
                                 </div>
                                 <div className="flex justify-between gap-2">
                                   <span className="text-slate-500 shrink-0">Skill Level:</span>
@@ -3192,6 +3192,12 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                             return <span className={`px-2 py-1 rounded-full text-[10px] font-bold border mb-2 inline-block ${cls}`}>{label}</span>;
                           })()}
                           <h3 className="font-heading font-bold text-base text-slate-900 break-words">{job.serviceName || 'Repair Job'}</h3>
+                          {job.awardId && (
+                            <div className="mt-2 mb-1 inline-flex flex-wrap items-center gap-x-2 rounded-lg bg-blue-50 px-3 py-2 text-blue-800">
+                              <span className="text-xs font-medium">{job.numberOfWorkers != null ? t('Crew required','ज़रूरी कारीगर') : t('Quantity','मात्रा')}</span>
+                              <strong className="text-sm tabular-nums break-words">{workQuantity(job) || t('Not specified','दर्ज नहीं')}</strong>
+                            </div>
+                          )}
                           <div className="text-xs sm:text-sm text-slate-500 font-mono mt-0.5 truncate">Request #{job.requestNumber || job.requestId}</div>
                         </div>
                         <div className="text-right shrink-0">
@@ -3954,7 +3960,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   {respondingRFQ.type === 'MATERIAL' ? (
                     <>Quantity Needed: <strong>{respondingRFQ.materialRequirement?.quantity} {respondingRFQ.materialRequirement?.unit}</strong></>
                   ) : (
-                    <>Workers: <strong>{respondingRFQ.laborRequirement?.numberOfWorkers} workers</strong> for <strong>{respondingRFQ.laborRequirement?.durationDays} days</strong></>
+                    <>Crew: <strong>{workQuantity(respondingRFQ) || '—'}</strong></>
                   )}
                 </div>
               </div>

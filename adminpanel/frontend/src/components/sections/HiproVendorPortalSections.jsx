@@ -1,3 +1,4 @@
+import { workQuantity } from '../../workQuantity';
 import { verificationCode, canAccessVendorWork } from '../../vendorVerification';
 import React, { useState, useEffect } from 'react';
 import {
@@ -3018,7 +3019,7 @@ export function HiproActivityTimelineTab({
       id: `job_${j.id}`,
       badge: 'ASSIGNED',
       title: `Work Assigned: ${j.serviceName || j.requestNumber}`,
-      sub: `${formatInr(j.quotePrice)} • ${j.customerName || 'Client'}`,
+      sub: `${formatInr(j.quotePrice)} • ${workQuantity(j) || j.customerName || 'Client'}`,
       date: j.updatedAt || j.createdAt,
     })),
     ...empanelmentDispatches.filter(d => !assignedJobs.some(j => j.dispatchId === d.id)).map((d) => ({

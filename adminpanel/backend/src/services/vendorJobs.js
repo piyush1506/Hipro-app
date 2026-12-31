@@ -85,6 +85,9 @@ async function listVendorJobs(db, vendorId) {
       workDueDate: award.workDueDate, workStartedAt: award.workStartedAt,
       status: req.status === 'VENDOR_ASSIGNED' && award.workStartedAt ? 'IN_PROGRESS' :
         ['DELIVERED','COMPLETED'].includes(req.status) ? 'COMPLETED' : req.status,
+      ...(award.materialRequirement
+        ? { quantity: req.quantity, unit: req.unit }
+        : { numberOfWorkers: req.numberOfWorkers, durationDays: req.durationDays }),
       serviceName: req.materialName || req.laborType, scope: req.specification || req.description,
       quotePrice: req.assignedPrice ?? award.quotedPrice, createdAt: req.assignedAt || award.sentAt,
       updatedAt: req.updatedAt || award.updatedAt,

@@ -42,3 +42,19 @@ test('only current RFQ awards appear alongside standalone customer jobs', async 
   assert.deepEqual(jobs.map(j=>j.serviceName).sort(),['Cement','Mason','Painting']);
   await assert.rejects(listVendorJobs({},null));
 });
+
+test('each awarded item keeps its own material quantity or crew size and duration', async () => {
+  const award = {vendorId:'v1',status:'ACCEPTED'};
+  const items = [
+    {...award,id:'1',materialRequirement:{assignedVendorId:'v1',materialName:'Cement',quantity:40,unit:'Bags'}},
+    {...award,id:'2',materialRequirement:{assignedVendorId:'v1',materialName:'Plywood',quantity:25.5,unit:'Sq Ft'}},
+    {...award,id:'3',laborRequirement:{assignedVendorId:'v1',laborType:'Mason',numberOfWorkers:2,durationDays:7}}
+  ];
+  const jobs = await listVendorJobs(db([],[],items),'v1');
+  const [cement,wood,mason] = items.map(a=>jobs.find(j=>j.awardId===a.id));
+  assert.deepEqual([cement.quantity,cement.unit],[40,'Bags']);
+  assert.deepEqual([wood.quantity,wood.unit],[25.5,'Sq Ft']);
+  assert.deepEqual([mason.numberOfWorkers,mason.durationDays],[2,7]);
+  assert.equal(mason.quantity,undefined);
+  assert.equal(cement.numberOfWorkers,undefined);
+});
