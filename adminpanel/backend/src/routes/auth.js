@@ -686,14 +686,10 @@ router.post('/vendor/register', authLimiter, async (req, res) => {
     // Hash security passcode
     const hashedPasscode = await bcrypt.hash(cleanPasscode, 10);
 
-    // Link the vendor to the City master so city-scoped assignment works
+    // Link to City Master when available, but allow onboarding from any city
     const resolvedVendorCity = await resolveCity(city);
-    if (!resolvedVendorCity.exists) {
-      return res.status(400).json({
-        success: false,
-        message: `Unknown city: ${resolvedVendorCity.name}. Add it under City Master first.`
-      });
-    }
+    const vendorCityName = resolvedVendorCity.exists ? resolvedVendorCity.name : String(city || '').trim();
+    const vendorCityId = resolvedVendorCity.exists ? resolvedVendorCity.id : null;
 
     const newVendor = await prisma.vendor.create({
       data: {
@@ -703,15 +699,15 @@ router.post('/vendor/register', authLimiter, async (req, res) => {
         email: (email && email.trim()) || null,
         category: selectedCategory,
         state: (state && state.trim()) || null,
-        city: resolvedVendorCity.name,
-        cityId: resolvedVendorCity.id,
-        district: (req.body.district && req.body.district.trim()) || resolvedVendorCity.name,
+        city: vendorCityName,
+        cityId: vendorCityId,
+        district: (req.body.district && req.body.district.trim()) || vendorCityName,
         pincode: req.body.pincode ? String(req.body.pincode).trim() : null,
         specialization: (specialization && specialization.trim()) || (selectedCategory === 'Adventure' ? 'Adventure Activities & Tours' : 'Construction & Home Services'),
         experience: (experience && experience.trim()) || '1+ Years',
         passcode: hashedPasscode,
         status: 'active',
-        rating: 5.0,
+        rating: 0,
         minCharge: selectedCategory === 'Adventure' ? 1200 : 500,
         vendorType: (vendorType || 'LABOR').toUpperCase(),
         materialCategories: Array.isArray(materialCategories) ? materialCategories : [],
