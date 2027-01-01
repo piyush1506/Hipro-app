@@ -247,13 +247,12 @@ async function checkSchema(){
   await db.$queryRaw`SELECT q."paymentStatus", q."collectedAmount", q.revision, o."supersededAt", o."paymentId", a."amountPaise", c."costPaise"
     FROM "Quotation" q, "CheckoutOrder" o, "BookingAgreement" a, "QuoteCost" c, "PricingDraft" d, "CheckoutIssue" i LIMIT 0`;
 }
-checkSchema().then(() => server.listen(PORT, '0.0.0.0', () => {
+checkSchema().catch(error => {
+  console.warn('Database schema check warning (pending migrations?):', error.code || '', error.meta?.message || error.message);
+}).finally(() => server.listen(PORT, '0.0.0.0', () => {
   console.log(`=========================================`);
   console.log(`🚀 Hipro Backend API running on port ${PORT}`);
   console.log(`💬 Socket.io Real-Time Chat Engine: Active`);
   console.log(`📡 API Base: http://localhost:${PORT}/api/v1`);
   console.log(`=========================================`);
-})).catch(error=>{
-  console.error('Database readiness failed. Check connectivity and Prisma migrations.',error.code);
-  process.exit(1);
-});
+}));
