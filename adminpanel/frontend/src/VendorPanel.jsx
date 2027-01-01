@@ -738,7 +738,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
 
   const fetchAdventureExperiences = async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/ent/experiences`);
+      const res = await fetch(`${API_BASE}/api/v1/ent/vendor/experiences`);
       const data = await res.json();
       const list = data?.experiences || data?.items || data?.data || (Array.isArray(data) ? data : []);
       if (Array.isArray(list)) {
@@ -3761,6 +3761,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               adventureExperiences={adventureExperiences}
               adventureBookings={adventureBookings}
               onRefreshExperiences={fetchAdventureExperiences}
+              apiBase={API_BASE}
               t={t}
             />
           )}

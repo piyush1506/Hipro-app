@@ -19,6 +19,8 @@ import {
   CheckCircle2,
   Lock,
   Layers,
+  Plus,
+  X,
 } from 'lucide-react';
 import {
   VendorProfileImageControl,
@@ -505,9 +507,77 @@ export function AdventureExperiencesCatalogTab({
   adventureExperiences = [],
   adventureBookings = [],
   onRefreshExperiences,
+  apiBase = '',
   t,
 }) {
   const [scopeFilter, setScopeFilter] = useState('MATCHED'); // 'MATCHED' | 'ALL'
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formMsg, setFormMsg] = useState({ type: '', text: '' });
+  const [form, setForm] = useState({
+    title: '',
+    category: vendorProfile?.specialization || 'Adventure',
+    city: vendorProfile?.city || '',
+    startingPrice: '',
+    originalPrice: '',
+    duration: '',
+    reportingPoint: '',
+    slots: '',
+    tagline: '',
+    imageUrl: '',
+  });
+
+  const handleSubmitActivity = async (e) => {
+    e.preventDefault();
+    if (!form.title.trim() || !form.city.trim() || !form.startingPrice || Number(form.startingPrice) <= 0) {
+      setFormMsg({ type: 'error', text: t('Title, city, and a valid price are required.', 'शीर्षक, शहर और सही मूल्य दर्ज करें।') });
+      return;
+    }
+    setSubmitting(true);
+    setFormMsg({ type: '', text: '' });
+    try {
+      const res = await fetch(`${apiBase}/api/v1/ent/vendor/experiences`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: form.title.trim(),
+          category: form.category.trim(),
+          city: form.city.trim(),
+          startingPrice: Number(form.startingPrice),
+          originalPrice: form.originalPrice ? Number(form.originalPrice) : undefined,
+          duration: form.duration.trim(),
+          reportingPoint: form.reportingPoint.trim(),
+          slots: form.slots.split(',').map((s) => s.trim()).filter(Boolean),
+          tagline: form.tagline.trim(),
+          imageUrl: form.imageUrl.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setFormMsg({ type: 'error', text: data.message || t('Failed to submit activity.', 'एक्टिविटी सबमिट नहीं हुई।') });
+        return;
+      }
+      setFormMsg({ type: 'success', text: data.message || t('Submitted for Super Admin approval!', 'सुपर एडमिन की मंजूरी के लिए भेज दिया गया!') });
+      setForm({
+        title: '',
+        category: vendorProfile?.specialization || 'Adventure',
+        city: vendorProfile?.city || '',
+        startingPrice: '',
+        originalPrice: '',
+        duration: '',
+        reportingPoint: '',
+        slots: '',
+        tagline: '',
+        imageUrl: '',
+      });
+      if (onRefreshExperiences) onRefreshExperiences();
+      setTimeout(() => { setShowAddModal(false); setFormMsg({ type: '', text: '' }); }, 1400);
+    } catch (err) {
+      setFormMsg({ type: 'error', text: err.message || t('Network error. Please retry.', 'नेटवर्क त्रुटि। पुनः प्रयास करें।') });
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const filtered = scopeFilter === 'ALL'
     ? adventureExperiences
@@ -562,6 +632,14 @@ export function AdventureExperiencesCatalogTab({
               {t('All Platform', 'सभी एक्टिविटी')} ({adventureExperiences.length})
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => { setFormMsg({ type: '', text: '' }); setShowAddModal(true); }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F766E] hover:bg-[#0D655E] text-xs font-bold text-white shadow-xs"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {t('Add Activity', 'एक्टिविटी जोड़ें')}
+          </button>
           {onRefreshExperiences && (
             <button
               type="button"
@@ -648,14 +726,100 @@ export function AdventureExperiencesCatalogTab({
                     <Ticket className="w-3.5 h-3.5 text-[#0F766E]" />
                     {bookingsForExp} {t('Passes Issued', 'जारी पास')}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    {t('Active Listing', 'सक्रिय')}
-                  </span>
+                  {exp.isActive === false ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700">
+                      <Clock className="w-3.5 h-3.5" />
+                      {exp.approvalStatus === 'PENDING_APPROVAL' ? t('Pending Approval', 'मंजूरी लंबित') : t('Hidden', 'छुपा हुआ')}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {t('Live', 'लाइव')}
+                    </span>
+                  )}
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-black text-slate-900">{t('Add New Adventure Activity', 'नई एडवेंचर एक्टिविटी जोड़ें')}</h3>
+                <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5">
+                  {t('This activity will stay hidden from customers until Super Admin reviews and approves it.', 'यह एक्टिविटी सुपर एडमिन की मंजूरी के बाद ही ग्राहकों को दिखेगी।')}
+                </p>
+              </div>
+              <button type="button" onClick={() => setShowAddModal(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {formMsg.text && (
+              <div className={`text-xs font-semibold px-3 py-2 rounded-xl border ${formMsg.type === 'success' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
+                {formMsg.text}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmitActivity} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">{t('Activity Title *', 'एक्टिविटी का नाम *')}</label>
+                <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Rishikesh River Rafting 16km" className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-[#0F766E]" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{t('Category', 'श्रेणी')}</label>
+                  <input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="River Rafting" className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-[#0F766E]" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{t('City *', 'शहर *')}</label>
+                  <input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="Rishikesh" className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-[#0F766E]" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{t('Price per Guest (₹) *', 'प्रति व्यक्ति मूल्य (₹) *')}</label>
+                  <input required type="number" min="1" value={form.startingPrice} onChange={(e) => setForm({ ...form, startingPrice: e.target.value })} placeholder="999" className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-[#0F766E]" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{t('Original Price (₹)', 'MRP (₹)')}</label>
+                  <input type="number" min="1" value={form.originalPrice} onChange={(e) => setForm({ ...form, originalPrice: e.target.value })} placeholder="1499" className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-[#0F766E]" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{t('Duration', 'अवधि')}</label>
+                  <input value={form.duration} onChange={(e) => setForm({ ...form, duration: e.target.value })} placeholder="2 Hours" className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-[#0F766E]" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{t('Reporting Point', 'रिपोर्टिंग पॉइंट')}</label>
+                  <input value={form.reportingPoint} onChange={(e) => setForm({ ...form, reportingPoint: e.target.value })} placeholder="Shivpuri Base Camp" className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-[#0F766E]" />
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">{t('Time Slots (comma-separated)', 'समय स्लॉट (कॉमा से अलग करें)')}</label>
+                <input value={form.slots} onChange={(e) => setForm({ ...form, slots: e.target.value })} placeholder="07:00 AM, 10:30 AM, 02:30 PM" className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-[#0F766E]" />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">{t('Short Description / Tagline', 'संक्षिप्त विवरण')}</label>
+                <textarea rows={2} value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} placeholder="Thrilling Grade III-IV rapids with certified guides" className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-[#0F766E]" />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">{t('Cover Image URL (optional)', 'इमेज लिंक (वैकल्पिक)')}</label>
+                <input type="url" value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} placeholder="https://..." className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-[#0F766E]" />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowAddModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600 hover:bg-slate-50">{t('Cancel', 'रद्द करें')}</button>
+                <button type="submit" disabled={submitting} className="px-4 py-2 rounded-xl bg-[#0F766E] hover:bg-[#0D655E] disabled:opacity-60 font-bold text-white">
+                  {submitting ? t('Submitting...', 'भेजा जा रहा है...') : t('Submit for Approval', 'मंजूरी के लिए भेजें')}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

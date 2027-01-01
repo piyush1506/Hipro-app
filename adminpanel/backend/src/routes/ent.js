@@ -106,6 +106,150 @@ router.get('/items', getEntListHandler);
 router.get('/list', getEntListHandler);
 router.get('/experiences', getEntListHandler);
 
+// Admin list: includes inactive & vendor-submitted pending approval items
+router.get('/admin/experiences', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const items = await loadEntItems();
+    const sorted = [...items].sort((a, b) => {
+      const aPending = a.approvalStatus === 'PENDING_APPROVAL' || a.isActive === false ? 0 : 1;
+      const bPending = b.approvalStatus === 'PENDING_APPROVAL' || b.isActive === false ? 0 : 1;
+      if (aPending !== bPending) return aPending - bPending;
+      return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    });
+    res.json({ success: true, count: sorted.length, data: sorted, experiences: sorted });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to fetch admin experiences', error: error.message });
+  }
+});
+
+// Vendor list: active platform experiences + this vendor's own pending submissions
+router.get('/vendor/experiences', authenticate, async (req, res) => {
+  try {
+    const currentVendorId = String(req.user?.vendorId || req.user?.id || '');
+    const items = await loadEntItems();
+    const visible = items.filter((item) => item.isActive !== false || (currentVendorId && item.vendorId === currentVendorId));
+    res.json({ success: true, count: visible.length, data: visible, experiences: visible });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to fetch vendor experiences', error: error.message });
+  }
+});
+
+// Vendor submission: ALWAYS saved as isActive: false & PENDING_APPROVAL until Super Admin approves
+router.post('/vendor/experiences', authenticate, async (req, res) => {
+  try {
+    const {
+      title,
+      tagline,
+      city,
+      locationDetails,
+      categoryId,
+      category,
+      startingPrice,
+      originalPrice,
+      duration,
+      groupSize,
+      minAge,
+      difficulty,
+      imageUrl,
+      gallery,
+      slots,
+      reportingPoint,
+    } = req.body || {};
+
+    if (!title || !String(title).trim() || !city || !String(city).trim() || !startingPrice || Number(startingPrice) <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Title, city, and a valid startingPrice are required',
+      });
+    }
+
+    const vendorId = String(req.user?.vendorId || req.user?.id || '');
+    if (!vendorId) {
+      return res.status(403).json({ success: false, message: 'Authenticated vendor identity is required' });
+    }
+
+    let vendorRecord = null;
+    try {
+      const prisma = require('../prisma');
+      if (prisma && prisma.vendor) {
+        vendorRecord = await prisma.vendor.findUnique({ where: { id: vendorId } });
+      }
+    } catch (_) {}
+
+    const categories = await loadCategories();
+    let finalCategoryId = categoryId || '';
+    let finalCategoryName = category || '';
+    if (finalCategoryId) {
+      const match = categories.find((c) => c.id === finalCategoryId || c.slug === finalCategoryId);
+      if (match) { finalCategoryId = match.id; finalCategoryName = match.name; }
+    } else if (finalCategoryName) {
+      const match = categories.find((c) => String(c.name || '').toLowerCase() === String(finalCategoryName).toLowerCase());
+      if (match) { finalCategoryId = match.id; finalCategoryName = match.name; }
+    }
+    if (!finalCategoryId && categories[0]) {
+      finalCategoryId = categories[0].id;
+      finalCategoryName = finalCategoryName || categories[0].name;
+    }
+
+    const normalizedSlots = Array.isArray(slots)
+      ? slots.map((sl) => String(sl || '').trim()).filter(Boolean)
+      : (typeof slots === 'string' ? slots.split(',').map((sl) => sl.trim()).filter(Boolean) : []);
+    const normalizedGallery = normalizeGalleryUrls(gallery, req.body?.galleryImages);
+    const primaryImageUrl = String(imageUrl || '').trim() || normalizedGallery[0] || '';
+
+    const items = await loadEntItems();
+    const newEnt = {
+      id: `ent_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+      title: String(title).trim(),
+      tagline: String(tagline || '').trim(),
+      city: await canonicalCityName(city, String(city).trim()),
+      locationDetails: String(locationDetails || '').trim(),
+      categoryId: finalCategoryId,
+      category: finalCategoryName || 'Adventure',
+      rating: 0,
+      reviewsCount: 0,
+      startingPrice: Number(startingPrice),
+      originalPrice: originalPrice ? Number(originalPrice) : null,
+      discountBadge: '',
+      duration: String(duration || '').trim(),
+      groupSize: String(groupSize || '').trim(),
+      minAge: minAge ? Number(minAge) : null,
+      difficulty: String(difficulty || '').trim(),
+      imageUrl: primaryImageUrl,
+      gallery: normalizedGallery,
+      inclusions: [],
+      safetyGuidelines: [],
+      slots: normalizedSlots,
+      reportingPoint: String(reportingPoint || '').trim(),
+      vendorId,
+      vendorName: vendorRecord?.name || req.user?.name || '',
+      vendorBusiness: vendorRecord?.businessName || req.user?.businessName || '',
+      vendorPhone: vendorRecord?.phone || req.user?.phone || '',
+      isFeatured: false,
+      isActive: false,
+      approvalStatus: 'PENDING_APPROVAL',
+      submittedByVendor: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    items.unshift(newEnt);
+    await saveEntItems(items);
+
+    res.status(201).json({
+      success: true,
+      message: 'Activity submitted! It will go live once Super Admin approves it.',
+      data: newEnt,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to submit activity',
+      error: error.message,
+    });
+  }
+});
+
 // -------------------------------------------------------------
 // 2. Metadata: /cities & /categories
 // -------------------------------------------------------------
@@ -1136,6 +1280,10 @@ const toggleEntHandler = async (req, res) => {
 
     const targetField = field === 'isActive' ? 'isActive' : 'isFeatured';
     ent[targetField] = !ent[targetField];
+    if (targetField === 'isActive') {
+      ent.approvalStatus = ent.isActive ? 'APPROVED' : (ent.approvalStatus === 'PENDING_APPROVAL' ? 'PENDING_APPROVAL' : 'HIDDEN');
+      if (ent.isActive && !ent.approvedAt) ent.approvedAt = new Date().toISOString();
+    }
     ent.updatedAt = new Date().toISOString();
     await saveEntItems(items);
 

@@ -335,7 +335,7 @@ export default function StoreSettingsSection(props) {
   const fetchUsers = async () => { try { const d = await apiReq('/api/v1/admin/users'); if (d.success) setUsers(d.data || []); } catch {} };
   const fetchEntAll = async () => {
     try {
-      const [c, e, b] = await Promise.all([apiReq('/api/v1/ent/categories'), apiReq('/api/v1/ent/experiences'), apiReq('/api/v1/ent/admin/bookings')]);
+      const [c, e, b] = await Promise.all([apiReq('/api/v1/ent/categories'), apiReq('/api/v1/ent/admin/experiences'), apiReq('/api/v1/ent/admin/bookings')]);
       if (c.success && c.data) setEntCategories(c.data);
       if (e.success && e.data) setEntExperiences(e.data);
       if (b.success && Array.isArray(b.bookings)) setEntBookings(b.bookings);
@@ -690,7 +690,7 @@ export default function StoreSettingsSection(props) {
                       </tr>
                     ))}
                   </Tbl>
-                  <Tbl cols={['Sport Activity', 'Category & City', 'Price', 'Operator', 'Actions']} empty="No adventure activities." count={entExperiences.length} header={
+                  <Tbl cols={['Sport Activity', 'Category & City', 'Price', 'Operator', 'Status', 'Actions']} empty="No adventure activities." count={entExperiences.length} header={
                     <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-slate-700">Sports & Experiences ({entExperiences.length})</span>
                       <select value={entCatFilter} onChange={(e) => setEntCatFilter(e.target.value)} className="px-2.5 py-1 text-xs border border-slate-300 rounded-lg bg-white"><option value="ALL">All Categories</option>{entCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
@@ -702,8 +702,19 @@ export default function StoreSettingsSection(props) {
                         <td className="py-2.5 px-3">{x.category} • {x.city}</td>
                         <td className="py-2.5 px-3 font-mono font-semibold">₹{x.startingPrice}{x.originalPrice ? <span className="ml-1 text-slate-400 line-through font-normal">₹{x.originalPrice}</span> : ''}</td>
                         <td className="py-2.5 px-3 text-slate-600">{x.vendorBusiness || x.vendorName || '—'} {x.vendorPhone && `(${x.vendorPhone})`}</td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          {x.isActive === false ? (
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${x.approvalStatus === 'PENDING_APPROVAL' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+                              {x.approvalStatus === 'PENDING_APPROVAL' ? 'Pending Approval' : 'Hidden'}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Live</span>
+                          )}
+                          {x.submittedByVendor && <div className="text-[10px] text-slate-400 mt-0.5">Vendor submitted</div>}
+                        </td>
                         <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                          <button onClick={() => { setExpForm({ title: x.title || '', tagline: x.tagline || '', city: x.city || 'Dehradun', locationDetails: x.locationDetails || '', categoryId: x.categoryId || entCategories[0]?.id || '', startingPrice: x.startingPrice || '', originalPrice: x.originalPrice || '', duration: x.duration || '', imageUrl: x.imageUrl || '', gallery: Array.isArray(x.gallery) ? x.gallery : (Array.isArray(x.galleryImages) ? x.galleryImages : []), newGalleryUrl: '', discountBadge: x.discountBadge || '', isFeatured: !!x.isFeatured, vendorId: x.vendorId || 'v_adv_01', vendorName: x.vendorName || '', vendorBusiness: x.vendorBusiness || '', vendorPhone: x.vendorPhone || '' }); setExpModal({ open: true, editing: x }); }} className="p-1.5 text-slate-500 hover:text-blue-600"><Edit3 className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => mutate(`/api/v1/ent/experiences/${x.id}/toggle`, 'PATCH', { field: 'isActive' }, x.isActive === false ? 'Activity approved & live!' : 'Activity hidden from app', fetchEntAll)} className={`mr-1 px-2 py-1 text-[11px] font-semibold rounded border ${x.isActive === false ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}`}>{x.isActive === false ? 'Approve' : 'Hide'}</button>
+                          <button onClick={() => { setExpForm({ title: x.title || '', tagline: x.tagline || '', city: x.city || 'Dehradun', locationDetails: x.locationDetails || '', categoryId: x.categoryId || entCategories[0]?.id || '', startingPrice: x.startingPrice || '', originalPrice: x.originalPrice || '', duration: x.duration || '', imageUrl: x.imageUrl || '', gallery: Array.isArray(x.gallery) ? x.gallery : (Array.isArray(x.galleryImages) ? x.galleryImages : []), newGalleryUrl: '', discountBadge: x.discountBadge || '', isFeatured: !!x.isFeatured, vendorId: x.vendorId || '', vendorName: x.vendorName || '', vendorBusiness: x.vendorBusiness || '', vendorPhone: x.vendorPhone || '' }); setExpModal({ open: true, editing: x }); }} className="p-1.5 text-slate-500 hover:text-blue-600"><Edit3 className="w-3.5 h-3.5" /></button>
                           <button onClick={() => window.confirm('Delete this sport activity?') && mutate(`/api/v1/ent/experiences/${x.id}?permanent=true`, 'DELETE', undefined, 'Activity removed', fetchEntAll)} className="p-1.5 text-red-500 hover:text-red-700"><Trash2 className="w-3.5 h-3.5" /></button>
                         </td>
                       </tr>
