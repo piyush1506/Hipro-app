@@ -552,7 +552,13 @@ export function AdventureExperiencesCatalogTab({
           imageUrl: form.imageUrl.trim(),
         }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data = null;
+      try { data = JSON.parse(rawText); } catch (_) {}
+      if (!data) {
+        setFormMsg({ type: 'error', text: res.status === 404 ? t('Backend is not updated yet (404). Please deploy the latest backend on Render.', 'बैकएंड अपडेट नहीं है (404)। कृपया Render पर लेटेस्ट कोड डिप्लॉय करें।') : t(`Server error (HTTP ${res.status}). Please retry.`, `सर्वर त्रुटि (HTTP ${res.status})। पुनः प्रयास करें।`) });
+        return;
+      }
       if (!res.ok || !data.success) {
         setFormMsg({ type: 'error', text: data.message || t('Failed to submit activity.', 'एक्टिविटी सबमिट नहीं हुई।') });
         return;
