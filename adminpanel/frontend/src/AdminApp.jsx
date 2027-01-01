@@ -1,4 +1,4 @@
-import PaymentManagement from './components/sections/PaymentManagement';
+const PaymentManagement=React.lazy(()=>import('./components/sections/PaymentManagement'));
 import React, { useState, useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
 import {
@@ -7,25 +7,25 @@ import {
   GitPullRequest, Package, FolderKanban, Menu, X, RefreshCw, PlusCircle,
   LogOut, ArrowRight, CheckCircle2, AlertCircle, Info, Building2, Ticket, Bell
 } from 'lucide-react';
-import LeadsPipelineView from './components/pipeline/LeadsPipelineView.jsx';
-import ProcurementRFQView from './components/pipeline/ProcurementRFQView.jsx';
-import ProjectsExecutionView from './components/pipeline/ProjectsExecutionView.jsx';
-import StaffRoleManagerView from './components/pipeline/StaffRoleManagerView.jsx';
-import OverviewSection from './components/sections/OverviewSection.jsx';
-import RequestsSection from './components/sections/RequestsSection.jsx';
-import SiteEngineerPanel from './components/engineer/SiteEngineerPanel.jsx';
-import TelecallerPanel from './components/telecaller/TelecallerPanel.jsx';
-import PurchaserPanel from './components/purchaser/PurchaserPanel.jsx';
+const LeadsPipelineView=React.lazy(()=>import('./components/pipeline/LeadsPipelineView.jsx'));
+const ProcurementRFQView=React.lazy(()=>import('./components/pipeline/ProcurementRFQView.jsx'));
+const ProjectsExecutionView=React.lazy(()=>import('./components/pipeline/ProjectsExecutionView.jsx'));
+const StaffRoleManagerView=React.lazy(()=>import('./components/pipeline/StaffRoleManagerView.jsx'));
+const OverviewSection=React.lazy(()=>import('./components/sections/OverviewSection.jsx'));
+const RequestsSection=React.lazy(()=>import('./components/sections/RequestsSection.jsx'));
+const SiteEngineerPanel=React.lazy(()=>import('./components/engineer/SiteEngineerPanel.jsx'));
+const TelecallerPanel=React.lazy(()=>import('./components/telecaller/TelecallerPanel.jsx'));
+const PurchaserPanel=React.lazy(()=>import('./components/purchaser/PurchaserPanel.jsx'));
 import { isAdventureVendor, isAdventureItem } from './utils/domainScope.js';
 import { usePanelPwa } from './utils/panelPwa.js';
 import { API_BASE, getSocketUrl } from './utils/apiConfig.js';
 import { PwaInstallButton, PwaOfflineBanner } from './components/ui/PwaControls.jsx';
-import QuotationsSection from './components/sections/QuotationsSection.jsx';
-import VendorsSection from './components/sections/VendorsSection.jsx';
-import ChatSection from './components/sections/ChatSection.jsx';
-import StoreSettingsSection from './components/sections/StoreSettingsSection.jsx';
-import AnnouncementsSection from './components/sections/AnnouncementsSection.jsx';
-import BuilderSection from './components/sections/BuilderSection.jsx';
+const QuotationsSection=React.lazy(()=>import('./components/sections/QuotationsSection.jsx'));
+const VendorsSection=React.lazy(()=>import('./components/sections/VendorsSection.jsx'));
+const ChatSection=React.lazy(()=>import('./components/sections/ChatSection.jsx'));
+const StoreSettingsSection=React.lazy(()=>import('./components/sections/StoreSettingsSection.jsx'));
+const AnnouncementsSection=React.lazy(()=>import('./components/sections/AnnouncementsSection.jsx'));
+const BuilderSection=React.lazy(()=>import('./components/sections/BuilderSection.jsx'));
 import {
   clearLegacyRoleCache,
   clearStoredSession,
@@ -494,7 +494,7 @@ export default function AdminApp({
     try {
       const [catR, expR, bookR] = await Promise.all([
         fetch(`${API_BASE}/api/v1/ent/categories`),
-        fetch(`${API_BASE}/api/v1/ent/experiences`),
+        fetch(`${API_BASE}/api/v1/ent/admin/experiences`),
         fetch(`${API_BASE}/api/v1/ent/admin/bookings`)
       ]);
       const [catD, expD, bookD] = await Promise.all([catR.json(), expR.json(), bookR.json()]);
