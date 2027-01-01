@@ -31,6 +31,7 @@ import {
 import {
   AdventureVendorDashboardOverview,
   AdventureExperiencesCatalogTab,
+  AdventureOperatorProfileExtras,
 } from './components/sections/AdventureVendorSections.jsx';
 import { usePanelPwa } from './utils/panelPwa.js';
 import { PwaInstallButton, PwaOfflineBanner } from './components/ui/PwaControls.jsx';
@@ -3785,6 +3786,14 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                   <HiproCompanyProfileTab vendorProfile={vendorProfile} apiBase={API_BASE}
                     onOpenSmartCard={() => setSmartCardOpen(true)} onProfileUpdated={handleVendorProfileUpdated}
                     showToastMsg={showToastMsg} t={t} />
+                  {isAdventure && (
+                    <AdventureOperatorProfileExtras
+                      vendorProfile={vendorProfile}
+                      onSelectTab={setActiveTab}
+                      onOpenSmartCard={() => setSmartCardOpen(true)}
+                      t={t}
+                    />
+                  )}
                 </div>
                 <div hidden={profileSection !== 'documents'} className="[&>div>div:first-child]:border-0 [&>div>div:first-child]:p-0">
                   <HiproDocumentVaultTab vendorProfile={vendorProfile} apiBase={API_BASE}
