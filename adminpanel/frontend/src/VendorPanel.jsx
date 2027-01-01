@@ -1402,7 +1402,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               >
                 <div className="flex items-center gap-3">
                   <LayoutDashboard className="w-4 h-4 shrink-0" />
-                  <span>{t('Adventure Dashboard', 'एडवेंचर डैशबोर्ड')}</span>
+                  <span>{t('Home', 'होम')}</span>
                 </div>
               </button>
 
@@ -1416,7 +1416,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               >
                 <div className="flex items-center gap-3">
                   <Ticket className="w-4 h-4 shrink-0" />
-                  <span>{t('Passes & Check-Ins', 'पास और चेक-इन')}</span>
+                  <span>{t('Bookings', 'बुकिंग')}</span>
                 </div>
                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                   activeTab === 'adventure' ? 'bg-white/25 text-white' : 'bg-teal-50 text-[#0F766E]'
@@ -1435,7 +1435,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               >
                 <div className="flex items-center gap-3">
                   <Compass className="w-4 h-4 shrink-0" />
-                  <span>{t('Activity Catalog', 'एक्टिविटी कैटलॉग')}</span>
+                  <span>{t('Activities', 'एक्टिविटीज़')}</span>
                 </div>
                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                   activeTab === 'experiences' ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-600'
@@ -1461,7 +1461,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               >
                 <div className="flex items-center gap-3">
                   <LayoutDashboard className="w-4 h-4 shrink-0" />
-                  <span>{t('Dashboard', 'डैशबोर्ड')}</span>
+                  <span>{t('Home', 'होम')}</span>
                 </div>
               </button>
 
@@ -1475,7 +1475,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               >
                 <div className="flex items-center gap-3">
                   <ClipboardList className="w-4 h-4 shrink-0" />
-                  <span>{t('Quotation Requests', 'कोटेशन अनुरोध')}</span>
+                  <span>{t('Requests', 'अनुरोध')}</span>
                 </div>
                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
                   activeTab === 'requests' ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-600'
@@ -1495,7 +1495,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               >
                 <div className="flex items-center gap-3">
                   <Calculator className="w-4 h-4 shrink-0" />
-                  <span>{t('Create Quotation', 'कोटेशन बनाएं')}</span>
+                  <span>{t('New Quote', 'नया कोटेशन')}</span>
                 </div>
                 <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider flex items-center gap-1 ${
                   activeTab === 'builder' ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800'
@@ -1515,7 +1515,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               >
                 <div className="flex items-center gap-3">
                   <Receipt className="w-4 h-4 shrink-0" />
-                  <span>{t('My Quotations', 'मेरे कोटेशन')}</span>
+                  <span>{t('Quotes', 'कोटेशन')}</span>
                 </div>
                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
                   activeTab === 'quotes' ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-600'
@@ -1535,7 +1535,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               >
                 <div className="flex items-center gap-3">
                   <Package className="w-4 h-4 shrink-0" />
-                  <span>{t('Material & Labor RFQs', 'सामग्री और श्रम के दर अनुरोध')}</span>
+                  <span>{t('RFQs', 'दर अनुरोध')}</span>
                 </div>
                 {!isVendorApproved ? (
                   <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
@@ -1545,7 +1545,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                     {t('Locked', 'लॉक')}
                   </span>
                 ) : vendorRFQs.filter(r => r.status === 'SENT').length > 0 ? (
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white animate-pulse">
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">
                     {vendorRFQs.filter(r => r.status === 'SENT').length} {b("New")}
                   </span>
                 ) : (
@@ -1567,7 +1567,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               >
                 <div className="flex items-center gap-3">
                   <Briefcase className="w-4 h-4 shrink-0" />
-                  <span>{t('Assigned Jobs', 'सौंपे गए कार्य')}</span>
+                  <span>{t('Jobs', 'कार्य')}</span>
                 </div>
                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                   activeTab === 'assigned' ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-600'
@@ -1619,6 +1619,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
               </span>
             </button>
 
+{!isAdventure && (
             <button
               onClick={() => { setActiveTab('activity'); setSidebarOpen(false); }}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
@@ -1632,6 +1633,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
                 <span>{t('Activity History', 'गतिविधि इतिहास')}</span>
               </div>
             </button>
+)}
 
             <button
               onClick={() => { setActiveTab('support'); setSidebarOpen(false); }}
@@ -1643,7 +1645,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
             >
               <div className="flex items-center gap-3">
                 <MessageCircle className="w-4 h-4 shrink-0" />
-                <span>{t('Help & Support', 'सहायता और सपोर्ट')}</span>
+                <span>{t('Support', 'सहायता')}</span>
               </div>
             </button>
           </div>
@@ -1674,7 +1676,7 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
       </aside>
 
       {/* MAIN CONTENT */}
-      <div className="flex-1 w-full max-w-full md:pl-64 lg:pl-72 flex flex-col min-w-0">
+      <div className="flex-1 w-full max-w-full md:pl-64 lg:pl-72 flex flex-col min-w-0 pb-20 md:pb-0">
         <PwaOfflineBanner isOnline={pwa.isOnline} />
         <header className="w-full max-w-full h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 px-4 sm:px-8 flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
@@ -3817,6 +3819,53 @@ export default function VendorPanel({ onSwitchToSuperAdmin, onLogout }) {
           </>}
         </main>
       </div>
+
+      {/* MOBILE BOTTOM NAVIGATION BAR (4 clean 1-tap tabs) */}
+      <nav
+        aria-label="Vendor navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shadow-[0_-2px_12px_rgba(15,23,42,0.06)]"
+      >
+        {(isAdventure
+          ? [
+              { id: 'dashboard', label: t('Home', 'होम'), icon: LayoutDashboard },
+              { id: 'adventure', label: t('Bookings', 'बुकिंग'), icon: Ticket, badge: isVendorApproved ? adventureBookings.length : 0 },
+              { id: 'experiences', label: t('Activities', 'एक्टिविटी'), icon: Compass, badge: adventureExperiences.length },
+              { id: 'profile', label: t('Profile', 'प्रोफ़ाइल'), icon: Building2 },
+            ]
+          : [
+              { id: 'dashboard', label: t('Home', 'होम'), icon: LayoutDashboard },
+              { id: 'rfqs', label: t('RFQs', 'अनुरोध'), icon: Package, badge: isVendorApproved ? vendorRFQs.filter(r => r.status === 'SENT').length : 0 },
+              { id: 'assigned', label: t('Jobs', 'कार्य'), icon: Briefcase, badge: assignedJobs.length },
+              { id: 'profile', label: t('Profile', 'प्रोफ़ाइल'), icon: Building2 },
+            ]
+        ).map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          const activeColor = isAdventure ? 'text-[#0F766E]' : 'text-[#007AFF]';
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setActiveTab(item.id);
+                if (item.id === 'experiences') fetchAdventureExperiences();
+                if (item.id === 'rfqs') fetchVendorRFQs();
+              }}
+              className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-bold transition-colors ${
+                isActive ? activeColor : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span className="leading-tight truncate max-w-full">{item.label}</span>
+              {item.badge > 0 && (
+                <span className="absolute top-0.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-black flex items-center justify-center">
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
       {/* PHOTO LIGHTBOX MODAL */}
       {activePhotoModal && (
